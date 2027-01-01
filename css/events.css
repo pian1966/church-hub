@@ -20,7 +20,6 @@
 .ev-empty { text-align: center; padding: 48px 20px; color: var(--muted); }
 .ev-empty svg { color: hsl(262 45% 60%); }
 .ev-empty b { color: var(--ink); font-size: 17px; }
-.ev-crumb { min-height: 36px; }
 /* Take someone off the list: big enough to tap */
 .ev-list .act-ic { width: 36px; height: 36px; min-height: 36px; }
 .ev-hero { --deep: hsl(var(--ev, 18) 55% 38%); display: flex; gap: 16px; background: linear-gradient(150deg, hsl(var(--ev, 18) 70% 95%), var(--surface) 70%); border-radius: 18px; }

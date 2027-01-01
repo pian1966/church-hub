@@ -12,7 +12,7 @@
     "css/events.css": {"colours": 3, "sizes": 10, "corners": 6},
     "css/getting-started.css": {"colours": 0, "sizes": 5, "corners": 2},
     "css/help.css": {"colours": 0, "sizes": 7, "corners": 4},
-    "css/history.css": {"colours": 2, "sizes": 2, "corners": 2},
+    "css/history.css": {"colours": 1, "sizes": 2, "corners": 2},
     "css/hub.css": {"colours": 241, "sizes": 38, "corners": 28},
     "css/library-reviews.css": {"colours": 3, "sizes": 5, "corners": 2},
     "css/mail.css": {"colours": 0, "sizes": 1, "corners": 0},

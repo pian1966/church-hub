@@ -380,7 +380,7 @@
     var view = views.filter(function (v) { return v[0] === (tab || ''); })[0] || views[0];
     if (sent && draft.unsure) { draft.unsure = false; draft.err = ''; }   // they have looked: sending again is their own choice
     if (sent && week.unsure) { week.unsure = false; week.err = ''; }
-    return '<div class="page-head"><div><h1>' + title() + '</h1><p class="lead">' + (office() ? T('One email to each person in a group who agreed to email.') : T('One email to each person who serves and agreed to email.')) + '</p></div></div>' +
+    return H.back('#/people', T('People')) + '<div class="page-head"><div><h1>' + title() + '</h1><p class="lead">' + (office() ? T('One email to each person in a group who agreed to email.') : T('One email to each person who serves and agreed to email.')) + '</p></div></div>' +
       '<nav class="seg em-tabs" aria-label="' + esc(title()) + '">' + views.map(function (v) {
         return '<a href="#/people/mail' + (v[0] ? '/' + v[0] : '') + '"' + (v === view ? ' class="on"' : '') + '>' + v[1] + '</a>';
       }).join('') + '</nav>' +

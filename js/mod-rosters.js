@@ -907,14 +907,17 @@
 
   function tabs(active) {
     // Rosters is the planners' workroom; everyone's own serving (their turns, positions, days away) is on Me → Serving
-    // Someone who only sets service dates (a Pastor, the church secretary) gets the way back too, not the planners' tabs
-    if (!manager()) return '<p style="margin:0 0 14px"><a href="#/me/serve">‹ ' + T('My serving') + '</a>' + (active !== 'dates' && setsDates() ? ' · <a href="#/rosters/dates">' + T('Service dates') + '</a>' : '') + '</p>';
+    // Someone who only sets service dates (a Pastor, the church secretary) gets the way back above the title (head), not the planners' tabs
+    if (!manager()) return '';
     // Three tabs (Days away is reached from Roster; Services and Serving together from Set up) and Dates for those who set them. Their names are
     // short (docs/DESIGN-SYSTEM.md "The tabs"); the pages keep their titles, People and positions and Service dates
     var t = [['', T('Roster')], ['teams', T('People')], ['setup', T('Set up')]].concat(setsDates() ? [['dates', T('Dates')]] : []);
-    return '<nav class="seg" aria-label="' + T('Rosters') + '" style="margin-bottom:18px">' + t.map(function (x) { return '<a href="#/rosters' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === active ? 'on' : '') + '"' + (x[0] === active ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';
+    return '<nav class="seg" aria-label="' + T('Rosters') + '" style="margin-bottom:var(--s4)">' + t.map(function (x) { return '<a href="#/rosters' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === active ? 'on' : '') + '"' + (x[0] === active ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';
   }
-  function head(title, lead, btns) { return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p class="lead">' + lead + '</p></div>' + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>'; }
+  /** Above the title for everyone but the planners: back to their own serving, and to the service dates for those who set them. */
+  function wayBack(active) { return '<div class="crumb-bar">' + H.back('#/me/serve', T('My serving')) + (active !== 'dates' && setsDates() ? '<a class="crumb" href="#/rosters/dates">' + T('Service dates') + '</a>' : '') + '</div>'; }
+  /** way: what stands above the title; when left out, the planners get nothing (they have the tabs) and everyone else the way back. */
+  function head(title, lead, btns, way) { return (way === undefined ? (manager() ? '' : wayBack()) : way) + '<div class="page-head"><div><h1>' + esc(title) + '</h1><p class="lead">' + lead + '</p></div>' + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>'; }
 
   /* ---------- Holy Communion on a date (the chip under each service in the roster) ---------- */
   var CHALICE = 'M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v7M8 21h8';
@@ -1040,7 +1043,7 @@
   function renderDates() {
     var st = S.settings(), sl = Serving.slots(st), svcs = S.list('services').filter(function (s) { return s.date >= H.today(); }).sort(Serving.byWhen), shown = state.allDates ? svcs : svcs.slice(0, 12);
     var html = head(T('Service dates'), T('The Sundays and special services coming up. Add one, change its time or venue, or cancel it.'),
-      '<button class="btn main" data-act="rosters:adddates">' + H.icon(H.ICON.plus, 18) + T('Add services') + '</button>') + tabs('dates');
+      '<button class="btn main" data-act="rosters:adddates">' + H.icon(H.ICON.plus, 18) + T('Add services') + '</button>', manager() ? '' : wayBack('dates')) + tabs('dates');
     if (!svcs.length) return html + '<p class="empty">' + T('No services planned') + '</p>';
     html += '<section class="panel"><div class="list">' + shown.map(function (s) { return dateRow(s, st); }).join('') + '</div>' +
       (svcs.length > 12 ? '<p class="ro-all"><button type="button" class="btn quiet" data-act="rosters:alldates">' + (state.allDates ? T('Show fewer') : T('Show all {n}', { n: svcs.length })) + '</button></p>' : '') + '</section>';
@@ -1814,8 +1817,7 @@
     if (at) { state.deptAt = at; state.dept = at; }
     if (!deptId) state.deptAt = '';
     var mgr = manager(), d = R.dueSettings(config()), every = LENGTHS.filter(function (x) { return x[0] === d.every; })[0];
-    var html = head(T('Set up'), T('How rosters work at your church. Set these once and change them when you need to.')) + tabs('setup') +
-      (mgr ? '' : '<p style="margin:0 0 14px"><a href="#/rosters/teams">‹ ' + T('People and positions') + '</a></p>') + '<div class="setup">' +
+    var html = head(T('Set up'), T('How rosters work at your church. Set these once and change them when you need to.'), '', mgr ? '' : H.back('#/rosters/teams', T('People and positions'))) + tabs('setup') + '<div class="setup">' +
       (mgr ? setupLink('href="#/rosters/services"', 'a', T('Services'), T('How each service looks, and which positions it needs.')) : '') +
       (H.can('rosters.publish') ? setupLink('type="button" data-act="rosters:rhythm"', 'button', T('How often rosters are made'), T('How long each roster is, when it is due, and when leaders are reminded.'), T(every[1])) : '') +
       whoCard() +
@@ -2547,7 +2549,7 @@
   function renderService(id) {
     var x = slotById(id); if (!x || x.removed) return renderServices();
     var th = Serving.themeOf(x), moods = Serving.moodsOf(x), look = canLook();
-    var html = '<div class="svc-page" style="' + themeStyle(th) + '"><p style="margin:0 0 10px"><a href="#/rosters/services">‹ ' + T('Services') + '</a></p>' +
+    var html = '<div class="svc-page" style="' + themeStyle(th) + '">' + H.back('#/rosters/services', T('Services')) +
       '<div class="svc-hero"><span class="svc-ico big">' + H.icon(th.icon, 30) + '</span><div><h1>' + esc(x.label) + '</h1><p class="lead" style="margin:0">' + esc(slotWhen(x)) + ' · ' + esc(T(th.name)) + '</p></div></div>';
     // Look
     html += '<section class="panel"><h2>' + T('Look') + '</h2><p class="hint" style="margin-top:0">' + T('Volunteers see this colour and picture, so each service is easy to tell apart.') + '</p><div class="theme-grid">' +
@@ -3146,8 +3148,7 @@
     var many = leaderTeams().length > 1;
     var html = head(t.name, T('Who is serving in {team} each Sunday. You can only change your own department.', { team: t.name }),
       (can && !state.lpreview ? '<button class="btn main" data-act="rosters:lfill">' + H.icon(H.ICON.sparkle, 18) + T('Fill the gaps for me') + '</button>' : '') +
-      (!manager() && H.isOn('messages') && S.rosterTeam().length ? '<button class="btn" data-act="rosters:askjoin" data-id="' + esc(t.id) + '">' + T('Ask for someone to join') + '</button>' : '')) +
-      '<p style="margin:0 0 14px"><a href="#/me/serve">‹ ' + T('My serving') + '</a>' + (setsDates() ? ' · <a href="#/rosters/dates">' + T('Service dates') + '</a>' : '') + '</p>';
+      (!manager() && H.isOn('messages') && S.rosterTeam().length ? '<button class="btn" data-act="rosters:askjoin" data-id="' + esc(t.id) + '">' + T('Ask for someone to join') + '</button>' : ''), wayBack());
     if (many) html += '<div class="pchips" role="group" aria-label="' + esc(T('Your departments')) + '">' + leaderTeams().map(function (x) { return '<button type="button" class="pchip' + (x.id === t.id ? ' on' : '') + '" data-act="rosters:lteam" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
     // Whose job is what, until they have marked a month ready once
     if (theirs && !periods().some(function (p) { return leaderTeams().some(function (x) { return (p.teams || {})[x.id] === 'ready'; }); }))

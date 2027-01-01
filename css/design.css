@@ -106,6 +106,7 @@ html:not([data-mode=dark]) .page-head:is(.sn-advent, .sn-christmas, .sn-friday) 
 .team-who .btn { white-space: normal; max-width: 100%; text-align: left; line-height: 1.25; padding-block: 8px; }
 /* Actions instead of "More" (js/polish.js; the row they sit in is in css/hub.css) */
 .btn.act { min-height: 36px; padding: 0 12px; font-size: 13.5px; font-weight: 600; border-radius: 999px; gap: 6px; }
+:is(.page-head, .me-who) .btn.act { border-radius: var(--r-md); }   /* beside the main button: the same corners */
 .btn.act.menu-danger, .act-ic.menu-danger:hover, .act-ic.menu-danger:focus-visible { color: var(--bad); }
 .act-ic { width: 34px; height: 34px; min-height: 34px; padding: 0; display: inline-grid; place-items: center; color: var(--muted); }
 .act-ic:hover { color: inherit; }
@@ -119,6 +120,8 @@ html:not([data-mode=dark]) .page-head:is(.sn-advent, .sn-christmas, .sn-friday) 
 .page-head h1 { margin: 0; font-size: 28px; letter-spacing: -.01em; }
 .me-who { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .me-who h1 { margin: 0; } .me-who .lead { margin: 4px 0 0; }
+/* The way back above a title (Hub.back): one look on every page, and where there is a second one it stands at the right (.crumb-bar) */
+.crumb { display: inline-flex; align-items: center; gap: var(--s1); min-height: 36px; margin: calc(-1 * var(--s2)) 0 var(--s1); font-size: var(--t-md); font-weight: 600; text-decoration: none; }
 /* The order of the buttons, whatever order a screen wrote them in: the main button first, then the others, ☰ last */
 :is(.page-head, .me-who) .btns > * { order: 1; }
 :is(.page-head, .me-who) .btns > :is(.btn.main, .btn.primary:not(.danger)) { order: 0; }
@@ -198,6 +201,8 @@ html:not([data-mode=dark]) .page-head:is(.sn-advent, .sn-christmas, .sn-friday) 
 .seg :focus-visible { outline-offset: -3px; }   /* the row clips what stands outside it */
 .seg.small button { padding: 4px 10px; min-height: 32px; font-size: 13px; }
 html[data-mode=dark] .seg { background: #2B2521; }
+:where(nav.seg) { margin-bottom: var(--s4); }
+nav.seg .badge { margin-left: var(--s1); }   /* how many are waiting: never against the tab's name */
 nav.seg a > svg.pi, nav.seg button > svg.pi { margin-right: 6px; vertical-align: -3px; opacity: .75; }
 .seg.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 .seg.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
@@ -207,6 +212,11 @@ nav.seg a > svg.pi, nav.seg button > svg.pi { margin-right: 6px; vertical-align:
   nav.seg > :is(a, button) { flex: 1 0 auto; justify-content: center; padding-inline: 10px; font-size: var(--t-md); }
   nav.seg svg.pi { display: none; }
 }
+
+/* ---------- a plain list to choose from ----------
+ * Most become a box you can type in (findables in js/app.js). One that stays plain (a filter of a few words) gets the same arrow, not the browser's own. */
+select:not(.find-sel, [multiple], [size]) { appearance: none; padding-right: 34px; background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23857B72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); }
 
 /* ---------- cards, lists, tags, chips, notes (docs/DESIGN-SYSTEM.md "Lists, rows, cards, tags and chips") ----------
  * :where() keeps these below any class of a part's own, wherever its file stands: a part may add to a card or a row without a fight. */
@@ -270,6 +280,9 @@ html[data-mode=dark] .note.warn { background: var(--warn-soft); }
 
 /* Nothing here yet */
 :where(.empty) { color: var(--muted); background: var(--surface-2); border: 1px dashed var(--line); border-radius: var(--r-md); padding: 18px; text-align: center; margin: 0; }
+:where(.panel, .list, .empty) + :where(.empty), :where(.empty) + :where(.panel, .list) { margin-top: var(--s4); }   /* one under the other, never touching */
+:where(.panel) + :where(.bro-wrap, div:has(> .panel:first-child)), :where(div:has(> .panel:last-child)) + :where(.panel) { margin-top: var(--s4); }
+:where(.hint) + :where(.list, .panel, .empty, .btns, .acc-grid, .theme-grid, .bro-wrap) { margin-top: var(--s3); }
 .empty p { margin: 0 0 10px; } .empty p:last-child { margin: 0; }
 .empty .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
@@ -290,9 +303,7 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
   .answer-card .answer-btns .btn { flex: 1 1 auto; padding: 0 var(--s2); }
   .item.me-turn > :is(.turn-ask, .sw-row:has(.btn)) { flex: 0 0 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--s2); }
 }
-:is(.me-crumb, .msg-crumb) { min-height: 36px; }
 /* ---------- Privacy (js/mod-privacy.js) ---------- */
-.pv-crumb { min-height: 36px; }
 .pv-tabs { margin-bottom: var(--s4); }
 /* ---------- Import (js/mod-import.js) ---------- */
 .im-tabs { margin-bottom: var(--s4); }

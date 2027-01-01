@@ -68,7 +68,6 @@
 
 /* ---------- shared bits ---------- */
 .cm-seg { margin-bottom: var(--s4); }
-.cm-seg .badge { margin-left: 6px; }
 .cm-filter { margin: 0 0 14px; }
 .cm-filter > summary { cursor: pointer; font-weight: 600; color: var(--accent-ink); padding: 8px 0; }
 .cm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -134,7 +133,7 @@
 .page-head.mk-head .btns > .acts:not(.acts-row) { flex: 0 1 auto; overflow: visible; padding: 0; }
 .page-head.mk-head .btns > .acts .btn.act { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: left; line-height: 1.2; }
 .mk-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); }
-.mk-filters select { width: auto; max-width: 100%; min-height: 40px; padding: var(--s2) var(--s3); font-size: var(--t-md); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+.mk-filters select { width: auto; max-width: 100%; min-height: 40px; padding-block: var(--s2); padding-left: var(--s3); font-size: var(--t-md); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
 .mk-filters .cm-filter { margin: 0; min-width: 0; }
 .mk-filters .cm-filter[open] { flex-basis: 100%; }
 .mk-qphoto { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 10px; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; }

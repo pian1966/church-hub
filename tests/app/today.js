@@ -59,7 +59,7 @@ module.exports = async function (ctx) {
     await s.go('rosters/today'); await s.page.waitForTimeout(300);
     const v = await look(s);
     // They get what that address gave before (the Pastor's own Serving page names Thabo, who is in their band: not from today's roster)
-    check(v.h1 !== 'Serving today' && !v.services.length && !v.depts.length && !(await s.page.$('.td-row, .td-back')) && !/Said no|Tim Jacobs|Sam Peters|Kavi/.test(v.text), '…and the address opens nothing of it: no names from it and nobody who said no');
+    check(v.h1 !== 'Serving today' && !v.services.length && !v.depts.length && !(await s.page.$('.td-row, main a.crumb[href="#/rosters"]')) && !/Said no|Tim Jacobs|Sam Peters|Kavi/.test(v.text), '…and the address opens nothing of it: no names from it and nobody who said no');
   };
   const viewAs = async (s, role) => { await s.page.click('.side-viewas'); await s.page.click('#modal [data-act="hub:viewas"][data-r="' + role + '"]'); await wait(s, () => !!document.querySelector('.viewas')); };
   const viewBack = async s => { await s.page.click('.viewas [data-act="hub:viewas"]'); await wait(s, () => !document.querySelector('.viewas')); };

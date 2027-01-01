@@ -11,7 +11,7 @@
   }
   /** The privacy law of the church's country (Settings → Country): POPIA in South Africa, GDPR in Europe, … */
   function law() { return PrivacyLaw.forChurch(S.settings()); }
-  function head() { var L = law(); return '<div class="page-head"><div><h1>' + T('Privacy ({law})', { law: esc(L.short) }) + '</h1><p class="lead">' + T('Keeping the church on the right side of the {law}: who is responsible, what people agreed to, and every request and incident.', { law: esc(L.name) }) + '</p></div></div>'; }
+  function head(btn) { var L = law(); return '<div class="page-head"><div><h1>' + T('Privacy ({law})', { law: esc(L.short) }) + '</h1><p class="lead">' + T('Keeping the church on the right side of the {law}: who is responsible, what people agreed to, and every request and incident.', { law: esc(L.name) }) + '</p></div>' + (btn ? '<div class="btns">' + btn + '</div>' : '') + '</div>'; }
   function addDays(iso, n) { return LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(iso), n)); }
   function openRequests() { return S.find('dsr', function (d) { return d.status !== 'Done'; }); }
 
@@ -66,7 +66,7 @@
 
   function renderRequests() {
     var list = S.list('dsr').slice().sort(function (a, b) { return a.received < b.received ? 1 : -1; });
-    return head() + tabs('requests') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('When someone asks to see, correct or delete their information, or objects to how it’s used.') + '</p><button class="btn main" data-act="privacy:newreq">' + H.icon(H.ICON.plus, 18) + T('Log a request') + '</button></div>' + askedBlock() +
+    return head('<button class="btn main" data-act="privacy:newreq">' + H.icon(H.ICON.plus, 18) + T('Log a request') + '</button>') + tabs('requests') + '<p class="muted">' + T('When someone asks to see, correct or delete their information, or objects to how it’s used.') + '</p>' + askedBlock() +
       (list.length ? '<div class="list">' + list.map(function (d) {
         var p = S.get('people', d.personId), late = d.status !== 'Done' && d.due < H.today(), back = withdrawn(d, p);
         return '<div class="item" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><span class="grow" style="min-width:220px"><b>' + esc(H.name(p) || T('Deleted person')) + ' · ' + esc(T(d.kind)) + '</b><small>' + esc(T('Received {date}', { date: H.fmt(d.received, true) })) + ' · ' + esc(T('respond by {date}', { date: H.fmt(d.due, true) })) + (d.notes ? ' · ' + esc(d.notes) : '') + '</small></span>' +
@@ -105,7 +105,7 @@
 
   function renderBreaches() {
     var list = S.list('breaches');
-    return head() + tabs('breaches') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('If personal information is lost, stolen or seen by someone who shouldn’t (e.g. a lost phone, a wrong email), record it here.') + ' ' + esc(law().breach) + '</p><button class="btn main" data-act="privacy:newbreach">' + H.icon(H.ICON.plus, 18) + T('Record an incident') + '</button></div>' +
+    return head('<button class="btn main" data-act="privacy:newbreach">' + H.icon(H.ICON.plus, 18) + T('Record an incident') + '</button>') + tabs('breaches') + '<p class="muted">' + T('If personal information is lost, stolen or seen by someone who shouldn’t (e.g. a lost phone, a wrong email), record it here.') + ' ' + esc(law().breach) + '</p>' +
       (list.length ? '<div class="list">' + list.map(function (b) { return '<div class="item"><span class="grow"><b>' + esc(H.fmt(b.date, true) + ' · ' + b.what) + '</b><small>' + esc(T('People affected: {n}', { n: b.affected || '?' }) + ' · ' + T('Regulator told: {when}', { when: b.regulator || T('not yet') }) + ' · ' + T('People told: {when}', { when: b.told || T('not yet') })) + '</small></span></div>'; }).join('') + '</div>' : '<p class="empty">' + T('No incidents recorded.') + '</p>');
   }
 

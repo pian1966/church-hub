@@ -132,7 +132,7 @@
   }
   /** A page opened from ☰ (Import songs, CCLI report): a way back above its own title, and no tabs. */
   function subHead(title) {
-    return '<p class="od-back"><a href="#/order/songs">‹ ' + T('Songs') + '</a></p><div class="page-head"><div><h1>' + title + '</h1></div></div>';
+    return H.back('#/order/songs', T('Songs')) + '<div class="page-head"><div><h1>' + title + '</h1></div></div>';
   }
 
   /* ---------- the coming services ---------- */
@@ -230,7 +230,7 @@
         st === 'ready' ? T('Sent to the people serving on {date}.', { date: H.fmt(LeaveCore.iso(new Date(s.orderOk.at)), true) }) :
         st === 'draft' ? T('A draft: only the planners see it.') + (sender() ? '' : ' ' + T('The pastors and the church office send it to the people serving.')) : T('Nothing is saved yet.');
     }
-    return '<p class="od-back"><a href="#/order">‹ ' + T('Service plan') + '</a></p>' +
+    return H.back('#/order', T('Service plan')) +
       '<div class="page-head"><div><h1>' + esc(longDate(s.date)) + '</h1><p class="lead">' + esc(s.time + ' · ' + s.name) + '</p></div>' +
       (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>' +
       (off ? '<p class="note bad">' + T('Cancelled') + (s.cancelReason ? ': ' + esc(s.cancelReason) : '') + '</p>' : '') +
@@ -502,7 +502,7 @@
     if (p === 'songs' && songsAllowed()) {
       var body = window.SongsUI.render(parts.slice(1));
       if (parts[1] === 'import' && H.can('order.songs')) return subHead(T('Import songs')) + body;
-      return head('songs', parts[1] ? '' : window.SongsUI.buttons()) + body;
+      return parts[1] ? body : head('songs', window.SongsUI.buttons()) + body;   // one song, and its form, are pages of their own
     }
     if (p === 'ccli' && songsAllowed() && planner()) return subHead(T('CCLI report')) + window.SongsUI.report();
     var s = service(p === 'stand' ? parts[1] : p);

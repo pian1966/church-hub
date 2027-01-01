@@ -1,0 +1,18 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Rosters"
+  ],
+  "text": {
+    "en": "Rosters now stays where you were after you add someone or take them off, so you no longer have to scroll back down.",
+    "af": "Roosters bly nou waar jy was nadat jy iemand bygevoeg of afgehaal het, sodat jy nie meer weer hoef af te rol nie.",
+    "zu": "Uhlelo lokusebenza manje luhlala lapho ubukhona ngemva kokwengeza noma ukususa umuntu, ngakho awusadingi ukuskrolela phansi futhi.",
+    "xh": "Uludwe lomsebenzi ngoku luhlala apho ubukhona emva kokongeza okanye ukususa umntu, ngoko akusafuneki uskrolele ezantsi kwakhona.",
+    "st": "Manane a tshebeletso jwale a dula moo o neng o le teng ka mora ho eketsa kapa ho tlosa motho, kahoo ha o sa hloka ho theohela tlase hape."
+  }
+}

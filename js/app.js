@@ -1478,7 +1478,7 @@ var Hub = (function () {
       [ghost].concat([].slice.call(ghost.querySelectorAll('[data-act], [id], [name], [role]'))).forEach(function (x) { ['data-act', 'id', 'name', 'role'].forEach(function (a) { x.removeAttribute(a); }); });   // only a picture: nothing in it can be found or tapped
       document.body.appendChild(ghost); setTimeout(function () { ghost.remove(); }, 220);
     }
-    m.innerHTML = ''; if (lastFocus && lastFocus.focus) lastFocus.focus();
+    m.innerHTML = ''; if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });   // the page behind stays where it was
   }
   function reduceMotion() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   // A section that folds open (<details>) slides its contents in – only when someone opens it, not when the page is redrawn

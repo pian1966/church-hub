@@ -1,0 +1,22 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "admin",
+    "pastor",
+    "rosters",
+    "kids"
+  ],
+  "app": "petty",
+  "btn": [
+    "Petty cash",
+    "Record a spend",
+    "Reports"
+  ],
+  "text": {
+    "en": "<b>Petty cash</b> is tidier: <b>Record a spend</b> is at the top. If you look after the wallets, <b>Reports</b> and the settings are behind ☰.",
+    "af": "<b>Kleinkas</b> is netjieser: <b>Teken ’n uitgawe aan</b> is bo. As jy na die beursies omsien, is <b>Verslae</b> en die instellings agter ☰.",
+    "zu": "<b>Imali encane yezindleko</b> isihlelekile: <b>Rekhoda isindleko</b> singaphezulu. Uma unakekela amathini, <b>Imibiko</b> nezilungiselelo zingemuva kuka-☰.",
+    "xh": "<b>Imali encinci yeendleko</b> icocekile ngoku: <b>Rekhoda indleko</b> ingaphezulu. Ukuba ujonga amathini, <b>Iingxelo</b> noseto zingemva kuka-☰.",
+    "st": "<b>Tjhelete e nyane ya ditshenyehelo</b> e hlophisehile: <b>Ngola tshenyehelo</b> e ka hodimo. Haeba o hlokomela ditini, <b>Ditlaleho</b> le disetting di ka mora ☰."
+  }
+}

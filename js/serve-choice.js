@@ -1,8 +1,8 @@
 /* Church & Trellis – "which services, how often", in chips (docs/architecture/handover/per-service-frequency-screens-sonnet.md). Built once:
  * Serve (joining) and Me → Serving (changing) use it, and the church office's screens can too. Chips only: no lists, tick boxes or grid.
  *
- *   var st = ServeChoice.start({ pos, skill, folded })   skill: the person's record, to change it; none, to join (all services on,
- *                                                        how often = Serving.JOIN_FREQ). folded: "how often" is one line with Change.
+ *   var st = ServeChoice.start({ pos, skill, folded, only })   skill: the person's record, to change it; none, to join (all services on,
+ *                                                        how often = Serving.JOIN_FREQ; only: one service id, to start with just that one on). folded: "how often" is one line with Change.
  *   ServeChoice.html(st, prefix)      the chips; a tap is the action '<prefix>:choose', which calls
  *   ServeChoice.tap(st, button)       and the screen draws html() again (ServeChoice.redraw does both and keeps the focus)
  *   ServeChoice.value(st)             { frequency, times, at } – what Store.joinServing, serveChange and setServing take
@@ -34,7 +34,10 @@
       });
       if (c.commits.length && c.commits.every(function (m) { return m.slot; })) st.freq = Serving.rarest(words);
       st.each = Object.keys(st.at).length > 0;
-    } else st.slots.forEach(function (x) { st.on[x.id] = true; });
+    } else {
+      var one = st.slots.some(function (x) { return x.id === o.only; });   // only: start with that one service (the others can still be tapped)
+      st.slots.forEach(function (x) { if (!one || x.id === o.only) st.on[x.id] = true; });
+    }
     st.was = { on: copy(st.on), at: copy(st.at) };
     return st;
   }

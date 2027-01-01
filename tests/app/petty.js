@@ -27,6 +27,10 @@ module.exports = async function (ctx) {
   const h = await heading();
   check(h.length === 3 && h[0] === 'main petty:spend' && h[1] === 'petty:topup' && /^☰ #\/petty\/reports,petty:transfer,petty:tins/.test(h[2]), 'the heading: Record a spend (main), Top up, then ☰ with Reports, Move cash and Manage wallets (' + h.join(' | ') + ')');
   check(await s.page.$$eval('main nav.seg a', as => as.map(a => a.getAttribute('href')).join()) === '#/petty,#/petty/waiting,#/petty/spends,#/petty/month' && /^Waiting/.test(await s.page.textContent('main nav.seg a[href="#/petty/waiting"]')), 'four tabs: Wallets, Waiting, All spends and Month end');
+  const wide = s.page.viewportSize();
+  await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(() => { I18n.set('xh'); Hub.render(); }); await s.page.waitForTimeout(200);
+  check(await s.page.$eval('.pc-head .btns', b => b.children.length === 2 && Math.abs(b.children[0].offsetTop - b.children[1].offsetTop) < 8 && !!b.querySelector('.menu-list [data-act="petty:topup"]')), 'where Top up does not fit beside Record a spend (isiXhosa on a phone) it goes behind ☰, and the heading stays on one row');
+  await s.page.setViewportSize(wide); await s.page.evaluate(() => { I18n.set('en'); Hub.render(); }); await s.page.waitForTimeout(200);
   await s.page.click('.pc-head details.menu > summary'); await s.page.click('.pc-head a[href="#/petty/reports"]'); await s.page.waitForSelector('.pc-rhead');
   check(await s.page.getAttribute('main a.crumb', 'href') === '#/petty' && !(await s.page.$('main nav.seg')) && await s.page.textContent('main h1') === 'Reports', 'Reports opens from ☰, with its way back above the title and no tabs');
   await s.go('petty/waiting'); t = await s.text();

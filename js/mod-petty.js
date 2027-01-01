@@ -131,8 +131,17 @@
     if (more.length) btns += H.menu(T('More'), more, 'keep');
     return btns ? '<div class="btns">' + btns + '</div>' : '';
   }
+  /** Top up stands beside Record a spend only where it fits: when the heading's buttons don't stay on one row (a long name in another
+   *  language, a narrow phone), Top up goes behind ☰. */
+  function fitHead() {
+    var box = document.querySelector('main .pc-head .btns'), up = box && box.querySelector(':scope > [data-act="petty:topup"]'), list = box && box.querySelector('.menu-list');
+    if (!up || !list) return;
+    var first = box.firstElementChild.offsetTop;
+    if ([].some.call(box.children, function (k) { return k.offsetTop - first > 8; })) list.insertBefore(up, list.children[1] || null);
+  }
   function render(parts) {
     setTimeout(keepNames, 0);   // the names kept with the records (after drawing: it may write a few)
+    setTimeout(fitHead, 0);
     var tab = (parts && parts[0]) || '', approver = seesAll(), todo = actionable().length, w = who();
     if ((tab === 'waiting' || tab === 'month' || tab === 'summary' || tab === 'reports') && !approver) tab = '';
     if (tab === 'summary') return summaryPage(parts[1], parts[2]);

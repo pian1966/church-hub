@@ -597,7 +597,7 @@
         return '<div class="item"><span class="grow"><b>' + esc(x.s.name) + '</b><small>' + esc(x.u.map(function (u) { return H.fmt(u.until, true) + ': ' + C.fmtDays(u.left) + ' ' + u.type.name; }).join(' · ')) + '</small></span>' +
           (personEmail(x.s.id) ? '<button class="btn small" data-act="leave:remind" data-id="' + esc(x.s.id) + '">' + T('Write the email') + '</button>' : '<span class="muted small">' + T('No email address') + '</span>') + '</div>';
       }).join('') + '</div>' : '<p class="empty">' + T('No one has leave about to be lost.') + '</p>') +
-      '<div class="btns" style="margin-top:14px"><button class="btn main" data-act="leave:reminddone">' + T('Done – mark the reminders as sent') + '</button></div>';
+      '<div class="btns lv-team-btns" style="margin-top:14px"><button class="btn main" data-act="leave:reminddone">' + T('Done – mark the reminders as sent') + '</button></div>';
   }
 
   /* ---------- emails about leave (opened ready to send, like the birthday emails; sent automatically later) ---------- */

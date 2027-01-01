@@ -857,6 +857,12 @@ var Hub = (function () {
     var order = can('people.basic') || can('people.view') || can('*') ? ['people', 'messages', 'rosters', 'leave', 'me'] : ['me', 'messages', 'people', 'rosters', 'leave'];
     var on = listed().map(function (m) { return m.id; });
     var tabs = ['home'].concat(order.filter(function (id) { return on.indexOf(id) >= 0; })).slice(0, 4);
+    var demoBar = s.demo ? '<div class="demo" role="status"><span class="demo-icon" aria-hidden="true">🚧</span> <span><b>' + T('Demo mode — any changes will not be saved.') + '</b> <button class="link" data-act="hub:reset">' + T('Reset demo') + '</button> · <button class="link" data-act="hub:signout">' + T('Switch person') + '</button></span></div>' : '';
+    // "View as" stays in sight while the page scrolls (css/hub.css .viewas-stick). A phone has the short words, so that it takes little of the screen.
+    var who = { role: '<b>' + esc(viewingAs()) + '</b>' };
+    var viewBar = !Store.preview() ? '' : '<div class="viewas" role="status">' + icon(ICON.eye, 18) +
+      '<span class="va-long">' + T('Viewing as {role} – this is what they see. Nothing you do here is saved.', who) + '</span><span class="va-short">' + T('Viewing as {role} – nothing is saved', who) + '</span>' +
+      '<button class="btn small" data-act="hub:viewas" data-r="admin">' + esc(backLabel()) + '</button></div>';
     return '<div class="app">' +
       '<aside class="side" aria-label="' + T('Main menu') + '"><div class="brand"><span class="mark">' + brandMark(18) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc(s.churchName) + '</small></span></div>' +
       menuSearchBox(menuQ) + '<nav>' + navItems(active) + '</nav>' + '<div class="side-lang">' + I18n.picker() + '<div class="side-mode">' + modePicker() + '</div>' +
@@ -868,10 +874,8 @@ var Hub = (function () {
       '<header class="top"><a href="#/home" class="brand small"><span class="mark">' + brandMark(16) + '</span><b>Church <span class="amp">&amp;</span> Trellis</b></a>' +
       '<span class="top-r">' + (viewAsOffered() ? '<button class="icon-btn" data-act="hub:viewaspick" aria-label="' + esc(T('View as another role')) + '" title="' + esc(T('View as another role')) + '">' + icon(ICON.eye) + '</button>' : '') +
       meLink(active) + '</span></header>' +
-      (s.demo ? '<div class="demo" role="status"><span class="demo-icon" aria-hidden="true">🚧</span> <span><b>' + T('Demo mode — any changes will not be saved.') + '</b> <button class="link" data-act="hub:reset">' + T('Reset demo') + '</button> · <button class="link" data-act="hub:signout">' + T('Switch person') + '</button></span></div>' : '') +
+      (Store.preview() ? '<div class="viewas-stick">' + demoBar + viewBar + '</div>' : demoBar) +
       '<div id="offline-slot">' + updateBar() + offlineBar() + '</div>' +
-      (Store.preview() ? '<div class="viewas" role="status">' + icon(ICON.eye, 18) + '<span>' + T('Viewing as {role} – this is what they see. Nothing you do here is saved.', { role: '<b>' + esc(viewingAs()) + '</b>' }) + '</span>' +
-        '<button class="btn small" data-act="hub:viewas" data-r="admin">' + esc(backLabel()) + '</button></div>' : '') +
       '<main id="main" tabindex="-1"><div class="page-body">' + body + '</div>' + improveLink(mod) + '</main></div>' +
       '<nav class="tabbar" aria-label="' + T('Quick menu') + '">' + tabs.map(function (id) {
         var m = id === 'home' ? { name: 'Home', icon: ICON.home } : moduleById(id);

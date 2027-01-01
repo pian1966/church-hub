@@ -626,6 +626,23 @@ body.is-busy { cursor: progress; }
 .viewas { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: #FFF4D6; color: #5C4300; border-bottom: 1px solid #F0D98A; font-size: 14px; }
 .viewas span { flex: 1 1 220px; }
 .viewas .btn { margin-left: auto; }
+/* It stays at the top while the page scrolls (on a phone under the top bar), with the demo's bar above it, so nobody forgets they are viewing */
+.viewas-stick { position: sticky; top: 0; z-index: 6; box-shadow: 0 3px 10px rgba(29, 27, 25, .12); }
+.viewas-stick .demo { position: static; }
+.va-short { display: none; }
+html:has(.viewas-stick) { --under: 64px; scroll-padding-top: calc(var(--under) + 8px); }   /* what sticks or is scrolled to goes below it */
+html:has(.viewas-stick .demo) { --under: 116px; }
+html:has(.viewas-stick) :is(.set-nav, .sp-preview, .pick-bar) { top: calc(var(--under) + 8px); }
+@media (max-width: 860px) {
+  .viewas-stick { top: 64px; }
+  .viewas { flex-wrap: nowrap; padding: 8px 14px; line-height: 1.35; }
+  .viewas span { flex-basis: 0; min-width: 0; }
+  .viewas .va-long { display: none; } .viewas .va-short { display: block; }
+  .viewas .btn.small { flex: 0 1 auto; max-width: 50%; height: auto; white-space: normal; text-align: left; line-height: 1.2; }
+  html:has(.viewas-stick) { --under: 140px; }
+  html:has(.viewas-stick .demo) { --under: 206px; }
+}
+@media print { .viewas-stick { position: static; } }
 /* No internet: view only (js/app.js shell) */
 .no-connection { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 36px 20px; color: var(--muted, #5b6470); }
 .no-connection svg { color: var(--muted, #5b6470); margin-bottom: 4px; }

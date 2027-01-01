@@ -18,6 +18,12 @@ module.exports = async function (ctx) {
   t = await s.page.textContent('body');
   check(t.includes('Viewing as') && (await s.page.textContent('.viewas')).includes('Church Partner access') && !(await s.page.$('nav a[href="#/settings"]')) && !(await s.page.$('nav a[href="#/import"]')), 'as a Church Partner: a banner says so, and Settings and Import are gone');
   check(await s.page.evaluate(() => !Hub.can('*') && !Hub.can('people.basic') && !Store.list('consents').some(c => c.personId !== 'p01') && !Store.list('serveOffers').some(o => o.personId !== 'p01')), 'only what a Member may load is loaded (not other people’s consents or offers to serve)');
+  // the banner stays in sight however far the page is scrolled: at the top on a computer, under the top bar on a phone
+  const size = s.page.viewportSize(), stays = async (w, h) => { await s.page.setViewportSize({ width: w, height: h }); await s.page.evaluate(() => { document.querySelector('#main').style.minHeight = '3000px'; window.scrollTo(0, 1200); }); await s.page.waitForTimeout(200);
+    return s.page.evaluate(() => { const b = document.querySelector('.viewas').getBoundingClientRect(), t = document.querySelector('.top').getBoundingClientRect(), x = document.querySelector('.viewas .btn').getBoundingClientRect();
+      return window.scrollY > 500 && Math.abs(b.top - t.bottom) <= 1 && b.bottom < 180 && x.right <= innerWidth && document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2).closest('.viewas .btn') !== null; }); };
+  check(await stays(1280, 800) && await stays(390, 844), 'the banner and its way back stay in sight while the page scrolls, on a computer and on a phone');
+  await s.page.setViewportSize(size); await s.page.evaluate(() => { document.querySelector('#main').style.minHeight = ''; window.scrollTo(0, 0); });
   await s.go('people'); check(!(await s.page.$('a[href="#/people/search"]')), 'no Advanced search as a Member');
   await s.page.evaluate(() => { Store.setSettings({ churchName: 'Changed while viewing' }, 'x'); }); await s.settle();
   docs = await s.docsNow();

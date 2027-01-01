@@ -4,6 +4,8 @@ Leadership lists the church's leadership groups – the Church Council, the elde
 has – and who serves on each, with their **role** (Chair, Secretary, Treasurer…), their **title** (Churchwarden, Elder…) and
 their **portfolios** (Finance, Buildings, Youth…). The church switches it on in Settings → Apps (it's off until then).
 
+The page is under **Groups**: choose **All groups**, then **Leadership** in the box under the two tabs.
+
 ## Who is on the Church Council?
 For: Everyone
 Also asked: Who are the elders? Who are the churchwardens? Who looks after finance? Who is the treasurer?

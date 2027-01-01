@@ -36,7 +36,7 @@
   function listPage() {
     var es = P.openEntries();
     if (!es.length) return P.empty(T('Nobody is on the care list yet'), T('When someone is unwell, housebound or bereaved, add them here so their visitors, their next visit and what they need are all in one calm place.'),
-      '<button type="button" class="btn primary" data-act="visits:add">' + P.ico('plus', 18) + T('Add someone') + '</button>');
+      '<button type="button" class="btn soft" data-act="visits:add">' + P.ico('plus', 18) + T('Add someone') + '</button>');
     return board(es);
   }
 
@@ -76,7 +76,7 @@
       (a.failed ? '<p class="note bad">' + P.ico('alert', 16) + ' ' + esc(P.failText(a.failed)) + '</p><div class="btns"><button type="button" class="btn" data-act="visits:addretry">' + T('Try again') + '</button></div>' : '') +
       '<p class="hint">' + T('You can add where they are, who visits and everything else on the next page.') + '</p>';
     H.modal(H.dialogHead(title) + '<div class="dlg-body">' + inner + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      (a.pid ? '<button type="button" class="btn primary" data-act="visits:addgo"' + (a.looking || a.failed || a.saving ? ' disabled' : '') + '>' + (was ? T('Put back on the care list') : T('Add to the care list')) + '</button>' : '') + '</div>', title);
+      (a.pid ? '<button type="button" class="btn main" data-act="visits:addgo"' + (a.looking || a.failed || a.saving ? ' disabled' : '') + '>' + (was ? T('Put back on the care list') : T('Add to the care list')) + '</button>' : '') + '</div>', title);
   }
   function addGo() {
     var a = V.add; if (!a || !a.pid || a.looking || a.failed || a.saving) return; var p = P.person(a.pid), lv = a.level, was = closedEntry(a.pid), r = a.refId && S.get('careRefs', a.refId);
@@ -163,7 +163,7 @@
       '<div class="v-needrow2"><span class="v-by"><button type="button" class="btn v-bybtn" id="vn-bybtn" data-act="visits:needby" aria-label="' + esc(T('Pick the day it is needed by (optional)')) + '">' + P.ico('cal', 18) + '<span id="vn-bylabel">' + esc(nd.by ? shortDay(nd.by) : T('By when')) + '</span></button>' +
       '<button type="button" class="icon-btn ghost v-byx" id="vn-byx" data-act="visits:needbyclear" aria-label="' + esc(T('Clear the date')) + '"' + (nd.by ? '' : ' hidden') + '>' + H.icon(H.ICON.x, 16) + '</button>' +
       '<input type="date" id="vn-by" class="v-byinput" data-calendar-only min="' + esc(P.day()) + '" value="' + esc(nd.by) + '" tabindex="-1" aria-hidden="true"></span>' +
-      '<button type="button" class="btn primary v-needadd" data-act="visits:entryneedadd" data-id="' + esc(e.id) + '"' + (nd.kind ? '' : ' disabled') + '>' + P.ico('plus', 18) + T('Add') + '</button></div></div>');
+      '<button type="button" class="btn soft v-needadd" data-act="visits:entryneedadd" data-id="' + esc(e.id) + '"' + (nd.kind ? '' : ' disabled') + '>' + P.ico('plus', 18) + T('Add') + '</button></div></div>');
   }
   var NEED_ICON = { meal: 'meal', lift: 'lift', errand: 'errand', minister: 'church', communion: 'cup', other: 'plus' };
   /** "12 Aug" from yyyy-mm-dd, in the language in use. */
@@ -254,7 +254,7 @@
     var cur = V.closeWhy || '', title = T('Take {name} off the care list?', { name: P.nameOf(pid) });
     H.modal(H.dialogHead(title) + '<div class="dlg-body"><p>' + T('Why are they coming off the list?') + '</p>' + P.chips('why', Visits.CLOSED_WHY.map(function (w) { return [w, P.closedWord(w)]; }), cur, 'visits:closewhy') +
       '<p class="hint v-off-what">' + esc(closeWords(P.entry(pid), cur)) + '</p></div>' +
-      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="visits:closego" data-id="' + esc(pid) + '"' + (cur ? '' : ' disabled') + '>' + T('Take off the care list') + '</button></div>', title);
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn main" data-act="visits:closego" data-id="' + esc(pid) + '"' + (cur ? '' : ' disabled') + '>' + T('Take off the care list') + '</button></div>', title);
   }
   function confirmDeclined(pid, kind) {
     var child = (P.person(pid) || {}).familyRole === 'child';
@@ -262,7 +262,7 @@
       : (child ? T('Taking this person off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that this is really what they want (or their parent or guardian).') : T('Taking this person off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that this is really what they want.'));
     var note = !S.careWho().pastor ? mayHoldWords() : (P.entry(pid) || {}).hold ? heldWords() : '';   // as in closeWords: a hold shows to pastors only
     H.modal(H.dialogHead(T('Please check first'), P.nameOf(pid)) + '<div class="dlg-body"><p>' + esc(text) + '</p>' + (note ? '<p class="note info">' + esc(note) + '</p>' : '') + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      '<button type="button" class="btn primary" data-act="visits:declinego" data-id="' + esc(pid) + '">' + T('Confirm') + '</button></div>', T('Please check first'));
+      '<button type="button" class="btn main" data-act="visits:declinego" data-id="' + esc(pid) + '">' + T('Confirm') + '</button></div>', T('Please check first'));
   }
   function closeGo(pid, why, confirmed) {
     var name = P.nameOf(pid);   // before: a closed entry leaves this phone
@@ -278,7 +278,7 @@
     if (!e || !(e.consent === 'person' || e.consent === 'kin') || e.pray !== 'yes' || !e.prayText) { H.toast(T('The prayer team may only be told once the person or their next of kin has agreed, and what to say is written.'), true); return; }
     H.modal(H.dialogHead(T('Tell the prayer team'), g ? g.name : '') + '<div class="dlg-body"><p>' + T('This is the wording that was agreed:') + '</p><blockquote class="v-quote">' + esc(e.prayText) + '</blockquote>' +
       (g ? '' : '<p class="note bad">' + T('No prayer group has been chosen in Settings yet, so you can copy the words and pass them on yourself.') + '</p>') + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      '<button type="button" class="btn" data-act="visits:copyprayer" data-id="' + esc(pid) + '">' + T('Copy the words') + '</button>' + (g ? '<button type="button" class="btn primary" data-act="visits:tellgo" data-id="' + esc(pid) + '">' + P.ico('heart', 18) + T('Send to the prayer team') + '</button>' : '') + '</div>', T('Tell the prayer team'));
+      '<button type="button" class="btn" data-act="visits:copyprayer" data-id="' + esc(pid) + '">' + T('Copy the words') + '</button>' + (g ? '<button type="button" class="btn main" data-act="visits:tellgo" data-id="' + esc(pid) + '">' + P.ico('heart', 18) + T('Send to the prayer team') + '</button>' : '') + '</div>', T('Tell the prayer team'));
   }
   function tellGo(pid) {
     var e = P.entry(pid), st = S.settings() || {}, g = (S.list('msgGroups') || []).filter(function (x) { return x.id === st.carePrayGroup; })[0], u = H.user();
@@ -297,7 +297,7 @@
       '<p class="v-ref-line">' + (r.where ? esc(T('Where: {w}', { w: r.where })) + ' · ' : '') + (r.since ? esc(T('since {d}', { d: H.fmt(r.since, true) })) + ' · ' : '') + esc(r.knows ? T('They know we were told') : T('They do not know we were told')) + ' · ' + esc(r.wantsVisit ? T('Would like a visit') : T('Has not asked for a visit')) + (r.pray ? ' · ' + esc(T('The prayer team may be told')) : '') + '</p>' +
       '<p class="hint">' + esc(T('Told to us by {name}', { name: by })) + (when ? ' · ' + esc(P.ago(when)) : '') + (r.phone ? ' · <a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '') + '</p>' +
       '<div class="btns">' + (r.state === 'new' ? '<button type="button" class="btn" data-act="visits:refcontact" data-id="' + esc(r.id) + '" title="' + esc(T('This tells the person who sent it.')) + '">' + P.ico('ok', 16) + T('Contact made') + '</button>' : '') +
-      '<button type="button" class="btn primary" data-act="visits:refadd" data-id="' + esc(r.id) + '"' + (V.refBusy && V.refBusy[r.id] ? ' disabled' : '') + '>' + P.ico('plus', 16) + T('Add to the care list') + '</button><button type="button" class="btn quiet" data-act="visits:refclose" data-id="' + esc(r.id) + '">' + T('Close') + '</button></div></article>';
+      '<button type="button" class="btn soft" data-act="visits:refadd" data-id="' + esc(r.id) + '"' + (V.refBusy && V.refBusy[r.id] ? ' disabled' : '') + '>' + P.ico('plus', 16) + T('Add to the care list') + '</button><button type="button" class="btn quiet" data-act="visits:refclose" data-id="' + esc(r.id) + '">' + T('Close') + '</button></div></article>';
   }
   function refsPage() {
     var l = refsOf();

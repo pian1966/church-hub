@@ -1,7 +1,7 @@
 /* Church & Trellis – Groups: one menu entry for every kind of group – Care Groups, Midweek Groups and Leadership – instead of one
- * each. Its first tab, "My groups", shows the groups the person is in; the other tabs are the kinds of group they may open
- * (each still switched on or off on its own in Settings → Apps, and with its own privacy rules). Those pages keep their
- * own addresses (#/care, #/life, #/leaders); app.js puts these tabs above them (modules with inGroups: true).
+ * each. Two tabs: "My groups" shows the groups the person is in; on "All groups" a box chooses among the kinds of group they
+ * may open (each still switched on or off on its own in Settings → Apps, and with its own privacy rules). Those pages keep
+ * their own addresses (#/care, #/life, #/staffgroup, #/leaders); app.js puts these tabs above them (modules with inGroups: true).
  * The church may call the menu entry something else (Settings → Terminology (Church Words): "groups"). */
 (function () {
   'use strict';
@@ -25,25 +25,42 @@
   }
   /** What is waiting in one kind of group (e.g. people asking to join a Midweek Group): its badge, if it has one. */
   function waiting(m) { try { return m.badge ? +m.badge(H.user()) || 0 : 0; } catch (e) { return 0; } }
-  /** The tabs at the top of the Groups page and of each kind of group's page. */
+  /** The tabs at the top of the Groups page and of each kind of group's page: My groups and All groups. On All groups a box
+   *  chooses the kind, each with its own address; with one kind there is nothing to choose, and with none there are no tabs. */
   function tabs(active) {
-    var t = [['groups', T('My groups')]].concat(H.groupMods().map(function (m) { return [m.id, T(m.name), waiting(m)]; }));
-    return '<nav class="seg me-tabs groups-tabs" aria-label="' + esc(label()) + '">' + t.map(function (x) {
-      var on = x[0] === active;
-      return '<a href="#/' + x[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(x[1]) + (x[2] ? ' <span class="badge" aria-label="' + esc(T('{n} new', { n: x[2] })) + '">' + (x[2] > 99 ? '99+' : x[2]) + '</span>' : '') + '</a>';
-    }).join('') + '</nav>';
+    var kinds = H.groupMods();
+    if (!kinds.length) return '';
+    var n = kinds.reduce(function (sum, m) { return sum + waiting(m); }, 0);
+    var tab = function (href, words, on, badge) {
+      return '<a href="#/' + href + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(words) +
+        (badge ? ' <span class="badge" aria-label="' + esc(T('{n} new', { n: badge })) + '">' + (badge > 99 ? '99+' : badge) + '</span>' : '') + '</a>';
+    };
+    var box = active === 'groups' || kinds.length < 2 ? '' : '<select class="inline groups-kind" data-plain aria-label="' + esc(T('All groups')) + '">' + kinds.map(function (m) {
+      var w = waiting(m);
+      return '<option value="' + esc(m.id) + '"' + (m.id === active ? ' selected' : '') + '>' + esc(T(m.name) + (w ? ' (' + w + ')' : '')) + '</option>';
+    }).join('') + '</select>';
+    return '<div class="groups-tabs"><nav class="seg" aria-label="' + esc(label()) + '">' + tab('groups', T('My groups'), active === 'groups') +
+      tab('groups/all', T('All groups'), active !== 'groups', n) + '</nav>' + box + '</div>';
   }
-  function render() {
+  function render(p) {
+    var kinds = H.groupMods();
+    // #/groups/all opens the first kind this person may open. replace(): Back then goes to where they were, not round again
+    if (p && p[0] === 'all' && kinds.length) { location.replace('#/' + kinds[0].id); return ''; }
     var html = (window.CareUI ? CareUI.mePanel() : '') + (window.LifeUI ? LifeUI.mePanel() : '') + (window.LeadersUI && LeadersUI.mePanel ? LeadersUI.mePanel() : '') +
       (window.CustomGroupsUI ? CustomGroupsUI.section() : '');
-    return tabs('groups') + '<div class="page-head"><div><h1>' + esc(label()) + '</h1><p class="lead">' + T('The groups you are in. The tabs show every group you may see.') + '</p></div></div>' +
+    return tabs('groups') + '<div class="page-head"><div><h1>' + esc(label()) + '</h1><p class="lead">' + T('The groups you are in.') + '</p></div></div>' +
       (html || '<p class="empty">' + T('You’re not in a group yet.') + '</p>');
   }
+
+  document.addEventListener('change', function (ev) {
+    var box = ev.target;
+    if (box && box.classList && box.classList.contains('groups-kind')) H.go(box.value);
+  });
 
   var mod = {
     id: 'groups', desc: 'Care Groups, Midweek Groups and Leadership in one place', icon: PEOPLE, tint: '#3E6E8E',
     show: function () { return H.groupMods().length > 0 || !!(window.CustomGroupsUI && CustomGroupsUI.show()); },
-    render: function () { return render(); },
+    render: function (p) { return render(p); },
     badge: function () { return H.groupMods().reduce(function (n, m) { return n + waiting(m); }, 0); },   // e.g. people asking to join a Midweek Group
     stat: function (u) { var n = count(u); return n ? TN('{n} group', '{n} groups', n) : T(this.desc); },
     tabs: tabs

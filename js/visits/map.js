@@ -62,8 +62,8 @@ var VisitsMap = (function () {
     return '<div class="v-mapwrap">' +
       '<div class="v-map-top"><div class="v-chips" role="radiogroup" aria-label="' + esc(T('Show')) + '">' + chip('f', 'all', T('Everyone')) + chip('f', 'new', T('Visited this month')) + chip('f', 'gap', T('Not visited in a while')) + chip('f', 'list', T('On the care list')) + '</div>' +
       '<div class="v-map-tools">' + (groups.length ? '<select data-vmap="group" data-plain aria-label="' + esc(T('Care Group')) + '"><option value="">' + esc(T('All Care Groups')) + '</option>' + groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (M.group === g.id ? ' selected' : '') + '>' + esc(g.name || T('Care Group')) + '</option>'; }).join('') + '</select>' : '') +
-      '<button type="button" class="btn small' + (M.gaps ? ' primary' : '') + '" aria-pressed="' + M.gaps + '" data-act="visits:mapgaps" title="' + esc(T('Shine a light on the households nobody has visited in a while')) + '">' + P.ico('alert', 16) + esc(T('Gaps')) + '</button>' +
-      (mode() === 'on' ? '<button type="button" class="btn small' + (M.plan ? ' primary' : '') + '" aria-pressed="' + M.plan + '" data-act="visits:mapplan" title="' + esc(T('Pick households and open the route in a maps app')) + '">' + P.ico('pin', 16) + esc(T('Plan a round')) + '</button>' : '') + '</div></div>' +
+      '<button type="button" class="btn small' + (M.gaps ? ' soft' : '') + '" aria-pressed="' + M.gaps + '" data-act="visits:mapgaps" title="' + esc(T('Shine a light on the households nobody has visited in a while')) + '">' + P.ico('alert', 16) + esc(T('Gaps')) + '</button>' +
+      (mode() === 'on' ? '<button type="button" class="btn small' + (M.plan ? ' soft' : '') + '" aria-pressed="' + M.plan + '" data-act="visits:mapplan" title="' + esc(T('Pick households and open the route in a maps app')) + '">' + P.ico('pin', 16) + esc(T('Plan a round')) + '</button>' : '') + '</div></div>' +
       (mode() === 'area' ? '<p class="note info v-map-note">' + P.ico('eye', 16) + ' ' + esc(T('Pins show the area only, about a kilometre from the real place. Routes are not offered.')) + '</p>' : '') +
       (M.plan ? roundBar() : '') +
       '<div id="v-map" class="v-map" role="application" aria-label="' + esc(T('Map of households')) + '">' + (M.failed ? '<p class="v-map-fail">' + esc(T('The map could not be loaded. Check your connection and try again. The list below still works.')) + '</p>' : '') + '</div>' +
@@ -78,7 +78,7 @@ var VisitsMap = (function () {
     var a = pts.length ? 'https://maps.apple.com/?dirflg=d&daddr=' + pts.join('+to:') : '';
     return '<div class="v-round-bar">' + (ps.length ? '<ol>' + ps.map(function (x) { return '<li>' + esc(x.label) + ' <button type="button" class="link" data-act="visits:mappick" data-id="' + esc(x.hid) + '" aria-label="' + esc(T('Take {name} out of the round', { name: x.label })) + '">' + H.icon(H.ICON.x, 14) + '</button></li>'; }).join('') + '</ol>' :
       '<p class="hint">' + esc(T('Tap a pin, then “Add to the round”. They are visited in the order you pick them.')) + '</p>') +
-      (ps.length ? '<div class="btns"><a class="btn primary" target="_blank" rel="noopener" href="' + g + '">' + esc(T('Open in Google Maps')) + '</a><a class="btn" target="_blank" rel="noopener" href="' + a + '">' + esc(T('Open in Apple Maps')) + '</a></div>' +
+      (ps.length ? '<div class="btns"><a class="btn soft" target="_blank" rel="noopener" href="' + g + '">' + esc(T('Open in Google Maps')) + '</a><a class="btn" target="_blank" rel="noopener" href="' + a + '">' + esc(T('Open in Apple Maps')) + '</a></div>' +
         (ps.length > 10 ? '<p class="hint">' + esc(T('Google Maps takes about ten stops. Plan a shorter round for the rest.')) + '</p>' : '') : '') + '</div>';
   }
   function pinHtml(x) {
@@ -87,7 +87,7 @@ var VisitsMap = (function () {
   }
   function popup(x, extra) {
     return '<div class="v-pop"><b>' + esc(x.label) + '</b><br><span>' + esc(x.day ? T('Last visited {when}', { when: P.ago(x.day) }) : REC[x.rec][1]()) + '</span>' + (extra ? '<br><small>' + esc(extra) + '</small>' : '') +
-      (M.plan && mode() === 'on' ? '<br><button type="button" class="btn small primary" data-act="visits:mappick" data-id="' + esc(x.hid) + '">' + esc(M.picked.indexOf(x.hid) >= 0 ? T('Take out of the round') : T('Add to the round')) + '</button>' : '') + '</div>';
+      (M.plan && mode() === 'on' ? '<br><button type="button" class="btn small soft" data-act="visits:mappick" data-id="' + esc(x.hid) + '">' + esc(M.picked.indexOf(x.hid) >= 0 ? T('Take out of the round') : T('Add to the round')) + '</button>' : '') + '</div>';
   }
   /** The last visit, fetched only now (one person's visits for the latest 3 months): kind and when, never the note. */
   function fetchLast(x, mk) {

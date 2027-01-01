@@ -666,9 +666,10 @@ details.sub[open] > summary { margin-bottom: 8px; }
 #about-speed { padding-top: var(--s1); padding-bottom: var(--s1); }
 #about-speed > summary { min-height: 36px; padding: 7px 0; box-sizing: border-box; }
 /* Care group cards: carers and members folded, so many groups fit on one page */
-details.cg-fold { margin: 8px 0 0; padding: 6px 12px; }
-details.cg-fold > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.cg-fold { margin: 8px 0 0; padding: 0 12px; }
+details.cg-fold > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 36px; }
 details.cg-fold[open] > summary { white-space: normal; }
+details.cg-fold[open] { padding-bottom: 8px; }
 .cg-names { font-weight: 400; }
 
 /* Care groups: type part of a name to find someone to add */
@@ -715,9 +716,9 @@ label.field:has(.find-sel), :has(> .find-sel) { position: relative; }
 .cg-head > .grow { min-width: 0; overflow-wrap: anywhere; }
 .cg-head > .grow .small { display: block; margin-top: 2px; }
 .cg-tools { display: flex; gap: 0; flex: 0 0 auto; margin: -4px -6px 0 0; }
-.cg-tools .icon-btn { width: 32px; height: 32px; border-radius: 8px; }
+.cg-tools .icon-btn { width: 36px; height: 36px; border-radius: var(--r-sm); }
 /* Care groups: the carer star beside each member – faint until hovered, filled for a carer */
-.icon-btn.cg-lead { width: 32px; height: 32px; border-radius: 8px; color: var(--muted); opacity: .4; transition: opacity .15s, color .15s; }
+.icon-btn.cg-lead { width: 36px; height: 36px; border-radius: var(--r-sm); color: var(--muted); opacity: .4; transition: opacity .15s, color .15s; }
 .item:hover .icon-btn.cg-lead, .icon-btn.cg-lead:focus-visible { opacity: 1; }
 .icon-btn.cg-lead:hover { color: var(--ok); }
 .icon-btn.cg-lead.on { color: var(--ok); opacity: 1; }
@@ -1766,11 +1767,11 @@ button.appcard.ar-folder { font: inherit; text-align: left; cursor: pointer; ali
 .st-next { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #3E7D5A 8%, var(--surface)); border: 1px solid color-mix(in srgb, #3E7D5A 18%, var(--line)); margin-bottom: 8px; }
 .st-next .btns { margin-top: 8px; }
 .st-links { flex-wrap: wrap; align-items: center; }
-.st-links .btn.primary { animation: st-glow 2s ease-in-out infinite; }
+.st-links .btn.soft { animation: st-glow 2s ease-in-out infinite; }
 @keyframes st-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, #3E7D5A 35%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
-@media (prefers-reduced-motion: reduce) { .st-links .btn.primary { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st-links .btn.soft { animation: none; } }
 .st-check { display: block; width: 100%; font-size: 12px; }
-.st-past summary { cursor: pointer; font-weight: 600; font-size: 14px; margin: 6px 0; }
+.st-past summary { cursor: pointer; font-weight: 600; font-size: 14px; line-height: 36px; }
 .st-home { background: linear-gradient(135deg, color-mix(in srgb, #3E7D5A 14%, var(--surface)), var(--surface) 70%); border-color: color-mix(in srgb, #3E7D5A 25%, var(--line)); }
 .st-home .btns { margin-top: 10px; }
 .st-open { margin: 6px 0 10px; }

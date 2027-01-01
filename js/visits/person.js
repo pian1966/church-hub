@@ -19,7 +19,7 @@
     var sum = il ? '<p class="v-sum"><b>' + esc(P.levelWord(il.level)) + '</b> · ' + esc(P.whereWord(il.where || 'home')) + (il.since ? ' · ' + esc(T('Since {d}', { d: H.fmt(il.since, true) })) : '') + '</p><p class="v-sum">' + esc(il.last ? T('Last visited {d}', { d: H.fmt(il.last, true) }) : T('Not visited yet')) + '</p>'
       : e && e.open ? '<p class="v-sum"><b>' + esc(P.levelName(e.level)) + '</b>' + (e.level ? ' · ' + esc(P.levelWord(e.level)) : ' · ' + esc(P.whyWord(e.why))) + ' · ' + esc(P.whereWord(e.where || 'home')) + '</p><p class="v-sum">' + P.dueBit(e) + '</p>'
       : e ? '<p class="hint">' + esc(T('They were taken off the care list: {why}.', { why: P.closedWord(e.closedWhy) })) + '</p>' : '<p class="hint">' + T('They are not on the care list.') + '</p>';
-    var btns = (Visits.mayRecord(w, p.id, e) ? '<button type="button" class="btn small primary" data-act="visits:record" data-id="' + esc(p.id) + '">' + P.ico('plus', 16) + T('Record a visit') + '</button>' : '') +
+    var btns = (Visits.mayRecord(w, p.id, e) ? '<button type="button" class="btn small soft" data-act="visits:record" data-id="' + esc(p.id) + '">' + P.ico('plus', 16) + T('Record a visit') + '</button>' : '') +
       (e && e.open && Visits.canSeeEntry(w, e) && Visits.team(w) ? '<button type="button" class="btn small" data-act="visits:entry" data-id="' + esc(p.id) + '">' + T('Their care list entry') + '</button>' : '') +
       (!(e && e.open) && Visits.team(w) && H.can('visits.list') ? (e ? '<button type="button" class="btn small" data-act="visits:reopen" data-id="' + esc(p.id) + '">' + P.ico('heart', 16) + T('Put back on the care list') + '</button>'
         : '<button type="button" class="btn small" data-act="visits:addthis" data-id="' + esc(p.id) + '">' + P.ico('plus', 16) + T('Add to the care list') + '</button>') : '') +
@@ -55,13 +55,13 @@
   }
   function voidDialog(id) {
     H.modal(H.dialogHead(T('This was a mistake')) + '<div class="dlg-body"><p>' + T('The visit is kept, marked as a mistake, so the record stays honest.') + '</p>' + P.field(T('Why?'), '<textarea id="v-why" rows="2" maxlength="300"></textarea>', 'req') +
-      '<p class="note info">' + P.ico('eye', 16) + ' ' + T('Everyone who can see this visit can read this reason. Please don’t put anything private in it.') + '</p></div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="visits:voidgo" data-id="' + esc(id) + '">' + T('Mark as a mistake') + '</button></div>', T('This was a mistake'));
+      '<p class="note info">' + P.ico('eye', 16) + ' ' + T('Everyone who can see this visit can read this reason. Please don’t put anything private in it.') + '</p></div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn main" data-act="visits:voidgo" data-id="' + esc(id) + '">' + T('Mark as a mistake') + '</button></div>', T('This was a mistake'));
   }
 
   /* ---------- "Someone is unwell" ---------- */
   function unwellCard() {
     if (!H.isOn('visits') || !H.can('visits.refer')) return '';
-    return '<section class="panel v-unwell-card"><div class="row"><span class="v-unwell-ico">' + P.ico('heart', 24) + '</span><div class="grow"><h2 style="margin:0">' + T('Know someone who is unwell?') + '</h2><p class="hint" style="margin:2px 0 0">' + T('Tell the church about someone who needs care. It takes a minute.') + '</p></div><button type="button" class="btn primary" data-act="visits:unwell">' + T('Tell us') + '</button></div></section>';
+    return '<section class="panel v-unwell-card"><div class="row"><span class="v-unwell-ico">' + P.ico('heart', 24) + '</span><div class="grow"><h2 style="margin:0">' + T('Know someone who is unwell?') + '</h2><p class="hint" style="margin:2px 0 0">' + T('Tell the church about someone who needs care. It takes a minute.') + '</p></div><button type="button" class="btn soft" data-act="visits:unwell">' + T('Tell us') + '</button></div></section>';
   }
   function unwellDialog() {
     var d = V.unwell || (V.unwell = { pid: '', name: '', where: '', since: '', knows: '', wants: '', pray: '', phone: '', urgent: false });
@@ -74,7 +74,7 @@
       '<div class="field"><span>' + T('Would they like a visit?') + '</span>' + P.chips('wants', [['yes', T('Yes')], ['no', T('No')], ['', T('Not sure')]], d.wants, 'visits:unwellset') + '</div>' +
       '<div class="field"><span>' + T('May the prayer team be told?') + '</span>' + P.chips('pray', [['yes', T('Yes')], ['no', T('No')], ['', T('Not sure')]], d.pray, 'visits:unwellset') + '</div>' +
       P.field(T('Your phone number'), '<input type="tel" data-uw="phone" maxlength="20" value="' + esc(d.phone) + '">', '', T('So someone can ask you more.')) + '<p id="uw-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="visits:unwellsend">' + T('Send') + '</button></div>', T('Someone is unwell'));
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn main" data-act="visits:unwellsend">' + T('Send') + '</button></div>', T('Someone is unwell'));
   }
   function unwellSend(el) {
     var d = V.unwell, err = document.getElementById('uw-err'); if (!d) return;
@@ -83,7 +83,7 @@
     el.disabled = true;
     S.referSend({ name: name, pid: d.pid || undefined, where: d.where, since: d.since, phone: d.phone, knows: d.knows === 'yes', wantsVisit: d.wants === 'yes', pray: d.pray === 'yes' }).then(function () {
       V.unwell = null; H.closeModal();
-      H.modal(H.dialogHead(T('Thank you')) + '<div class="dlg-body"><p>' + T('We have told the pastoral care team. Someone will be in touch. If it is urgent, please phone the church.') + '</p></div><div class="dlg-foot"><button type="button" class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Thank you'));
+      H.modal(H.dialogHead(T('Thank you')) + '<div class="dlg-body"><p>' + T('We have told the pastoral care team. Someone will be in touch. If it is urgent, please phone the church.') + '</p></div><div class="dlg-foot"><button type="button" class="btn main" data-act="hub:close">' + T('Close') + '</button></div>', T('Thank you'));
     }, function (e) { el.disabled = false; err.textContent = /5 a day/.test(e && e.message || '') ? T('You can send 5 a day. Please ring the church office.') : T('That did not work. Please try again.'); err.hidden = false; });
   }
 
@@ -97,7 +97,7 @@
     return fs.length ? '<div class="v-refs">' + fs.map(function (f) {
       var o = V.opened && V.opened[f.id];
       return '<article class="v-ref"><header><b>' + P.ico('quiet', 16) + esc(f.kind === 'minister' ? T('A concern about a minister') : T('A concern from a visit')) + '</b></header><p class="hint">' + esc(P.ago(Visits.tsMs(f.at) ? new Date(Visits.tsMs(f.at)).toISOString().slice(0, 10) : '')) + '</p>' +
-        (o ? (o.loading ? '<p class="hint">' + T('Loading…') + '</p>' : '<blockquote class="v-note v-concern-note" data-own-words>' + esc(o.text || T('This note could not be opened.')) + '</blockquote><button type="button" class="btn primary" data-act="visits:flagdone" data-id="' + esc(f.id) + '">' + P.ico('check', 16) + T('This has been dealt with') + '</button>')
+        (o ? (o.loading ? '<p class="hint">' + T('Loading…') + '</p>' : '<blockquote class="v-note v-concern-note" data-own-words>' + esc(o.text || T('This note could not be opened.')) + '</blockquote><button type="button" class="btn soft" data-act="visits:flagdone" data-id="' + esc(f.id) + '">' + P.ico('check', 16) + T('This has been dealt with') + '</button>')
           : '<button type="button" class="btn" data-act="visits:flagopen" data-id="' + esc(f.id) + '" data-kind="' + esc(f.kind) + '">' + P.ico('eye', 16) + T('Read it') + '</button>') + '</article>';
     }).join('') + '</div>' : P.empty(T('No concerns waiting'), T('When a visitor raises a concern, it appears here for the people who may read it.'), '');
   }

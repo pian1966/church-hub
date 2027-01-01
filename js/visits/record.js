@@ -97,7 +97,7 @@
     var d = draft(), ok = d.pids.length && d.day;
     return whoPart(d) + (d.pids.length ? whenPart(d) + wherePart(d) + kindPart(d) + byPart(d) + notePart(d) + followPart(d) + secondPart(d) + consentPart(d) + concernPart(d) : '') +
       '<p id="v-err" class="note bad" hidden></p><div class="dlg-foot v-foot"><button type="button" class="link" data-act="visits:discard">' + T('Start again') + '</button><span class="grow"></span><button type="button" class="btn" data-act="hub:close">' + T('Close') + '</button>' +
-      '<button type="button" class="btn primary" data-act="visits:send"' + (ok ? '' : ' disabled') + '>' + P.ico('check', 18) + T('Record this visit') + '</button></div><p class="hint v-draft">' + T('This stays here as a draft until you record it.') + '</p>';
+      '<button type="button" class="btn main" data-act="visits:send"' + (ok ? '' : ' disabled') + '>' + P.ico('check', 18) + T('Record this visit') + '</button></div><p class="hint v-draft">' + T('This stays here as a draft until you record it.') + '</p>';
   }
   function open(pid) {
     var d = draft(); if (pid && d.pids.indexOf(pid) < 0 && !d.pids.length) d.pids = [pid];

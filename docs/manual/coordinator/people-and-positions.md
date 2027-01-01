@@ -1,19 +1,20 @@
-# People and positions
+# Volunteers and positions
 
 Put each person in the positions they can serve in. Only people in a position can be put on the roster.
 
-![People and positions. The settings button beside a position is ringed.](img/co-positions.png)
+![Volunteers and positions. The settings button beside a position is ringed.](img/co-positions.png)
 
 ## Departments and positions
 
 - Tap **New department** to add a department. Then tap **Add a position** (or **Add the first position**).
 - Tap a position's name to open **Position settings**: how many are needed, **How people join**, what the job involves, **Conflicts with…**, **Rename…** and **Delete this position…**.
 - **Anyone can join** puts a person in the position as soon as they tap **Join**. **They ask first** sends you a request.
+- To change the order, drag a department, or a position inside it, by the dots beside its name. The roster shows them in that order.
 - The button beside a department's name opens **Department settings**: rename it, join it with another, or let a leader roster it.
 
 ![Position settings. Conflicts with is ringed.](img/co-position.png)
 
-## Add people
+## Add volunteers
 
 1. Tap **Add** beside the position.
 2. Tap the names of everyone you want.
@@ -32,7 +33,7 @@ Requests show under **Offers to serve** at the top. Tap **Yes** to add the perso
 
 ## Teams
 
-A team, such as a band, is a few people in one department who serve together. Tap **New team** under **Teams** (or **Group people into a team**). Choose who is in it, which services, how often, and, if you like, a **Band leader**.
+A team, such as a band, is a few people in one department who serve together. Tap **New team** under **Teams** (or **Group volunteers into a team**). Choose who is in it, which services, how often, and, if you like, a **Band leader**.
 
 ## Who is told
 

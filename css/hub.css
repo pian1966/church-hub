@@ -74,6 +74,7 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .pos-head { flex-wrap: nowrap; align-items: flex-start; }
 .pos-head .grow { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .pos-head .btn { flex: 0 0 auto; }
+.pos-head .pos-grip { margin: 0 -10px 0 -14px; }   /* the dots to move a position: no wider than needed, so the service chips keep to one line */
 .muted { color: var(--muted); } .small { font-size: 13px; }
 .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
 
@@ -2146,7 +2147,7 @@ html[data-mode=dark] .tip-bubble { background: #F2EEE9; color: #1D1B19; }
 /* drag to reorder */
 .icon-btn.drag-grip { cursor: grab; touch-action: none; color: var(--muted); flex: none; margin-left: -8px; }
 body.sorting, body.sorting * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
-.team-panel.dragging { opacity: .45; outline: 2px dashed var(--accent); outline-offset: -2px; }
+.team-panel.dragging, .pos-row.dragging { opacity: .45; outline: 2px dashed var(--accent); outline-offset: -2px; }
 .drag-ghost { position: fixed; left: 0; top: 0; z-index: 150; pointer-events: none; padding: 16px 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 16px 40px rgba(29,27,25,.22); font-weight: 700; font-size: 17px; }
 .sort-hint { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 @media print { .acts, .drag-grip, .sort-hint { display: none !important; } }

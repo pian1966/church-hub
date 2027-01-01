@@ -93,3 +93,10 @@
 .sg-set h3 { margin: 12px 0 4px; font-size: 14px; }
 .sg-setsave { margin-top: 8px; }
 #sg-form .hint + .field { margin-top: 12px; }
+
+/* Finding a song while its title is typed, under the item window's Title box */
+#od-found:not([hidden]):not(:empty) { display: grid; gap: var(--s2); margin: 0 0 var(--s3); }
+#od-found .hint { margin: 0; }
+#od-found > .btn { justify-self: start; white-space: normal; max-width: 100%; text-align: left; min-height: 44px; }
+.sg-newsong { display: grid; justify-items: start; }
+.sg-newsong .field { justify-self: stretch; }

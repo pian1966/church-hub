@@ -75,7 +75,7 @@ I18n.rows([
     ['Choose a date from today on', 'Kies ’n datum van vandag af', 'Khetha usuku kusukela namuhla kuqhubeke', 'Khetha umhla ukusukela namhlanje'],
     ['There is already a service then', 'Daar is reeds ’n diens op daardie tyd', 'Sekuvele kunenkonzo ngaleso sikhathi', 'Sele ikhona inkonzo ngelo xesha'],
     ['{name} added – make its roster under Rosters', '{name} bygevoeg – maak sy rooster onder Roosters', 'I-{name} yengeziwe – yenza uhlelo lwayo ngaphansi kwe-Uhlelo lokusebenza', 'I-{name} yongeziwe – yenza uludwe lwayo phantsi kwe-Uludwe lomsebenzi'],
-    ["Drag a department by its dots to change the order. It is the order on the roster too.", "Sleep ’n departement aan sy kolletjies om die volgorde te verander. Dit is ook die volgorde op die rooster.", "Donsa umnyango ngamachashazi awo ukuze ushintshe ukulandelana. Yikho nokulandelana ohlwini.", "Rhuqa isebe ngamachaphaza alo ukutshintsha ulandelelwano. Lukwalulo nakuluhlu."],
+    ["Drag a department or a position by its dots to change the order. It is the order on the roster too.", "Sleep ’n departement of ’n posisie aan sy kolletjies om die volgorde te verander. Dit is ook die volgorde op die rooster.", "Donsa umnyango noma isikhundla ngamachashazi aso ukuze ushintshe ukulandelana. Yikho nokulandelana ohlwini.", "Rhuqa isebe okanye isikhundla ngamachaphaza aso ukutshintsha ulandelelwano. Lukwalulo nakuluhlu."],
     ["Move {team}", "Skuif {team}", "Hambisa i-{team}", "Shukumisa i-{team}"],
     ["Drag to move, or use the arrow keys", "Sleep om te skuif, of gebruik die pyltjiesleutels", "Donsa ukuze uhambise, noma usebenzise okhiye bemicibisholo", "Rhuqa ukushukumisa, okanye usebenzise amaqhosha eentolo"],
     ["How people join", "Hoe mense aansluit", "Indlela abantu abajoyina ngayo", "Indlela abantu abajoyina ngayo"],
@@ -365,7 +365,7 @@ I18n.rows([
     ['Kept apart from someone already serving', 'Word apart gehou van iemand wat reeds dien', 'Uhlukaniswe nomuntu osevele ekhonza', 'Uhlulwe kumntu osele ekhonza'],
     ['Available', 'Beskikbaar', 'Uyatholakala', 'Uyafumaneka'],
     ['Not available', 'Nie beskikbaar nie', 'Akatholakali', 'Akafumaneki'],
-    ['No one is in this department yet. Add people under People and positions.', 'Niemand is nog in hierdie departement nie. Voeg mense onder Mense en posisies by.', 'Akekho okwamanje kulo mnyango. Engeza abantu ngaphansi kwethi Abantu nezikhundla.', 'Akukabikho mntu kweli sebe. Yongeza abantu phantsi kwethi Abantu nezikhundla.'],
+    ['No one is in this department yet. Add volunteers under Volunteers and positions.', 'Niemand is nog in hierdie departement nie. Voeg vrywilligers onder Vrywilligers en posisies by.', 'Akekho okwamanje kulo mnyango. Engeza amavolontiya ngaphansi kwethi Amavolontiya nezikhundla.', 'Akukabikho mntu kweli sebe. Yongeza amavolontiya phantsi kwethi Amavolontiya nezikhundla.'],
     ['Manage departments', 'Bestuur departemente', 'Phatha iminyango', 'Lawula amasebe'],
     ['Who can serve in each position, and how often they’d like to.', 'Wie in elke posisie kan dien, en hoe gereeld hulle wil.', 'Ukuthi ngubani ongakhonza esikhundleni ngasinye, nokuthi bafuna kangaki.', 'Ngubani onokukhonza kwisikhundla ngasinye, nokuba bafuna kangaphi.'],
     ['New department', 'Nuwe departement', 'Umnyango omusha', 'Isebe elitsha'],
@@ -517,7 +517,7 @@ I18n.rows([
     ['Tap a position to switch it on or off at this service. Its volunteers stay as they are.', 'Tik op ’n pos om dit by hierdie diens aan of af te skakel. Sy vrywilligers bly soos hulle is.', 'Thepha isikhundla ukuze usivule noma usivale kule nkonzo. Amavolontiya aso asala injalo.', 'Cofa isikhundla ukuze usivule okanye usivale kule nkonzo. Amavolontiya aso ahlala injalo.'],
     ['Switch all on', 'Skakel almal aan', 'Vula konke', 'Vula konke'],
     ['Switch all off', 'Skakel almal af', 'Vala konke', 'Vala konke'],
-    ['No departments yet. Add them under People and positions.', 'Nog geen departemente nie. Voeg hulle by onder Mense en posisies.', 'Ayikho iminyango okwamanje. Yengeze ngaphansi kokuthi Abantu nezikhundla.', 'Akukabikho masebe. Wongeze phantsi kwethi Abantu nezikhundla.'],
+    ['No departments yet. Add them under Volunteers and positions.', 'Nog geen departemente nie. Voeg hulle by onder Vrywilligers en posisies.', 'Ayikho iminyango okwamanje. Yengeze ngaphansi kokuthi Amavolontiya nezikhundla.', 'Akukabikho masebe. Wongeze phantsi kwethi Amavolontiya nezikhundla.'],
     ['Remove this service', 'Verwyder hierdie diens', 'Susa le nkonzo', 'Susa le nkonzo'],
     ['Type a word first', 'Tik eers ’n woord', 'Bhala igama kuqala', 'Bhala igama kuqala'],
     ['That one is already there', 'Daardie een is reeds daar', 'Leyo isivele ikhona', 'Elo sele likhona'],
@@ -698,8 +698,8 @@ I18n.rows([
     ["Remove tooltip", "Verwyder tooltip", "Susa i-tooltip", "Susa i-tooltip"],
     ["Delete {position}?", "Skrap {position}?", "Susa i-{position}?", "Cima i-{position}?"],
     ["{position} will be taken off every roster and deleted. This can’t be undone.", "{position} sal van elke rooster afgehaal en geskrap word. Dit kan nie ongedaan gemaak word nie.", "I-{position} izosuswa kuzo zonke izinhlu futhi isuswe. Lokhu akunakuphindiswa.", "I-{position} iya kususwa kuzo zonke iinkcukacha kwaye icinywe. Oku akunakuphindwa."],
-    ["{n} person is on this position – they stay in People.", "{n} persoon is op hierdie posisie – hulle bly in Mense.", "Umuntu o-{n} usesikhundleni – uhlala ku-People.", "Umntu o-{n} usesikhundleni – uhlala kwi-People."],
-    ["{n} people are on this position – they stay in People.", "{n} mense is op hierdie posisie – hulle bly in Mense.", "Abantu abangu-{n} basesikhundleni – bahlala ku-People.", "Abantu aba-{n} basesikhundleni – bahlala kwi-People."],
+    ["{n} volunteer is on this position – they stay in People.", "{n} vrywilliger is op hierdie posisie – hulle bly in Mense.", "Ivolontiya elingu-{n} lisesikhundleni – lihlala ku-People.", "Ivolontiya eli-{n} lisesikhundleni – lihlala kwi-People."],
+    ["{n} volunteers are on this position – they stay in People.", "{n} vrywilligers is op hierdie posisie – hulle bly in Mense.", "Amavolontiya angu-{n} asesikhundleni – ahlala ku-People.", "Amavolontiya a-{n} asesikhundleni – ahlala kwi-People."],
     ["{n} coming scheduled position on the roster will be removed.", "{n} komende geroosterde plek op die rooster sal verwyder word.", "Isikhundla esihleliwe esi-{n} esizayo ohlelweni sizosuswa.", "Isikhundla esicwangcisiweyo esi-{n} esizayo kuludwe siza kususwa."],
     ["{n} coming scheduled positions on the roster will be removed.", "{n} komende geroosterde plekke op die rooster sal verwyder word.", "Izikhundla ezihleliwe ezi-{n} ezizayo ohlelweni zizosuswa.", "Izikhundla ezicwangcisiweyo ezi-{n} ezizayo kuludwe ziza kususwa."],
     ["{n} past scheduled position will be removed from the history.", "{n} verlede geroosterde plek sal uit die geskiedenis verwyder word.", "Isikhundla esihleliwe esi-{n} esidlule sizosuswa emlandweni.", "Isikhundla esicwangcisiweyo esi-{n} esadlulayo siza kususwa kwimbali."],
@@ -919,7 +919,7 @@ I18n.rows([
     ["For which role?", "Vir watter rol?", "Kuyiphi indima?", "Kweyiphi indima?"],
     ["A short note for the coordinator", "’n Kort nota vir die koördineerder", "Inothi elifushane lomxhumanisi", "Inqaku elifutshane lomlungelelanisi"],
     ["Ask the coordinator", "Vra die koördineerder", "Cela umxhumanisi", "Cela umlungelelanisi"],
-    ["{name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → People if they say yes.", "{name} wil graag hê {who} moet by {role} aansluit. Praat asseblief eers met hulle, en voeg hulle onder Roosters → Mense by as hulle ja sê.", "U-{name} angathanda ukuthi u-{who} ajoyine {role}. Sicela ukhulume naye kuqala, bese umengeza ngaphansi kweZinhlelo → Abantu uma evuma.", "U-{name} angathanda ukuba u-{who} ajoyine {role}. Nceda uthethe naye kuqala, uze umongeze phantsi koLudwe → Abantu ukuba uyavuma."],
+    ["{name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → Volunteers if they say yes.", "{name} wil graag hê {who} moet by {role} aansluit. Praat asseblief eers met hulle, en voeg hulle onder Roosters → Vrywilligers by as hulle ja sê.", "U-{name} angathanda ukuthi u-{who} ajoyine {role}. Sicela ukhulume naye kuqala, bese umengeza ngaphansi kweZinhlelo → Amavolontiya uma evuma.", "U-{name} angathanda ukuba u-{who} ajoyine {role}. Nceda uthethe naye kuqala, uze umongeze phantsi koLudwe → Amavolontiya ukuba uyavuma."],
     ["The church office has been asked", "Die kerkkantoor is gevra", "Ihhovisi lebandla selicelwe", "Iofisi yecawe iceliwe"],   // zu, xh: needs a fluent speaker
     ["The church office has marked this roster ready. Mark your department ready when you are finished.", "Die kerkkantoor het hierdie rooster as gereed gemerk. Merk jou departement as gereed wanneer jy klaar is.", "Ihhovisi lebandla limake lolu hlelo njengolulungile. Maka umnyango wakho njengolungile uma usuqedile.", "Iofisi yecawe iluphawule olu ludwe njengolulungileyo. Phawula isebe lakho njengelilungileyo xa ugqibile."],   // zu, xh: needs a fluent speaker
     ["You make the {department} roster. You mark it ready; the church office publishes.", "Jy stel die {department}-rooster op. Jy merk dit as gereed; die kerkkantoor publiseer.", "Nguwe owenza uhlelo lwe-{department}. Uluphawula njengolulungile; ihhovisi lebandla liyashicilela.", "Nguwe owenza uludwe lwe-{department}. Uluphawula njengolulungileyo; iofisi yecawe iyapapasha."],   // zu, xh: needs a fluent speaker
@@ -1190,7 +1190,12 @@ I18n.rows([
     ["Open the group", "Maak die groep oop", "Vula iqembu", "Vula iqela"],   // zu, xh: needs a fluent speaker
     ["Open Serving together", "Maak Dien saam oop", "Vula Ukukhonza ndawonye", "Vula Ukukhonza kunye"],   // zu, xh: needs a fluent speaker
     // Rosters in three tabs and the Set up page (23 Dec 2026)
-    ["People and positions", "Mense en posisies", "Abantu nezikhundla", "Abantu nezikhundla"],   // zu, xh: needs a fluent speaker
+    ["Volunteers and positions", "Vrywilligers en posisies", "Amavolontiya nezikhundla", "Amavolontiya nezikhundla"],   // zu, xh: needs a fluent speaker
+    ["{n} volunteer", "{n} vrywilliger", "Ivolontiya elingu-{n}", "Ivolontiya eli-{n}"],   // zu, xh: needs a fluent speaker
+    ["{n} volunteers", "{n} vrywilligers", "Amavolontiya angu-{n}", "Amavolontiya a-{n}"],   // zu, xh: needs a fluent speaker
+    ["Add volunteers", "Voeg vrywilligers by", "Engeza amavolontiya", "Yongeza amavolontiya"],   // zu, xh: needs a fluent speaker
+    ["Add {n} volunteer", "Voeg {n} vrywilliger by", "Engeza ivolontiya elingu-{n}", "Yongeza ivolontiya eli-{n}"],   // zu, xh: needs a fluent speaker
+    ["Add {n} volunteers", "Voeg {n} vrywilligers by", "Engeza amavolontiya angu-{n}", "Yongeza amavolontiya a-{n}"],   // zu, xh: needs a fluent speaker
     ["How often rosters are made", "Hoe gereeld roosters gemaak word", "Zenziwa kangaki izinhlelo", "Lwenziwa kangaphi uludwe"],   // zu, xh: needs a fluent speaker
     ["How long each roster is, when it is due, and when leaders are reminded.", "Hoe lank elke rooster is, wanneer dit verskuldig is, en wanneer leiers herinner word.", "Ubude bohlelo ngalunye, ukuthi kumele lube selulungile nini, nokuthi abaholi bakhunjuzwa nini.", "Ubude boludwe ngalunye, ukuba lufuneka nini, nokuba abakhokheli bakhunjuzwa nini."],   // zu, xh: needs a fluent speaker
     ["It opens by itself on {date}.", "Dit gaan vanself oop op {date}.", "Luzivulekela ngokwalo ngomhla ka-{date}.", "Luzivulekela ngokwalo ngomhla we-{date}."],   // zu, xh: needs a fluent speaker
@@ -1243,7 +1248,7 @@ I18n.rows([
     ["{position} · {service}: {what}", "{position} · {service}: {what}", "{position} · {service}: {what}", "{position} · {service}: {what}"],   // zu, xh: needs a fluent speaker
     ["on a break", "met ruskans", "usekhefini", "usekhefini"],   // zu, xh: needs a fluent speaker
     ["{name} can now make the {department} roster", "{name} kan nou die rooster vir {department} opstel", "U-{name} manje angenza uhlelo lwe-{department}", "U-{name} ngoku angenza uludwe lwe-{department}"],   // zu, xh: needs a fluent speaker
-    ["Group people into a team", "Groepeer mense in ’n span", "Hlanganisa abantu babe yiqembu", "Dibanisa abantu babe liqela"],   // zu, xh: needs a fluent speaker
+    ["Group volunteers into a team", "Groepeer vrywilligers in ’n span", "Hlanganisa amavolontiya abe yiqembu", "Dibanisa amavolontiya abe liqela"],   // zu, xh: needs a fluent speaker
     ["Getting started with rosters", "Begin met roosters", "Ukuqala ngezinhlelo zokusebenza", "Ukuqalisa ngoludwe lomsebenzi"],   // zu, xh: needs a fluent speaker
     ["{n} of 7 done", "{n} van 7 klaar", "{n} kwezingu-7 kwenziwe", "{n} kwezi-7 zenziwe"],   // zu, xh: needs a fluent speaker
     ["Next step", "Volgende stap", "Isinyathelo esilandelayo", "Inyathelo elilandelayo"],   // zu, xh: needs a fluent speaker

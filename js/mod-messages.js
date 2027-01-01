@@ -171,6 +171,7 @@
       names: function (s) {   // who holds a position, as far as this phone may see; else what it is called
         return function (kind, id) {
           if (kind === 'who') return person(id);
+          if (kind === 'role') return (S.get('positions', id) || {}).name || '';
           if (kind !== 'pos') return '';
           var held = turns.filter(function (a) { return a.serviceId === s.id && a.positionId === id && a.status !== 'declined' && !RosterCore.isDraft(a); }).map(function (a) { return person(a.personId); });
           var crew = held.some(Boolean) ? [] : ((S.get('crews', s.id) || {}).list || []).filter(function (x) { return x.p === id; }).map(function (x) { return x.n; });

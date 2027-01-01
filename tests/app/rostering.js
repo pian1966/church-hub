@@ -1842,17 +1842,17 @@ module.exports = async function (ctx) {
   const onTab = async s => (await s.page.$$eval('main nav.seg a.on', els => els.map(e => e.getAttribute('href')).join()));
   const h1 = s => s.page.textContent('main h1');
   s = await session('sipho.dlamini@example.com', seedDocs()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
-  check(await tabs(s) === 'Roster #/rosters *|People #/rosters/teams|Set up #/rosters/setup|Dates #/rosters/dates', 'a Roster coordinator, who also sets dates: Roster, People, Set up, Dates');
+  check(await tabs(s) === 'Roster #/rosters *|Volunteers #/rosters/teams|Set up #/rosters/setup|Dates #/rosters/dates', 'a Roster coordinator, who also sets dates: Roster, Volunteers, Set up, Dates');
   // (every coordinator sets dates today: the three tabs are what is left for someone who plans rosters but doesn't)
   await s.page.evaluate(() => { const can = Hub.can; Hub.can = (p, a, b, c) => p === 'rosters.dates' ? false : can(p, a, b, c); Hub.render(); });
-  check(await tabs(s) === 'Roster #/rosters *|People #/rosters/teams|Set up #/rosters/setup', 'without setting dates: three tabs');
+  check(await tabs(s) === 'Roster #/rosters *|Volunteers #/rosters/teams|Set up #/rosters/setup', 'without setting dates: three tabs');
   await finish(s);
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
   const away = await s.page.evaluate(() => { const d = Store.list('services').filter(x => x.date >= Hub.today()).sort((a, b) => a.date < b.date ? -1 : 1)[0].date; Store.put('blockouts', { id: 'bTabs', personId: 'p15', from: d, to: d }); Hub.render(); return document.querySelector('.ro-away').textContent; });
   check(/Days away· [1-9]\d* (person|people)/.test(away), 'Roster: Days away says how many are away in the dates shown (' + away + ')');
   await s.page.click('.ro-away'); await s.page.waitForSelector('[data-act="rosters:addaway"]');
   check(await h1(s) === 'Away dates' && await onTab(s) === '#/rosters', 'it opens Away dates, under the Roster tab');
-  for (const [where, title, tab] of [['rosters/teams', 'People and positions', '#/rosters/teams'], ['rosters/services', 'Services', '#/rosters/setup'], ['rosters/together', 'Serving together', '#/rosters/setup'], ['rosters/away', 'Away dates', '#/rosters'], ['rosters/dates', 'Service dates', '#/rosters/dates'], ['rosters/setup', 'Set up', '#/rosters/setup']]) {
+  for (const [where, title, tab] of [['rosters/teams', 'Volunteers and positions', '#/rosters/teams'], ['rosters/services', 'Services', '#/rosters/setup'], ['rosters/together', 'Serving together', '#/rosters/setup'], ['rosters/away', 'Away dates', '#/rosters'], ['rosters/dates', 'Service dates', '#/rosters/dates'], ['rosters/setup', 'Set up', '#/rosters/setup']]) {
     await s.go(where); check(await h1(s) === title && await onTab(s) === tab, '#/' + where + ' opens “' + title + '” under the right tab');
   }
   check(!!(await s.page.$('.setup a[href="#/rosters/services"]')) && !!(await s.page.$('.setup [data-act="rosters:rhythm"]')) && !!(await s.page.$('#setup-who')) && !!(await s.page.$('.setup a[href="#/rosters/together"]')) && !!(await s.page.$('.setup #cf-panel #cf-switch')) && !!(await s.page.$('.setup .rs-prep')),
@@ -1883,12 +1883,33 @@ module.exports = async function (ctx) {
     check(!(await s.page.$('.setup')) && !(await s.page.$('[data-act="rosters:teamby"]')) && !(await s.page.$('main nav.seg a[href="#/rosters/setup"]')), who + ': no Set up page and no tabs for it'); await finish(s);
   }
   {
-  /* ---------- People and positions, slim (step P) ---------- */
-  console.log('People and positions, slim:');
+  /* ---------- Volunteers and positions, slim (step P) ---------- */
+  console.log('Volunteers and positions, slim:');
   const slim = seedDocs(); slim['rosterConfig/main'] = { draftsOn: true };
   s = await session('linda.pillay@example.com', slim); await s.go('rosters/teams'); await s.page.waitForSelector('.pos-row');
-  const rowsNow = await s.page.$$eval('.pos-row', els => els.map(r => ({ acts: [...r.querySelectorAll('button')].filter(b => !b.closest('.pos-names')).map(b => b.dataset.act).join(), extra: !!r.querySelector('.need-step, .tip, .need-line'), name: !!r.querySelector('.pos-name'), chips: !!r.querySelector('.svc-chips'), fill: !!r.querySelector('.pos-names > summary, p.hint') })));
-  check(rowsNow.length > 3 && rowsNow.every(r => r.acts === 'rosters:posset,rosters:addmember,rosters:posset' && !r.extra && r.name && r.chips && r.fill), 'a position row shows only its name, its service chips, the fill line and Add (and the ☰ to its settings)');
+  const rowsNow = await s.page.$$eval('.pos-row', els => els.map(r => ({ acts: [...r.querySelectorAll('button')].filter(b => !b.closest('.pos-names') && !b.classList.contains('pos-grip')).map(b => b.dataset.act).join(), extra: !!r.querySelector('.need-step, .tip, .need-line'), name: !!r.querySelector('.pos-name'), chips: !!r.querySelector('.svc-chips'), fill: !!r.querySelector('.pos-names > summary, p.hint') })));
+  check(rowsNow.length > 3 && rowsNow.every(r => r.acts === 'rosters:posset,rosters:addmember,rosters:posset' && !r.extra && r.name && r.chips && r.fill), 'a position row shows only its name, its service chips, the fill line and Add (with the dots to move it and the ☰ to its settings)');
+  // a position is dragged (or moved with the arrow keys) above another in its department, and the roster follows
+  const rowIds = () => s.page.$$eval('.team-panel[data-sort="welcome"] .pos-row', els => els.map(e => e.dataset.p));
+  const wasOrder = await rowIds(), lastOne = wasOrder[wasOrder.length - 1];
+  check(wasOrder.length > 1 && (await s.page.$$('.team-panel[data-sort="welcome"] .pos-grip')).length === wasOrder.length && /Drag a department or a position/.test(await s.page.textContent('.sort-hint')), 'each position has dots to drag it by, and the hint says so');
+  check(/\d+ volunteers?/.test(await s.page.textContent('.team-panel[data-sort="welcome"]')) && /Volunteers and positions/.test(await s.page.textContent('.page-head h1')), 'the page says volunteers, in its title and its counts');
+  await s.page.$eval('.team-panel[data-sort="welcome"]', e => e.scrollIntoView({ block: 'start' }));
+  const gripFrom = await (await s.page.$('.pos-row[data-p="' + lastOne + '"] .pos-grip')).boundingBox(), over = await (await s.page.$('.pos-row[data-p="' + wasOrder[0] + '"] .pos-head')).boundingBox();
+  await s.page.mouse.move(gripFrom.x + gripFrom.width / 2, gripFrom.y + gripFrom.height / 2); await s.page.mouse.down();
+  await s.page.mouse.move(over.x + 20, over.y + over.height / 2, { steps: 15 }); await s.page.mouse.up(); await s.settle();
+  const wanted = [lastOne].concat(wasOrder.slice(0, -1));
+  check((await rowIds()).join() === wanted.join(), 'the last position is dragged to the top of its department');
+  docs = await s.docsNow();
+  check(wanted.every((id, i) => docs['positions/' + id].order === i), '…and the order is saved on the positions');
+  await s.page.focus('.pos-row[data-p="' + lastOne + '"] .pos-grip'); await s.page.keyboard.press('ArrowDown'); await s.settle();
+  const keyed = [wanted[1], lastOne].concat(wanted.slice(2));
+  check((await rowIds()).join() === keyed.join(), 'the arrow keys move a position too');
+  await s.go('rosters'); await s.page.waitForSelector('.matrix');
+  const onRoster = await s.page.evaluate(ids => Store.list('positions').filter(p => ids.includes(p.id)).map(p => p.id), keyed);
+  const names = await s.page.evaluate(ids => ids.map(id => Store.get('positions', id).name), keyed), grid = await s.page.textContent('.matrix');
+  check(onRoster.join() === keyed.join() && names.every((n, i) => !i || grid.indexOf(names[i - 1]) < grid.indexOf(n)), '…and the roster lists them in the same order');
+  await s.go('rosters/teams'); await s.page.waitForSelector('.pos-row');
   // add three people in one go, with one “how often”
   const inPos = async pid => Object.values(await s.docsNow()).filter(d => d.positionId === pid && d.personId && !d.serviceId && !d.kind).map(d => d.personId);
   const teaBefore = await inPos('tea');
@@ -1899,7 +1920,7 @@ module.exports = async function (ctx) {
   check(await s.page.isVisible('#modal .am-who[data-id="' + who[2].id + '"]') && (await s.page.$$eval('#modal .am-who', els => els.filter(e => !e.hidden).length)) < (await s.page.$$eval('#modal .am-who', els => els.length)), '…the find box narrows the list');
   await s.page.fill('#am-find', '');
   for (const w of who) await s.page.click('#modal .am-who[data-id="' + w.id + '"]');
-  check((await s.page.textContent('#modal [data-act="rosters:savemember"]')).trim() === 'Add 3 people', '…and the button says Add 3 people');
+  check((await s.page.textContent('#modal [data-act="rosters:savemember"]')).trim() === 'Add 3 volunteers', '…and the button says Add 3 volunteers');
   await s.page.click('#modal [data-act="rosters:savemember"]'); await s.settle(); docs = await s.docsNow();
   const added = (await inPos('tea')).filter(x => !teaBefore.includes(x));
   check(added.sort().join() === who.map(w => w.id).sort().join() && added.every(id => docs['skills/' + id + '_tea'].frequency === 'monthly') && !(await s.page.$('#modal .overlay')), 'three people are added in one go, each monthly');
@@ -1949,7 +1970,7 @@ module.exports = async function (ctx) {
       const lines = await s.page.$$eval('main nav.seg a', l => new Set(l.map(e => Math.round(e.getBoundingClientRect().top))).size); if (lines !== 1) wide.push(where + ': tabs on ' + lines + ' rows');
       if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
     }
-    check(!wide.length, lang + ' at 390px: the tabs keep to one row, the open one in sight, and Roster, People and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
+    check(!wide.length, lang + ' at 390px: the tabs keep to one row, the open one in sight, and Roster, Volunteers and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
     await finish(s);
   }
 

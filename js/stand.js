@@ -29,7 +29,7 @@
   function serving(s) {
     var ids = S.preview() ? [] : S.myIds();
     return !!S.find('assignments', function (a) { return a.serviceId === s.id && ids.indexOf(a.personId) >= 0 && a.status !== 'declined' && !R.isDraft(a); }).length ||
-      O.clean(s.order).some(function (x) { return x.who && ids.indexOf(x.who) >= 0; });
+      O.clean(s.order).some(function (x) { return O.leaders(x).some(function (l) { return l.who && ids.indexOf(l.who) >= 0; }); });
   }
   /** Sees the plan with its notes: the planners, and the people serving once it is sent. */
   function full(s) { return planner() || (O.state(s) === 'ready' && serving(s)); }
@@ -43,7 +43,7 @@
     return O.clean(s.order).filter(function (x) { return x.k === 'song'; }).map(function (x) {
       var song = x.song && Object.prototype.hasOwnProperty.call(by, x.song) ? by[x.song] : null;
       return { item: x, song: song, title: x.t || (song && song.t) || O.label(x, s.order),
-        key: C.parseKey(x.key) ? x.key : song ? Sg.keyFor(song, x.who) : x.key || '' };
+        key: C.parseKey(x.key) ? x.key : song ? Sg.keyFor(song, O.firstWho(x)) : x.key || '' };
     });
   }
   function indexIn(list) { for (var i = 0; i < list.length; i++) if (list[i].item.id === at.id) return i; return 0; }

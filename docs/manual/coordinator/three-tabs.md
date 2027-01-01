@@ -2,12 +2,12 @@
 
 **Rosters** has a tab for each kind of job, on one row.
 
-![Rosters, as a roster coordinator sees it. The People tab is ringed.](img/who-coordinator.png)
+![Rosters, as a roster coordinator sees it. The Volunteers tab is ringed.](img/who-coordinator.png)
 
 ## The tabs
 
 - **Roster**: the services across the top and the positions down the side. This is where you fill, check and publish.
-- **People**: the departments, the positions, who can fill each one, and the teams.
+- **Volunteers**: the departments, the positions, who can fill each one, and the teams.
 - **Set up**: what you change seldom: the services, how often rosters are made, who rosters each department, serving together and conflicts.
 - **Dates**: the Sundays and special services coming up. You add, move and cancel them there.
 

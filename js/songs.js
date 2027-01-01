@@ -141,6 +141,39 @@ var Songs = (function () {
     Object.keys(out).forEach(function (id) { out[id].fresh = out[id].first > weeks; });
     return out;
   }
+  /* ---------- finding a song ---------- */
+  /** Small letters without accents or punctuation, so "holy holy" finds "Holy, Holy, Holy". */
+  function fold(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s.,;:!?'’‘"“”()\-–—]+/g, ' ').trim();
+  }
+  /** What a song is searched by: its title, writers, tags and words (without chords and directions). */
+  function haystack(s) { return fold([s.t, s.by || '', (s.tags || []).join(' '), String(s.cp || '').replace(/\{[^}]*\}/g, ' ').replace(/\[[^\]]*\]/g, '')].join(' ')); }
+  /** Every word typed is somewhere in it, also as a part of a word. */
+  function found(hay, query) { return fold(query).split(' ').every(function (w) { return hay.indexOf(w) >= 0; }); }
+  /**
+   * What to offer while a song's title is typed in a plan, from 2 letters → { songs: up to 8 of the library (a title that starts with it
+   * first, then in the title, then in the writers, tags or words), typed: up to 5 [{ t, key }] titles typed in other plans that are not in the
+   * library, the newest first; exact: the library has a song of exactly this title }. except: the service whose plan is being written.
+   */
+  function find(songs, services, query, except) {
+    var q = fold(query), out = { songs: [], typed: [], exact: false }; if (q.length < 2) return out;
+    var titles = {}, ids = {};
+    (songs || []).forEach(function (s) { titles[fold(s.t)] = 1; ids[s.id] = 1; });
+    out.exact = has(titles, q);
+    var rank = function (s) { var t = fold(s.t); return t.indexOf(q) === 0 ? 0 : found(t, q) ? 1 : 2; };
+    out.songs = (songs || []).filter(function (s) { return found(haystack(s), q); })
+      .sort(function (a, b) { return rank(a) - rank(b) || String(a.t || '').localeCompare(String(b.t || '')); }).slice(0, 8);
+    var seen = {};
+    (services || []).filter(function (s) { return s && s.id !== except; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).forEach(function (s) {
+      (s.order || []).forEach(function (x) {
+        var k = fold(x && x.t);
+        if (out.typed.length >= 5 || !x || x.k !== 'song' || !k || has(ids, x.song || '') || has(titles, k) || has(seen, k) || !found(k, q)) return;
+        seen[k] = 1; out.typed.push({ t: x.t, key: x.key || '' });
+      });
+    });
+    return out;
+  }
+
   /** The kinds a church ticked, in order: from ['digital', …] or { digital: true, … }. */
   function kindsOf(set) {
     var k = (set && set.kinds) || {};
@@ -440,6 +473,6 @@ var Songs = (function () {
   }
 
   return { KINDS: KINDS, PAGE_SONGS: PAGE_SONGS, PAGE_MOST: PAGE_MOST, MAX_CP: MAX_CP, clean: clean, fromPages: fromPages, pageFor: pageFor, keyFor: keyFor,
-    use: use, ccli: ccli, csv: csv, sections: sections, setList: setList, slides: slides, importText: importText, capoAsk: capoAsk, capoAnswer: capoAnswer };
+    fold: fold, haystack: haystack, found: found, find: find, use: use, ccli: ccli, csv: csv, sections: sections, setList: setList, slides: slides, importText: importText, capoAsk: capoAsk, capoAnswer: capoAnswer };
 })();
 if (typeof module !== 'undefined') module.exports = Songs;

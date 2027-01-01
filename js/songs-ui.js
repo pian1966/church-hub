@@ -75,13 +75,7 @@
     if (!u.times) return T('Last sung on {date}', { date: day(u.last) });
     return u.times === 1 ? T('Sung once in the past year, on {date}', { date: day(u.last) }) : T('Sung {n} times in the past year · last on {date}', { n: u.times, date: day(u.last) });
   }
-  /** Small letters without accents or punctuation, so "holy holy" finds "Holy, Holy, Holy". */
-  function fold(s) {
-    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s.,;:!?'’‘"“”()\-–—]+/g, ' ').trim();
-  }
-  /** What a song is searched by: its title, writers, tags and words (without chords and directions). */
-  function haystack(s) { return fold([s.t, s.by || '', (s.tags || []).join(' '), String(s.cp || '').replace(/\{[^}]*\}/g, ' ').replace(/\[[^\]]*\]/g, '')].join(' ')); }
-  function found(hay, query) { return fold(query).split(' ').every(function (w) { return hay.indexOf(w) >= 0; }); }
+  var fold = Sg.fold, haystack = Sg.haystack, found = Sg.found;   // searching is js/songs.js
 
   /* ---------- small pieces ---------- */
   function chipBtn(act, value, label, on, extra) {
@@ -510,6 +504,71 @@
       ' <button type="button" class="btn small" data-act="order:unlink">' + T('Take the link off') + '</button></p>';
   }
 
+  /* ---------- finding a song while its title is typed (the item window, js/mod-order.js) ---------- */
+  var finding = null;   // { item(), take(song), serviceId, open: the list is showing, asked }
+  var SONGSELECT = 'https://songselect.ccli.com/';   // its front page: no address is known that takes the words, so they are copied
+  /** The item window opened, or its kind changed: how to reach it. A window on a song loads the library once, as "Choose a song" does. */
+  function finder(opts) {
+    finding = { item: opts.item, take: opts.take, serviceId: opts.serviceId, open: false, asked: false };
+    load();
+  }
+  function load() {
+    var f = finding; if (!f || f.asked || f.item().k !== 'song') return;
+    f.asked = true;
+    ask().then(function () { if (finding === f && f.open) fillFound(); });
+  }
+  function foundEl() { return document.getElementById('od-found'); }
+  function typedNow() { var el = document.getElementById('od-t'); return el ? el.value.trim() : ''; }
+  function closeFound() { var el = foundEl(); if (finding) finding.open = false; if (el) el.innerHTML = ''; }
+  function row(act, title, small, extra) {
+    return '<button type="button" class="item sg-pick" data-act="order:' + act + '"' + extra + '><span class="grow"><b>' + esc(title) + '</b>' + (small ? '<small>' + esc(small) + '</small>' : '') + '</span></button>';
+  }
+  function foundHtml(typed) {
+    var ready = S.songsReady(), item = finding.item(), f = Sg.find(ready ? S.songs() : [], S.list('services'), typed, finding.serviceId);
+    if (Sg.fold(typed).length < 2) return '';
+    var use = Sg.use(S.list('services'), H.today()), lead = Order.firstWho(item), who = lead ? personName(lead) : '';
+    var list = f.songs.map(function (s) {
+      var k = Sg.keyFor(s, lead), key = who && s.keys && s.keys[lead] ? T('{name} sings it in {key}', { name: who, key: k }) : k ? T('Key: {key}', { key: k }) : '';
+      return row('song-take', titleOf(s), [key, usedText(use[s.id])].filter(Boolean).join(' · '), ' data-id="' + esc(s.id) + '"');
+    }).join('');
+    var earlier = f.typed.map(function (x) {
+      return row('song-typed', x.t, x.key ? T('Key: {key}', { key: x.key }) : '', ' data-t="' + esc(x.t) + '" data-key="' + esc(x.key) + '"');
+    }).join('');
+    var note = !ready ? (answered === false ? T('The songs could not be loaded. Open this page once with a connection.') : T('Loading…')) : list ? '' : T('No song in the library matches that.');
+    var out = (note ? '<p class="hint">' + note + '</p>' : '') + (list ? '<div class="list sg-picks sg-found">' + list + '</div>' : '') +
+      (earlier ? '<p class="hint">' + T('Typed in earlier plans') + '</p><div class="list sg-picks sg-typed">' + earlier + '</div>' : '');
+    if (ready && mayKeep() && !f.exact) out += '<button type="button" class="btn small sg-addnew" data-act="order:song-new">' + esc(T('Add “{song}” to the library', { song: typed })) + '</button>';
+    if (ccliSet().songselect) {
+      out += '<a class="btn small sg-ss" href="' + SONGSELECT + '" target="_blank" rel="noopener" data-act="order:song-select" data-v="' + esc(typed) + '" title="' + esc(T('Opens SongSelect and copies the words: paste them into its search.')) + '">' +
+        esc(T('Look for “{song}” on SongSelect', { song: typed })) + '</a><p class="hint">' + T('Opens SongSelect and copies the words: paste them into its search.') +
+        (mayKeep() ? ' ' + T('Download the ChordPro file there, then bring it in under Songs.') : '') + '</p>';
+    }
+    return out;
+  }
+  function fillFound() {
+    var el = foundEl(); if (!el || !finding) return;
+    var item = finding.item();
+    finding.open = item.k === 'song';
+    el.innerHTML = finding.open ? foundHtml(typedNow()) : '';
+  }
+  /** The few boxes of a new song, in the window itself. */
+  function newSongForm(title) {
+    var box = function (id, label, value, max, more) { return '<label class="field">' + label + '<input id="' + id + '" maxlength="' + max + '" value="' + esc(value) + '"' + (more || '') + '></label>'; };
+    return '<div class="sg-newsong">' + box('sg-nt', T('Title'), title, 120) + box('sg-nby', T('Writers'), '', 200) + box('sg-nccli', T('CCLI number'), '', 20, ' inputmode="numeric"') +
+      '<p class="note bad" id="sg-nerr" role="alert" hidden></p><button type="button" class="btn soft" data-act="order:song-addsave">' + T('Add to the library') + '</button></div>';
+  }
+  function addSave(el) {
+    var f = finding, val = function (id) { return ((document.getElementById(id) || {}).value || '').trim(); }; if (!f || !mayKeep() || el.disabled) return;
+    var err = document.getElementById('sg-nerr'), song = { t: val('sg-nt'), by: val('sg-nby'), ccli: val('sg-nccli') };
+    var no = function (words) { el.disabled = false; if (err) { err.hidden = false; err.textContent = words; } };
+    if (!song.t) { no(T(REFUSED['no-title'])); return; }
+    el.disabled = true;
+    S.songSave(song).then(function (id) {
+      if (finding !== f || !foundEl()) return;   // the window has gone: the song is in the library all the same
+      f.take({ song: id, t: Sg.clean(song).t }); closeFound(); H.toast(T('Added to the library'));
+    }, function (e) { no(T(REFUSED[e && e.code] || REFUSED.failed)); });
+  }
+
   /* ---------- the CCLI report ---------- */
   function monthsBack(n) { var d = new Date(H.today() + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 10); }
   function ccliSet() { return settings().ccli || {}; }
@@ -575,7 +634,7 @@
     var u = me(), st = settings(), c = st.ccli || {};
     if (setDraft && setDraft.userId === u && setDraft.dirty) return setDraft;
     var kinds = c.kinds || [];
-    setDraft = { userId: u, dirty: false, licence: c.licence || '', stream: c.stream || '',
+    setDraft = { userId: u, dirty: false, licence: c.licence || '', stream: c.stream || '', songselect: c.songselect === true,
       kinds: Object.keys(Sg.KINDS).filter(function (k) { return Array.isArray(kinds) ? kinds.indexOf(k) >= 0 : kinds[k] === true; }), teams: (st.musicTeams || []).slice() };
     return setDraft;
   }
@@ -585,6 +644,7 @@
     return '<section class="panel sg-set"><h2>' + T('Songs') + '</h2>' +
       '<div class="two">' + box('licence', T('CCLI licence number')) + box('stream', T('CCLI streaming licence number')) + '</div>' +
       '<h3>' + T('What the church does with songs') + '</h3>' + chips(T('What the church does with songs'), Object.keys(Sg.KINDS).map(function (k) { return chipBtn('song-kind', k, T(KIND_WORDS[k]), d.kinds.indexOf(k) >= 0); }).join('')) +
+      '<label class="check"><input type="checkbox" data-s="songselect"' + (d.songselect ? ' checked' : '') + '><span>' + T('Our church has SongSelect') + '</span></label>' +
       '<h3>' + T('Music departments') + '</h3><p class="hint">' + T('Everyone with a position in these departments sees the Songs tab. The planners always do.') + '</p>' +
       (teams.length ? chips(T('Music departments'), teams.map(function (t) { return chipBtn('song-team', t.id, t.name, d.teams.indexOf(t.id) >= 0); }).join('')) : '<p class="muted">' + T('No departments yet. They come from Rosters.') + '</p>') +
       '<button class="btn soft sg-setsave" data-act="order:song-setsave">' + T('Save the song settings') + '</button></section>';
@@ -637,6 +697,17 @@
       var p = picking, s = songById(el.dataset.id); if (!p || !s) return;
       picking = null; p.done({ song: s.id, key: Sg.keyFor(s, Order.firstWho(p.item)), t: s.t || p.item.t });
     },
+    'song-take': function (el) {
+      var s = songById(el.dataset.id); if (!finding || !s) return;
+      finding.take({ song: s.id, t: s.t || '', key: Sg.keyFor(s, Order.firstWho(finding.item())) }); closeFound();
+    },
+    'song-typed': function (el) { if (finding) { finding.take({ song: '', t: el.dataset.t, key: el.dataset.key || undefined }); closeFound(); } },
+    'song-new': function () { var el = foundEl(); if (el && mayKeep()) { el.innerHTML = newSongForm(typedNow()); var by = document.getElementById('sg-nby'); if (by) by.focus(); } },
+    'song-addsave': addSave,
+    'song-select': function (el) {
+      var words = el.dataset.v, say = function () { H.toast(T('Copied: paste it into SongSelect’s search.')); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(words).then(say, function () {});
+    },
     'song-csv': function () { var d = reportData(); csvFile('ccli-report-' + d.from + '-to-' + d.to, d.table); },
     'song-print': function () { var d = reportData(); printSheet(T('CCLI report'), H.fmt(d.from, true) + ' – ' + H.fmt(d.to, true) + (ccliSet().licence ? ' · CCLI # ' + ccliSet().licence : ''), tableHtml(d.table)); },
     'song-kind': function (el) { var d = setState(); el.setAttribute('aria-pressed', String(toggle(d.kinds, el.dataset.v))); d.dirty = true; },
@@ -644,7 +715,8 @@
     'song-setsave': function () {
       if (!H.can('settings.manage')) return;
       var d = setState();
-      var sent = S.setSettings({ ccli: { licence: d.licence.trim(), stream: d.stream.trim(), kinds: d.kinds.slice() }, musicTeams: d.teams.slice() }, 'Changed the song settings');
+      var ccli = Object.assign({}, ccliSet(), { licence: d.licence.trim(), stream: d.stream.trim(), kinds: d.kinds.slice(), songselect: d.songselect });   // every other box there stays
+      var sent = S.setSettings({ ccli: ccli, musicTeams: d.teams.slice() }, 'Changed the song settings');
       sent.then(function () { d.dirty = false; H.toast(T('Saved')); }, function () {});   // refused: the person has been told
     }
   };
@@ -658,7 +730,9 @@
       else if (el.id === 'sg-pq') { if (picking && picking.q !== el.value) { picking.q = el.value; fillPicks(); } }
       else if (el.id === 'sg-pastebox') { if (imp) { imp.paste = el.value; var box = el.closest('#sg-import'); if (box) box.setAttribute('data-keep', '1'); } }
       else if (el.dataset && el.dataset.f && el.closest('#sg-form')) typed(el);
-      else if (el.dataset && el.dataset.s && el.closest('.sg-set')) { var d = setState(); d[el.dataset.s] = el.value; d.dirty = true; }
+      else if (el.dataset && el.dataset.s && el.closest('.sg-set')) { var d = setState(); d[el.dataset.s] = el.type === 'checkbox' ? el.checked : el.value; d.dirty = true; }
+      // the item window's title: only as it is typed, never on "change" (leaving the box must not move what is about to be tapped)
+      else if (el.id === 'od-t' && ev.type === 'input' && finding) { if (!el.value.trim()) finding.take({ song: '', t: '' }); fillFound(); }
     };
     document.addEventListener('input', onInput);
     document.addEventListener('change', function (ev) {
@@ -696,6 +770,9 @@
     actions: actions,
     pick: pick,
     linked: linked,
+    finder: finder,
+    load: load,
+    closeFound: closeFound,
     report: report,
     setup: setup,
     setList: setList,

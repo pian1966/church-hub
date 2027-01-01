@@ -449,6 +449,14 @@
     set('.od-ros', !!s && fromRoster(s, all)); set('.od-only', planOnly(all) || kind === 'who' || kind === 'name');
   }
   function placeholder(k) { return k === 'song' ? T('Type the song’s name') : T(O.KINDS[k]); }
+  /** A song found by its title, put in the window's boxes. song '' = typed, no song of the library; a key left out = the box stays. */
+  function takeSong(p) {
+    if (!editing) return;
+    var t = document.getElementById('od-t'), key = document.getElementById('od-key'), linked = document.getElementById('od-linked');
+    if (p.t && t) t.value = p.t;
+    if (p.key !== undefined && key) key.value = p.key;
+    editing.song = p.song; if (linked) linked.innerHTML = window.SongsUI.linked(p.song);
+  }
   function itemDialog(x, isNew) {
     var s = service(draft.id), all = O.leaders(x), list = all.length > 1 ? all : [], one = all.length === 1 ? all[0] : {}, lead = list.length ? '' : leadKind(one) || 'none';
     editing = { id: isNew ? null : x.id, song: x.song || '', list: list };
@@ -456,8 +464,9 @@
     dialog(isNew ? T('Add an item') : T('Change the item'),
       '<div id="od-kind">' + choices(T('Kind'), kinds, x.k) + '</div>' +
       '<label class="field">' + T('Title') + '<input id="od-t" maxlength="80" value="' + esc(x.t || '') + '" placeholder="' + esc(placeholder(x.k)) + '"></label>' +
-      (window.SongsUI && window.SongsUI.pick ? '<button type="button" class="btn od-song" data-act="order:picksong"' + (x.k === 'song' ? '' : ' hidden') + '>' + T('Choose a song') + '</button>' +
-        '<div class="od-song"' + (x.k === 'song' ? '' : ' hidden') + '>' + window.SongsUI.linked(x.song) + '</div>' : '') +
+      (window.SongsUI && window.SongsUI.pick ? '<div id="od-found" class="od-song" aria-live="polite"' + (x.k === 'song' ? '' : ' hidden') + '></div>' +
+        '<button type="button" class="btn od-song" data-act="order:picksong"' + (x.k === 'song' ? '' : ' hidden') + '>' + T('Choose a song') + '</button>' +
+        '<div id="od-linked" class="od-song"' + (x.k === 'song' ? '' : ' hidden') + '>' + window.SongsUI.linked(x.song) + '</div>' : '') +
       '<div class="two"><label class="field">' + T('Minutes') + '<input id="od-m" type="number" inputmode="numeric" min="0" max="180" value="' + (x.m || '') + '"></label>' +
       '<label class="field od-song"' + (x.k === 'song' ? '' : ' hidden') + '>' + T('Key') + '<input id="od-key" maxlength="10" value="' + esc(x.key || '') + '"></label></div>' +
       '<label class="field od-reading"' + (x.k === 'reading' || x.k === 'sermon' || x.ref ? '' : ' hidden') + '>' + T('Bible passage') + '<input id="od-ref" maxlength="60" value="' + esc(x.ref || '') + '"></label>' +
@@ -469,6 +478,7 @@
       '<p class="hint">' + T('Everyone serving can read this. Nothing private here.') + '</p>' +
       '<label class="check"><input type="checkbox" id="od-team"' + (x.team ? ' checked' : '') + '><span>' + T('Not for the congregation') + '</span></label>',
       cancelBtn() + '<button class="btn main" data-act="order:done">' + (isNew ? T('Add') : T('Done')) + '</button>');
+    if (window.SongsUI && window.SongsUI.finder) window.SongsUI.finder({ serviceId: draft.id, item: fromDialog, take: takeSong });
   }
   function pressed(id) { var b = document.querySelector('#' + id + ' [aria-pressed="true"]'); return b ? b.dataset.v : ''; }
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
@@ -682,6 +692,7 @@
           [].forEach.call(dlg.querySelectorAll('.od-song'), function (x) { x.hidden = v !== 'song'; });
           dlg.querySelector('.od-reading').hidden = !(v === 'reading' || v === 'sermon' || val('od-ref'));
           document.getElementById('od-t').placeholder = placeholder(v);
+          if (window.SongsUI) { window.SongsUI.closeFound(); window.SongsUI.load(); }
         } else {
           ['pos', 'who', 'name'].forEach(function (k) { dlg.querySelector('.od-lead-' + k).hidden = v !== k; });
           var more = dlg.querySelector('.od-more'); if (more) more.hidden = v === 'none';

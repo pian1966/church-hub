@@ -1,0 +1,19 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "everyone"
+  ],
+  "app": "reading",
+  "btn": [
+    "Bible reading",
+    "Change the start date…",
+    "Stop this plan"
+  ],
+  "text": {
+    "en": "In <b>Bible reading</b>, <b>Change the start date…</b> and <b>Stop this plan</b> are now under ☰.",
+    "af": "In <b>Bybellees</b> is <b>Verander die begindatum…</b> en <b>Stop hierdie plan</b> nou onder ☰.",
+    "zu": "Ku-<b>Ukufunda iBhayibheli</b>, okuthi <b>Shintsha usuku lokuqala…</b> nokuthi <b>Misa lolu hlelo</b> manje kungaphansi kuka-☰.",
+    "xh": "Kwi<b>Ukufunda iBhayibhile</b>, u-<b>Tshintsha umhla wokuqala…</b> no-<b>Yeka olu cwangciso</b> ngoku baphantsi kuka-☰.",
+    "st": "Ho <b>Ho bala Bibele</b>, <b>Fetola letsatsi la ho qala…</b> le <b>Emisa moralo ona</b> jwale di tlasa ☰."
+  }
+}

@@ -3,6 +3,7 @@
 .rd-start h2 { margin: 12px 0 6px; }
 .rd-start p { color: var(--muted); }
 .rd-start .btn { margin-top: 14px; }
+.rd-tabs { margin-bottom: var(--s4); }
 .rd-book { width: 84px; height: 84px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   color: #2E7D4F; background: radial-gradient(circle at 30% 25%, #fff, #DDEFE3 72%); box-shadow: 0 8px 24px -12px rgba(46,125,79,.6); }
 .rd-wait { text-align: center; padding: 26px 20px; }

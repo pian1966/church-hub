@@ -35,8 +35,8 @@
       (c.check ? '<p class="serve-line serve-check">' + H.icon(H.ICON.check, 15) + T('Child-protection check first') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line muted">' + T('New to this? You can learn alongside someone.') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line serve-next">' + T('You’ll join straight away.') + '</p>' : '') +
-      (waiting ? '<div class="serve-foot"><span class="tag warn">' + T('Waiting for an answer') + '</span><button class="btn small" data-act="serve:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>'
-        : '<div class="serve-foot"><button class="btn" data-act="serve:join" data-p="' + esc(c.pos.id) + '">' + (c.open ? T('Join') : T('Ask to join')) + '</button>' +
+      (waiting ? '<div class="serve-foot"><span class="tag warn">' + T('Waiting for an answer') + '</span><button class="btn small quiet" data-act="serve:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>'
+        : '<div class="serve-foot"><button class="btn soft" data-act="serve:join" data-p="' + esc(c.pos.id) + '">' + (c.open ? T('Join') : T('Ask to join')) + '</button>' +
           (c.open ? '' : '<small class="muted serve-next">' + esc(lookAt(c.team)) + '</small>') + '</div>') + '</article>';
   }
 
@@ -64,7 +64,7 @@
       '<p id="sv-sum" class="sc-sum" aria-live="polite">' + esc(ServeChoice.summary(joining.st, c.pos.name)) + '</p>' +
       '<p class="sc-next">' + (c.open ? T('You’ll join straight away.') : esc(lookAt(c.team))) + '</p>' +
       '<p id="sv-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="serve:send" data-p="' + esc(c.pos.id) + '">' + title + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="serve:send" data-p="' + esc(c.pos.id) + '">' + title + '</button></div>', title);
   }
 
   /** The three things to do after joining a team (also sent as the leader's welcome: js/mod-rosters.js). */
@@ -72,7 +72,7 @@
   function welcome(c) {
     var title = T('Welcome to the department');
     H.modal(H.dialogHead(title, c.pos.name + ' · ' + c.team.name) + '<div class="dlg-body">' + checklist() + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button><button class="btn primary" data-act="rosters:addaway">' + T('Add days away') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button><button class="btn main" data-act="rosters:addaway">' + T('Add days away') + '</button></div>', title);
   }
 
   /* The welcome shows for the first join of a visit; after that a line at the foot of the screen with Add days away. */

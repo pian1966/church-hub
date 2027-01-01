@@ -56,7 +56,7 @@
     if (checkable().length) t.push(['check', T('To check') + (n ? ' (' + n + ')' : '')]);
     if (H.can('*')) t.push(['checkers', T('Who checks')]);
     if (t.length < 2) return '';
-    return '<nav class="seg" aria-label="' + esc(T('Translations')) + '" style="margin-bottom:18px">' + t.map(function (x) {
+    return '<nav class="seg" aria-label="' + esc(T('Translations')) + '" style="margin-bottom:var(--s4)">' + t.map(function (x) {
       return '<a href="#/words' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === a ? 'on' : '') + '">' + esc(x[1]) + '</a>'; }).join('') + '</nav>';
   }
   function langSelect(id, cur, only) {
@@ -74,14 +74,14 @@
   function listHtml() {
     var code = chosen(), list = texts(), all = english(), u = me();
     var mineWaiting = {}; S.find('wordIdeas', function (w) { return u && w.personId === u.id && w.lang === code && w.status === 'waiting'; }).forEach(function (w) { mineWaiting[w.en] = 1; });
-    if (!list.length) return '<p class="muted">' + (st.page && !st.q ? T('No texts from that page – choose “All texts” to see everything.') : T('Nothing matches that.')) + '</p>';
+    if (!list.length) return '<p class="empty">' + (st.page && !st.q ? T('No texts from that page – choose “All texts” to see everything.') : T('Nothing matches that.')) + '</p>';
     return '<div class="list">' + list.slice(0, st.limit).map(function (en) {
       var now = I18n.word(code, en);
       return '<div class="item wrap-phone"><span class="grow"><b' + (now ? '' : ' class="muted"') + '>' + esc(now ? plain(now) : T('Not translated yet – shows in English')) + '</b>' +
         '<small class="muted">' + T('English') + ': ' + esc(plain(en)) + '</small>' + (mineWaiting[en] ? '<span class="tag">' + T('You suggested new wording') + '</span>' : '') + '</span>' +
-        '<button class="btn small" data-act="words:suggest" data-i="' + all.indexOf(en) + '">' + H.icon(H.ICON.edit || 'M4 20h4L19 9l-4-4L4 16v4z', 16) + T('Suggest better wording') + '</button></div>';
+        '<button class="btn small quiet" data-act="words:suggest" data-i="' + all.indexOf(en) + '">' + H.icon(H.ICON.edit || 'M4 20h4L19 9l-4-4L4 16v4z', 16) + T('Suggest better wording') + '</button></div>';
     }).join('') + '</div>' +
-      (list.length > st.limit ? '<p><button class="btn" data-act="words:more">' + T('Show {n} more', { n: Math.min(40, list.length - st.limit) }) + '</button> <span class="muted small">' + T('{n} of {total}', { n: st.limit, total: list.length }) + '</span></p>' : '');
+      (list.length > st.limit ? '<p><button class="btn quiet" data-act="words:more">' + T('Show {n} more', { n: Math.min(40, list.length - st.limit) }) + '</button> <span class="muted small">' + T('{n} of {total}', { n: st.limit, total: list.length }) + '</span></p>' : '');
   }
   function renderSuggest() {
     var code = chosen(), u = me();
@@ -92,7 +92,7 @@
       '<section class="panel"><div class="row" style="flex-wrap:wrap;gap:12px;align-items:flex-end">' +
       '<label class="field" style="margin:0">' + T('Language') + langSelect('w-lang', code) + '</label>' +
       '<label class="field" style="margin:0;flex:1;min-width:200px">' + T('Find a text') + '<input id="w-q" type="search" value="' + esc(st.q) + '" placeholder="' + esc(T('Type a few words, in English or in your language')) + '"></label></div>' +
-      '<nav class="seg" style="margin:14px 0 10px" aria-label="' + esc(T('Which texts')) + '">' +
+      '<nav class="seg" style="margin:var(--s4) 0 var(--s3)" aria-label="' + esc(T('Which texts')) + '">' +
       '<a href="#/words/page" class="' + (st.page ? 'on' : '') + '">' + T('On the page you were on') + ' (' + st.fromPage.filter(function (x) { return english().indexOf(x) >= 0; }).length + ')</a>' +
       '<a href="#/words/all" class="' + (st.page ? '' : 'on') + '">' + T('All texts') + '</a></nav>' +
       (I18n.isDraft(code) ? '<p class="hint" style="margin-top:0">' + T('{lang} was translated by computer, so some wording may read oddly. Your suggestions help everyone who uses it.', { lang: esc(langName(code)) }) + '</p>' : '') +
@@ -124,7 +124,7 @@
       H.reqKey() + '<p id="w-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
       (checker ? '<button class="btn" data-act="words:usenow" data-i="' + english().indexOf(en) + '">' + T('Use it now') + '</button>' : '') +
-      '<button class="btn primary" data-act="words:send" data-i="' + english().indexOf(en) + '">' + T('Send suggestion') + '</button></div>', T('Better wording'));
+      '<button class="btn main" data-act="words:send" data-i="' + english().indexOf(en) + '">' + T('Send suggestion') + '</button></div>', T('Better wording'));
     H.markRequired();
     var ta = document.getElementById('w-text'); if (ta) { ta.focus(); ta.select(); }
   }
@@ -157,19 +157,18 @@
           '<p class="small muted" style="margin:0">' + T('Suggested by {name}, {date}', { name: esc(w.name || ''), date: esc(H.fmt(String(w.createdAt || '').slice(0, 10), true)) }) + '</p><p style="margin:2px 0 8px"><b data-own-words>' + esc(plain(w.text)) + '</b></p>' +
           (w.note ? '<p class="small" data-own-words>“' + esc(w.note) + '”</p>' : '') +
           (bad ? '<p class="note bad">' + esc(bad) + '</p>' : '') +
-          '<div class="btns">' + (bad ? '' : '<button class="btn primary small" data-act="words:use" data-id="' + esc(w.id) + '">' + T('Use this') + '</button>') +
+          '<div class="btns">' + (bad ? '' : '<button class="btn soft small" data-act="words:use" data-id="' + esc(w.id) + '">' + T('Use this') + '</button>') +
           '<button class="btn small" data-act="words:edit" data-id="' + esc(w.id) + '">' + T('Change it first') + '</button>' +
-          '<button class="btn small" data-act="words:decline" data-id="' + esc(w.id) + '">' + T('Not this time') + '</button></div></div>';
-      }).join('') : '<p class="muted">' + T('Nothing waiting. Thank you!') + '</p>') + '</section>';
-    html += '<section class="panel"><h2>' + T('Changed wording in use') + '</h2><p class="hint" style="margin-top:0">' + T('These show instead of the wording that came with Church & Trellis. Download them so they can also be built into the app.') + '</p>' +
-      (used.length ? used.map(function (c) {
+          '<button class="btn small quiet" data-act="words:decline" data-id="' + esc(w.id) + '">' + T('Not this time') + '</button></div></div>';
+      }).join('') : '<p class="empty">' + T('Nothing waiting. Thank you!') + '</p>') + '</section>';
+    if (used.length) html += '<section class="panel"><h2>' + T('Changed wording in use') + '</h2><p class="hint" style="margin-top:0">' + T('These show instead of the wording that came with Church & Trellis. Download them so they can also be built into the app.') + '</p>' +
+      used.map(function (c) {
         var w = wordsDoc(c).words, all = english();
         return '<details><summary><b>' + esc(langName(c)) + '</b> · ' + TN('{n} text', '{n} texts', Object.keys(w).length) + '</summary><div class="list">' + Object.keys(w).sort().map(function (en) {
           return '<div class="item"><span class="grow"><b data-own-words>' + esc(plain(w[en])) + '</b><small class="muted">' + T('English') + ': ' + esc(plain(en)) + '</small></span>' +
-            (all.indexOf(en) >= 0 ? '<button class="btn small" data-act="words:revert" data-l="' + c + '" data-i="' + all.indexOf(en) + '">' + T('Go back to the original') + '</button>' : '') + '</div>';
+            (all.indexOf(en) >= 0 ? '<button class="btn small quiet" data-act="words:revert" data-l="' + c + '" data-i="' + all.indexOf(en) + '">' + T('Go back to the original') + '</button>' : '') + '</div>';
         }).join('') + '</div></details>';
-      }).join('') + '<p style="margin-top:12px"><button class="btn" data-act="words:download">' + H.icon(H.ICON.download, 18) + T('Download the changed wording') + '</button></p>'
-        : '<p class="muted">' + T('None yet.') + '</p>') + '</section>';
+      }).join('') + '<p style="margin-top:var(--s3)"><button class="btn" data-act="words:download">' + H.icon(H.ICON.download, 18) + T('Download the changed wording') + '</button></p></section>';
     return html;
   }
   function decideDialog(w) {
@@ -194,7 +193,7 @@
       '<div class="row" style="flex-wrap:wrap;gap:12px;align-items:flex-end"><label class="field req" style="margin:0">' + T('Person') + '<select id="w-who"><option value="">' + T('Choose…') + '</option>' +
       people.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(H.name(p)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field req" style="margin:0">' + T('Language') + langSelect('w-l2', chosen()) + '</label>' +
-      '<button class="btn primary" data-act="words:addchecker">' + H.icon(H.ICON.plus, 18) + T('Add') + '</button></div>' +
+      '<button class="btn main" data-act="words:addchecker">' + H.icon(H.ICON.plus, 18) + T('Add') + '</button></div>' +
       (S.isLive() ? '<p class="hint">' + T('They see the suggestions the next time they open Church & Trellis (or refresh the page).') + '</p>' : '') + '</section>' +
       '<section class="panel">' + (checkers.length ? '<div class="list">' + langs().map(function (l) {
         var who = checkers.filter(function (p) { return p.reviewLangs.indexOf(l[0]) >= 0; });
@@ -202,7 +201,7 @@
         return '<div class="item"><span class="grow"><b>' + esc(l[1]) + '</b><small>' + who.map(function (p) {
           return esc(H.name(p)) + ' <button class="link" data-act="words:dropchecker" data-id="' + esc(p.id) + '" data-l="' + l[0] + '" aria-label="' + esc(T('Stop {name} checking {lang}', { name: H.name(p), lang: langName(l[0]) })) + '">' + T('remove') + '</button>';
         }).join(' · ') + '</small></span></div>';
-      }).join('') + '</div>' : '<p class="muted" style="margin:0">' + T('Nobody checks a language yet, so suggestions come to the Administrators.') + '</p>') + '</section>';
+      }).join('') + '</div>' : '<p class="empty">' + T('Nobody checks a language yet, so suggestions come to the Administrators.') + '</p>') + '</section>';
   }
   function setChecker(pid, code, on) {
     var p = JSON.parse(JSON.stringify(S.get('people', pid) || null)); if (!p) return;

@@ -48,11 +48,40 @@ titles, readings and notes are left empty.
 
 Use **Add an item** at the foot of the list, and the pencil to change an item. To move one, drag it by its dots, or
 open ☰ on its line and choose **Move up** or **Move down**; **Remove** is there too. For each item choose its kind, a title,
-the minutes and **Who leads**: **A position** (the name then comes from the roster), **A person**, or **A visitor** you type in.
+the minutes and **Who leads**: **A position** (the names then come from the roster), **A person**, or **A visitor** you type in.
 Tap **Save** when you are done; nothing is saved before that. Everyone serving can read a note, so write nothing private in it.
 
 To start every week from the same plan, open one that is saved and choose **Use as our usual plan** under ☰.
 Service planners don't have this button; the church office does it.
+
+## Can two people lead one item?
+For: Pastors, Roster coordinators, Administrators, service planners
+Also asked: Two readers. Four stewards. Collection. More than one person on a position. Take one of them off.
+
+Yes. A position shows everyone the roster has in it, so two readers both show. To put several positions or people on one item, open
+it with the pencil and under **Who leads** choose the first, then tap **Add another** and choose again. Each one has an ✕ that takes
+it off. Every reader who comes from the roster can tap **I’ve practised it** for themselves.
+
+## How do the names from the roster get into the plan?
+For: Pastors, Roster coordinators, Administrators, service planners
+Also asked: Positions fill in by themselves. 1 more needed. Also serving. Why is this item empty? Add a person to the roster from the plan.
+
+A new plan gives each item the position that fits it: the reading its readers, the prayers the intercessors, the sermon the
+preacher, the offering the collection stewards, communion the communion positions, songs the singers or worship leader, and the
+welcome the service leader. It goes by the position's name. Where no position clearly fits, the item stays empty: choose one yourself.
+A saved plan is never changed by itself; under ☰, **Fill in positions from the roster** fills only the empty items.
+
+**1 more needed** beside an item means the published roster still has a place open. **Also serving**, under the items, lists the
+service's other positions with their people; it is on the run sheet too.
+
+## How do I add someone to the roster from the plan?
+For: Pastors, Roster coordinators, Administrators, department leaders
+Also asked: Nobody is down to read. Fill an empty place. Add a reader from the service plan.
+
+Open ☰ on the item's line and choose **Add someone to the roster**; under **Also serving** tap the button beside the position. You get
+the same window as on **Rosters**, and the person is asked in the usual way. What you haven't saved in the plan stays. Only people who
+may change that roster have this; others ask the church office. A person or a visitor you type into the plan is only in the plan, not
+on the roster. Names from a month that is still a draft show once it is published.
 
 ## How do I send the plan to the people serving?
 For: Pastors, Roster coordinators, Administrators

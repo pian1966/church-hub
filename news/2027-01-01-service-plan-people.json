@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "order",
+  "btn": ["Service plan", "Add another", "Also serving"],
+  "text": {
+    "en": "In <b>Service plan</b> an item can have several people (<b>Add another</b>), positions and names come from the roster by themselves with the others under <b>Also serving</b>, and typing part of a song’s name finds it.",
+    "af": "In <b>Diensplan</b> kan ’n item verskeie mense hê (<b>Voeg nog een by</b>), posisies en name kom vanself uit die rooster met die ander onder <b>Dien ook</b>, en as jy ’n deel van ’n lied se naam tik, kry jy dit.",
+    "zu": "Ku-<b>Uhlelo lwenkonzo</b> into ingaba nabantu abaningana (<b>Engeza okunye</b>), izikhundla namagama kuzivelela erosteni abanye babe ngaphansi kwethi <b>Abanye abakhonzayo</b>, futhi ukuthayipha ingxenye yegama lengoma kuyayithola.",
+    "xh": "Kwi-<b>Isicwangciso senkonzo</b> into inokuba nabantu abaliqela (<b>Yongeza enye</b>), izikhundla namagama azivelela kwirosta abanye babe phantsi kwe-<b>Abanye abakhonzayo</b>, kwaye ukuchwetheza inxalenye yegama lengoma kuyayifumana.",
+    "st": "Ho <b>Moralo wa tshebeletso</b> ntho e ka ba le batho ba mmalwa (<b>Eketsa e nngwe</b>), maemo le mabitso a itlela ho tswa lenaneng ba bang ba ka tlasa <b>Ba bang ba sebeletsang</b>, mme ho ngola karolo ya lebitso la pina ho a e fumana."
+  }
+}

@@ -14,6 +14,9 @@
  *   orderLog: what changed since then, newest first, at most 30: { at, by, id, c, a, b } (see diff)
  *   pattern:  true = "our usual plan" for its regular service, with communion or without.
  *
+ * A NEW plan takes its positions from the roster by itself: fill() gives each item nobody leads the position whose name clearly fits its
+ * kind (fitting; the usual words in all five languages), never a guess. A saved plan is only filled when someone asks for it.
+ *
  * PLAIN TEXT: titles, names, references and notes are what people typed, and every label, sentence and link made here holds them
  * as they are. A screen must escape each one (esc) before it goes on a page, the links too.
  */

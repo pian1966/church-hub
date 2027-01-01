@@ -1,0 +1,17 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "admin",
+    "senior"
+  ],
+  "btn": [
+    "View as…"
+  ],
+  "text": {
+    "en": "When you use <b>View as…</b>, the yellow banner now stays at the top as you scroll, so you always know you are viewing as someone else.",
+    "af": "Wanneer jy <b>Sien as…</b> gebruik, bly die geel strook nou bo terwyl jy rol, sodat jy altyd weet jy kyk as iemand anders.",
+    "zu": "Uma usebenzisa <b>Bona njenge…</b>, ibhena ephuzi manje ihlala phezulu lapho uskrola, ukuze uhlale wazi ukuthi ubuka njengomunye umuntu.",
+    "xh": "Xa usebenzisa <b>Bona njenge…</b>, ibhena etyheli ngoku ihlala phezulu xa uskrola, ukuze uhlale usazi ukuba ujonga njengomnye umntu.",
+    "st": "Ha o sebedisa <b>Bona jwalo ka…</b>, banere e tshehla jwale e dula hodimo ha o ntse o theoha leqepheng, hore o dule o tseba hore o sheba jwalo ka motho e mong."
+  }
+}

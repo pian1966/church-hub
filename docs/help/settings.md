@@ -130,6 +130,7 @@ Also asked: View as a member. Test what a roster coordinator sees. View as a lib
 Tap the eye next to your name (on a phone, at the top) → **View as…** and choose a role, or **View as a carer** to see a care
 group the way its carer does. When the Library is switched on, Administrators can also choose **Librarian (Church Partner access)**. The Senior Pastor
 has the same choices, including **Assistant Pastor**; **Librarian** shows for them once they are on the librarian list. You stay signed in as yourself, but see only what that role may see, and nothing can be saved.
+A yellow banner stays at the top of every page, also when you scroll down, so you always know you are viewing as someone else.
 Tap **Back to Administrator** (or **Back to Senior Pastor**) to stop.
 
 ## How do I set up services and venues?

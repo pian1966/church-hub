@@ -86,6 +86,16 @@ html:not([data-mode=dark]) .page-head:is(.sn-advent, .sn-christmas, .sn-friday) 
 .dlg-foot .btn { white-space: normal; max-width: 100%; padding-block: 10px; line-height: 1.25; text-align: center; }
 .crop-new .btn { min-height: 44px; }
 
+/* A scheduled person's window (Rosters): two answers of one width, side by side while their words fit on one line each and otherwise one
+ * under the other; then, below a line, full-width rows */
+.dlg-foot.slot-foot { display: block; border-top: 0; margin-top: 0; padding-top: var(--s1); }
+.slot-answers { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.slot-answers .btn { flex: 1 0 calc(50% - var(--s2) / 2); min-width: fit-content; }
+.slot-rows { display: flex; flex-direction: column; gap: var(--s2); border-top: 1px solid var(--line-2); margin-top: var(--s3); padding-top: var(--s3); }
+.slot-rows .btn.slot-row { width: 100%; justify-content: flex-start; gap: var(--s3); text-align: left; }
+.slot-row small { display: block; color: var(--muted); font-size: var(--t-sm); font-weight: 400; }
+.btn.slot-remove:not(.danger) { color: var(--bad); }
+
 /* A menu's items (☰ and ⋯; Hub.menu): plain rows, whatever kind of button was put in */
 .menu-list > button, .menu-list > a, .menu-list .btn { display: flex; align-items: center; gap: 8px; width: 100%; justify-content: flex-start; text-align: left; padding: 9px 12px;
   min-height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: none; }

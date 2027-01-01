@@ -365,12 +365,12 @@ people in the position, or everyone is away). Beside each one, tap **Add a perso
 
 ## How do I put a particular person on the roster, or take them off?
 For: Roster coordinators, Administrators
-Also asked: Change who is serving. Remove someone from the roster. Mark someone as accepted.
+Also asked: Change who is serving. Remove someone from the roster. Take someone off the roster. Mark someone as accepted.
 
-On **Rosters**, tap the slot (the position on that date). Choose the person and **Add them**, or use **Take off the
-roster**. To swap someone, tap their name and use **Change person**: pick someone else and the scheduled position moves in one go. The
+On **Rosters**, tap the slot (the position on that date). Choose the person and **Add them**, or use **Remove person**
+to take them off that one place (they stay a volunteer). To swap someone, tap their name and use **Change person**: pick someone else and the scheduled position moves in one go. The
 new person is asked, and the first person's "You're on the roster" message is taken back if they haven't opened it (or
-they get a short "No longer needed" note). You can also **Mark accepted** or **Mark "can't make it"** for someone who told
+they get a short "No longer needed" note). You can also tap **Accepted** or **Can't make it** for someone who told
 you in person.
 
 Changing the roster needs a signal. Without one Church & Trellis says **You’re offline – this can only be changed once you’re back online.** and nothing is changed,

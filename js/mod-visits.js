@@ -50,7 +50,8 @@
     if (!inner && s.row.length > 1) html += '<nav class="seg v-tabs">' + s.row.map(function (x) { return '<a href="' + address(x[0]) + '"' + (tab === x[0] ? ' class="on"' : '') + '>' + esc(x[1]) + (x[2] ? ' <span class="badge">' + x[2] + '</span>' : '') + '</a>'; }).join('') + '</nav>';
     if (VisitsRecord.started() && !document.getElementById('v-rec')) html += '<div class="note info v-draftnote">' + T('You have a visit you started.') + ' <button type="button" class="link" data-act="visits:record">' + T('Carry on') + '</button></div>';
     // No tab at all (an Administrator, say, with no part in it; this page has no Record a visit button for them): say what the page is and who it is for
-    var body = !ts.length ? P.empty(T('Care for people who are unwell or in need'), T('This page holds the care list, visits and needs, for pastors, the pastoral care coordinator, pastoral visitors and Care Group leaders. You have no part in it yet.') + ' ' +
+    var body = !ts.length ? P.empty(T('Care for people who are unwell or in need'), T('This page holds the care list, visits and needs, for pastors, the pastoral care coordinator, pastoral visitors and Care Group leaders.') + ' ' +
+        (can('record') ? T('You can record a visit from a person’s own page, under Care.') + ' ' : '') +
         (can('settings') ? T('You can choose the coordinator and the visitors under Settings → Pastoral care, Who does what.') : T('An Administrator chooses who the visitors are.')), '') :
       tab === 'overview' ? VisitsOverview.page() : tab === 'map' ? VisitsMap.page() : tab === 'reports' ? VisitsReports.page() : tab === 'referrals' ? VisitsList.refsPage() : tab === 'team' ? VisitsTeam.teamPage() : tab === 'mine' ? VisitsMine.myPage() : tab === 'group' ? VisitsMine.groupPage() :
       tab === 'ill' ? VisitsRound.illPage() : tab === 'round' ? VisitsRound.roundPage() : tab === 'concerns' ? VisitsUI.concernsPage() : VisitsList.listPage();
@@ -64,6 +65,6 @@
     // Everyone signed in may say "Someone is unwell"; the card is on Home and on Me
     homeOrder: 30,
     homeCard: function () { return VisitsOverview.homeCard() + VisitsUI.homeCard() + VisitsSettings.homeCard(); },
-    stat: function () { var n = P.openEntries().length; return can('list') ? (n ? TN('{n} person on the care list', '{n} people on the care list', n) : T('Nobody on the care list yet')) : onlyOne() && can('round') ? T('Communion round') : onlyOne() && can('ill') ? T('Seriously ill') : T('Record a visit'); }
+    stat: function () { var n = P.openEntries().length; return can('list') ? (n ? TN('{n} person on the care list', '{n} people on the care list', n) : T('Nobody on the care list yet')) : onlyOne() && can('round') ? T('Communion round') : onlyOne() && can('ill') ? T('Seriously ill') : can('record') && !onlyOne() ? T('Record a visit') : T('The care list, visits and their notes, needs, and the communion round'); }   // Record a visit only where the page has that button
   });
 })();

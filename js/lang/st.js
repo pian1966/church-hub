@@ -7592,7 +7592,8 @@ I18n.add('st', {
     "Carry on": "Tswela pele",
     "Record a visit in about thirty seconds": "Kenya ketelo ka metsotswana e ka bang mashome a mararo",
     "Care for people who are unwell or in need": "Tlhokomelo ya batho ba kulang kapa ba hlokang thuso",
-    "This page holds the care list, visits and needs, for pastors, the pastoral care coordinator, pastoral visitors and Care Group leaders. You have no part in it yet.": "Leqephe lena le tshwere lenane la tlhokomelo, diketelo le ditlhoko, bakeng sa baruti, mohokahanyi wa tlhokomelo ya boruti, baeti ba tlhokomelo ya boruti le baetapele ba dihlopha tsa tlhokomelo. Ha o eso be le karolo ho sena.",
+    "This page holds the care list, visits and needs, for pastors, the pastoral care coordinator, pastoral visitors and Care Group leaders.": "Leqephe lena le tshwere lenane la tlhokomelo, diketelo le ditlhoko, bakeng sa baruti, mohokahanyi wa tlhokomelo ya boruti, baeti ba tlhokomelo ya boruti le baetapele ba dihlopha tsa tlhokomelo.",
+    "You can record a visit from a person’s own page, under Care.": "O ka kenya ketelo leqepheng la motho ka boyena, tlasa Tlhokomelo.",   // needs a fluent speaker
     "You can choose the coordinator and the visitors under Settings → Pastoral care, Who does what.": "O ka kgetha mohokahanyi le baeti tlasa Disetting → Tlhokomelo ya boruti, Mang o etsang eng.",
     "An Administrator chooses who the visitors are.": "Motsamaisi o kgetha hore baeti ke bo mang.",
     "Who you visited, where, and a short note on who may read it. If you are offline it waits and is sent when you are back.": "Seo o se etetseng, hokae, le tlhokomediso e kgutshwane ka hore ke mang ya ka e balang. Haeba o sa le inthaneteng ha o eo, e emela mme e romelwe ha o khutlile.",

@@ -2231,6 +2231,8 @@ html[data-mode=dark] .ls-card .field input:not([type=checkbox]):not([type=radio]
 /* Leave: one person's page starts high enough on a phone */
 @media (max-width: 700px) { .page-head.lv-staff-head.slim > .row .av { --s: 36px !important; } }
 /* Leave: tabs, and the long buttons (a name in another language wraps instead of sticking out) */
+.lv-tabs { margin-bottom: var(--s4); }
+@media (max-width: 700px) { nav.seg.lv-tabs > a { padding-inline: var(--s1); font-size: var(--t-sm); } }   /* four tabs on one row of a phone */
 .lv-team-btns .btn, .ls-body .btn.ls-add { max-width: 100%; white-space: normal; text-align: center; }
 .ls-card .find-box .find-in { background: var(--ls-field); border-radius: 10px; }
 html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .date-typed input.date-text:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field .date-cal { background-color: var(--ls-field); }

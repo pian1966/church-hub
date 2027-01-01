@@ -1,0 +1,21 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "admin",
+    "pastor",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Rosters",
+    "Dates",
+    "Let the people serving know"
+  ],
+  "text": {
+    "en": "A service at a new time or place? After you save it under <b>Rosters → Dates</b>, tap <b>Let the people serving know</b>: you see who gets the message, and the exact words, first.",
+    "af": "’n Diens op ’n nuwe tyd of plek? Nadat jy dit onder <b>Roosters → Datums</b> gestoor het, tik <b>Laat die mense wat dien weet</b>: jy sien eers wie die boodskap kry, en die presiese woorde.",
+    "zu": "Inkonzo ngesikhathi noma endaweni entsha? Uma usuyilondolozile ngaphansi kokuthi <b>Uhlelo lokusebenza → Izinsuku</b>, cindezela u-<b>Azisa abantu abakhonzayo</b>: uqala ubone ukuthi ubani othola umyalezo, namagama awo ngqo.",
+    "xh": "Inkonzo ngexesha okanye kwindawo entsha? Emva kokuyigcina phantsi kwe-<b>Uludwe lomsebenzi → Imihla</b>, cofa u-<b>Yazisa abantu abakhonzayo</b>: uqala ubone ukuba ngubani ofumana umyalezo, namazwi awo kanye.",
+    "st": "Tshebeletso ka nako kapa sebakeng se setjha? Ha o se o e bolokile tlasa <b>Manane a tshebeletso → Matsatsi</b>, tobetsa <b>Tsebisa batho ba sebeletsang</b>: o qala ka ho bona hore ke mang ya fumanang molaetsa, le mantswe a ona hantle."
+  }
+}

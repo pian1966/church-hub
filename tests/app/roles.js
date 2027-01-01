@@ -881,7 +881,9 @@ module.exports = async function (ctx) {
     check(await s.page.evaluate(() => location.hash) === '#/me/themes' && !(await s.page.$('main nav.seg')) && await s.page.getAttribute('main .me-crumb', 'href') === '#/me', 'Appearance is behind ☰ on Me: a page with the way back and no tabs');
     await s.go('me/away'); check(await s.page.getAttribute('main .me-tabs a[aria-current]', 'href') === '#/me/serve' && !!(await s.page.$('main .page-head .btn.main[data-act="rosters:addaway"]')), 'Days away still has its address, with Serving as the open tab');
     // A row that still has more tabs than fit: Leave’s
-    await s.go('leave'); r = await row(); check(r.n > 4 && r.lines === 1 && r.slides && r.right && !r.left && r.open, 'a long tab row slides, and the end that has more fades (' + JSON.stringify(r) + ')');
+    await s.go('leave');
+    await s.page.waitForFunction(() => { const n = document.querySelector('main nav.seg'); return !!n && n.getBoundingClientRect().height > 0 && n.classList.contains('more-right'); }, null, { timeout: 8000 }).catch(() => {});   // measured once the row is on screen
+    r = await row(); check(r.n > 4 && r.lines === 1 && r.slides && r.right && !r.left && r.open, 'a long tab row slides, and the end that has more fades (' + JSON.stringify(r) + ')');
     const lastTab = await s.page.$eval('main nav.seg', n => n.lastElementChild.getAttribute('href').slice(2));
     await s.go(lastTab); await s.page.waitForSelector('main nav.seg.more-left'); r = await row(); check(r.lines === 1 && r.left && !r.right && r.open, 'the last tab open: the row has slid to it (' + JSON.stringify(r) + ')');
     await s.page.$eval('main nav.seg', n => { n.scrollLeft = 0; }); await s.page.waitForTimeout(80); await s.page.evaluate(() => Hub.render()); await s.page.waitForTimeout(80);

@@ -6,6 +6,8 @@
  *   3 draft places that no longer match are cleared by the office's app only, never a published one, never from a half-loaded or old list;
  *     what the office is told, on its own phones only;
  *   4 someone who stops is always one line for the church office, also with no places, and only for a real stop (step 11b).
+ *   5 someone who already said Yes takes it back (step take-back-yes): where the button is, each of the department's three settings, a place taken over
+ *     from someone else, and what everybody then sees.
  * Who may write what is tested in tests/rules-rostering.mjs. One part of tests/app.test.js (PARTS=serving). Made-up people only. */
 'use strict';
 module.exports = async function (ctx) {
@@ -453,4 +455,119 @@ module.exports = async function (ctx) {
   await s.page.selectOption('#aw-p', 'p14'); await s.page.check('#modal .aw-d[value="' + D3 + '"]'); await s.page.click('#modal [data-act="rosters:saveaway"]'); await s.settle();
   check(!(await modal(s)) && (await toast(s)).includes('1 away date saved – they won’t be asked on those days'), 'for someone else the toast says “they”');
   await finish(s);
+
+  /* ---------- 5. taking back a Yes ---------- */
+  console.log('Someone who said Yes takes it back:');
+  {
+  const CANT = 'I can’t make it', TIM = 'tim.jacobs@example.com', CLARE = 'clare.jacobs@example.com';
+  /** One department (Welcome, led by Clare), one Sunday far ahead: Tim said Yes to the door. mode: what happens when someone can't make it. */
+  const yes = (mode, more) => {
+    const d = tidy(seedDocs());
+    Object.keys(d).filter(k => /^(assignments|serveSwaps)\//.test(k)).forEach(k => { delete d[k]; });
+    Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-03': { state: 'published', teams: {} }, 'rosterConfig/leaders': { by: { welcome: 'p15' } }, 'teamPools/welcome': { people: [], skills: [], away: [], groups: [] },
+      'services/svT': { date: '2031-03-02', time: '09:30', name: 'Morning service' }, 'standIns/tb': { ids: ['p19', 'p20', 'p10'], names: ['Sam Peters', 'Kavi Govender', 'Jason Naidoo'], date: '2031-03-02' },
+      'assignments/tb': { serviceId: 'svT', positionId: 'door', personId: 'p14', status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: '2031-03' } });
+    d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { leaderIds: ['p15'], rosteredBy: 'leaders', onDecline: mode });
+    if (more) more(d); return d;
+  };
+  const row = id => '#main .me-turn[data-turn="' + id + '"]', back = id => row(id) + ' button:has-text("' + CANT + '")';
+  const rowOf = (s, id) => s.page.evaluate(q => { const r = document.querySelector(q); return r ? { tag: (r.querySelector('.tag') || {}).textContent || '', btns: [...r.querySelectorAll('button')].map(b => b.textContent.trim()), more: (r.querySelector('.turn-more') || {}).textContent || '' } : null; }, row(id));
+  const serve = async (email, d, opts) => { const x = await session(email, d, opts); await x.go('me/serve'); await x.page.waitForSelector('#main h1'); await x.settle(); return x; };
+  const told5 = (docs, kind) => Object.values(docs).filter(m => m.kind === 'roster' && m.roster === kind);
+  const noErr = async (x, what) => { const no = (await x.denied()).filter(y => /assignments|serveSwaps|messages|declineNotes/.test(y)); check(!no.length && !x.errs.length, what + ': the database refuses nothing' + (no.length ? ' (' + no.join('; ') + ')' : '')); };
+
+  // Where the button is, and where it isn't
+  s = await serve(TIM, yes('leader', d => {
+    const on = (id, sv, more) => { d['assignments/' + id] = Object.assign({}, d['assignments/tb'], { serviceId: sv }, more); };
+    d['services/svOff'] = { date: '2031-03-09', time: '09:30', name: 'Morning service', cancelled: true }; on('tbOff', 'svOff');
+    d['services/svNo'] = { date: '2031-03-16', time: '09:30', name: 'Morning service' }; on('tbNo', 'svNo', { status: 'declined' });
+    d['services/svDraft'] = { date: '2031-04-06', time: '09:30', name: 'Morning service' }; on('tbDraft', 'svDraft', { state: 'draft', periodId: '2031-04', status: 'pending' }); d['rosterPeriods/2031-04'] = { state: 'draft', teams: {} };
+  }));
+  let r5 = await rowOf(s, 'tb');
+  check(r5 && r5.tag === 'Accepted' && j(r5.btns) === j([CANT]), 'a Yes still shows as Accepted, with one button, I can’t make it: ' + j(r5));
+  const not = [await rowOf(s, 'tbOff'), await rowOf(s, 'tbNo'), await rowOf(s, 'tbDraft')];
+  check(not[0].tag === 'Cancelled' && !not[0].btns.length && not[1].tag === 'You can’t make it' && !not[1].btns.length && !not[2], '…not on a cancelled service, not where they said no, and nothing of a draft: ' + j(not));
+  check(await s.page.$eval(back('tb'), b => !b.classList.contains('main') && !b.classList.contains('ok')), '…a quiet button');
+
+  // A department that tells its leader
+  await s.page.click(back('tb')); await s.page.waitForSelector('#modal #cv-note');
+  check((await modal(s)).includes('Your department leader, Clare Jacobs, will be told and will find someone.') && (await s.docsNow())['assignments/tb'].status === 'accepted', 'the window says who is told; nothing is saved before Send');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check((await rowOf(s, 'tb')).tag === 'Accepted' && (await s.docsNow())['assignments/tb'].status === 'accepted', '…Cancel keeps the Yes');
+  await s.page.click(back('tb')); await s.page.fill('#cv-note', 'Made-up reason'); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow(); r5 = await rowOf(s, 'tb');
+  check(docs['assignments/tb'].status === 'declined' && r5.tag === 'You can’t make it' && !r5.btns.length && (await toast(s)).includes('Thanks for letting us know'), '…Send: the card says You can’t make it');
+  check(told5(docs, 'declined').length === 1 && told5(docs, 'declined')[0].to.includes('p15') && !/Made-up/.test(j(told5(docs, 'declined')) + j(docs['assignments/tb'])) && Object.keys(docs).some(k => k.startsWith('declineNotes/') && docs[k].text === 'Made-up reason'), '…the leader and the church office are told once; the reason is only with them');
+  const [ics] = await Promise.all([s.page.waitForEvent('download'), s.page.click('[data-act="me:calendar"]')]), ical = require('fs').readFileSync(await ics.path(), 'utf8');
+  check(/UID:tb@[\s\S]*?STATUS:CANCELLED/.test(ical.split('END:VEVENT').find(x => x.includes('UID:tb@')) || ''), '…Add to my calendar sends it as cancelled');
+  await noErr(s, 'tell my leader'); await finish(s);
+
+  // What the leader sees on the day, and the office on the roster
+  s = await session(CLARE, docs, { date: '2031-03-02T06:00:00Z' }); await s.go('rosters/today'); await s.page.waitForSelector('.td-svc');
+  const day5 = await s.text(); check(/Tim Jacobs/.test(day5) && /can’t make it|Said no/i.test(day5), 'Serving today shows the leader that he can’t make it'); await finish(s);
+
+  // On the day itself: until the service starts
+  s = await serve(TIM, yes('leader'), { date: '2031-03-02T06:00:00Z' }); check(j((await rowOf(s, 'tb')).btns) === j([CANT]), 'on the day, before the service, the button is there'); await finish(s);
+  s = await serve(TIM, yes('leader'), { date: '2031-03-02T09:00:00Z' }); r5 = await rowOf(s, 'tb'); check(r5.tag === 'Accepted' && !r5.btns.length, '…and no longer once the service has started'); await finish(s);
+
+  // Ask the next free person; then they can come after all; then they can't again
+  s = await serve(TIM, yes('next')); await s.page.click(back('tb')); await s.page.waitForSelector('#modal [data-act="rosters:asknext"]');
+  check((await modal(s)).includes('We’ll ask the next free person to take your place, one at a time.'), 'a department that asks the next free person: the window says so');
+  await s.page.click('#modal [data-act="rosters:asknext"]'); await s.settle(); docs = await s.docsNow(); r5 = await rowOf(s, 'tb');
+  check(docs['assignments/tb'].status === 'declined' && docs['serveSwaps/tb'].toId === 'p19' && r5.tag === 'You can’t make it' && /Sam Peters has until/.test(r5.more) && j(r5.btns) === j(['I can come after all']), '…Sam is asked, and the card says so, with I can come after all');
+  await s.page.click(row('tb') + ' [data-act="rosters:chainstop"]'); await s.settle(); docs = await s.docsNow(); r5 = await rowOf(s, 'tb');
+  check(docs['assignments/tb'].status === 'accepted' && docs['serveSwaps/tb'].status === 'stopped' && r5.tag === 'Accepted' && j(r5.btns) === j([CANT]), '…which still makes it a Yes again, and it can be taken back again');
+  await s.page.click(back('tb')); await s.page.click('#modal [data-act="rosters:asknext"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['serveSwaps/tb'].status === 'asked' && docs['serveSwaps/tb'].toId === 'p20' && docs['serveSwaps/tb'].before.includes('p19'), '…a second time the next one is asked, never Sam again');
+  await noErr(s, 'ask the next free person'); await finish(s);
+
+  // Everyone in this position
+  s = await serve(TIM, yes('team')); await s.page.click(back('tb')); await s.page.waitForSelector('#modal input[name=cv-who]'); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['serveSwaps/tb'].toIds.join() === 'p19,p20,p10' && /waiting for someone to say yes/.test((await rowOf(s, 'tb')).more), 'a department that asks everyone: everyone else on the list is asked');
+  await noErr(s, 'ask everyone'); await finish(s);
+
+  // A place they took over from someone: it is in Coming up like any other, and can be taken back whatever the department's setting is
+  for (const mode of ['leader', 'next', 'team']) {
+    s = await serve(TIM, yes(mode, d => { d['serveSwaps/tb'] = { fromId: 'p21', fromName: 'Made Up', toId: 'p14', toName: 'Tim Jacobs', toIds: mode === 'team' ? ['p14', 'p19'] : [], nos: [], serviceId: 'svT', positionId: 'door', status: 'taken', turn: Object.assign({}, d['assignments/tb'], { personId: 'p21' }) }; }));
+    r5 = await rowOf(s, 'tb'); check(r5 && r5.tag === 'Accepted' && j(r5.btns) === j([CANT]) && !(await s.page.$('#main .swap-card')), 'a place taken over (' + mode + '): once on the page, Accepted, with I can’t make it: ' + j(r5));
+    if (!r5) { await finish(s); continue; }
+    await s.page.click(back('tb')); await s.page.waitForSelector('#modal #cv-note'); const w = await modal(s);
+    check(mode === 'next' ? w.includes('We’ll ask the next free person') : w.includes('Your department leader, Clare Jacobs, will be told and will find someone.') && !w.includes('Ask everyone'), '…the window says only what will happen');
+    await s.page.click('#modal .dlg-foot .btn.main'); await s.settle(); docs = await s.docsNow(); r5 = await rowOf(s, 'tb');
+    check(docs['assignments/tb'].status === 'declined' && r5.tag === 'You can’t make it' && !/Tim Jacobs/.test(r5.more) && told5(docs, 'declined').length === 1 && !/everyone in this position/.test(told5(docs, 'declined')[0].body), '…Send: the leader is told, and the card never says that he takes his own place');
+    await noErr(s, 'a place taken over (' + mode + ')'); await finish(s);
+  }
+
+  // Nobody could take it, and the church office put him down as coming after all: the leader is told, and the database is asked for nothing it refuses
+  s = await serve(TIM, yes('next', d => { d['serveSwaps/tb'] = { mode: 'next', fromId: 'p14', fromName: 'Tim Jacobs', toId: '', toName: '', toIds: [], nos: [], chain: ['p19'], asked: ['p19'], before: [], untilMs: 1, teamId: 'welcome', serviceId: 'svT', positionId: 'door', status: 'needed', turn: Object.assign({}, d['assignments/tb']) }; }));
+  await s.page.click(back('tb')); await s.page.waitForSelector('#modal #cv-note'); check((await modal(s)).includes('will be told and will find someone.'), 'a place nobody could take, and he then said Yes to: the window says his leader is told');
+  await s.page.click('#modal .dlg-foot .btn.main'); await s.settle(); docs = await s.docsNow(); check(docs['assignments/tb'].status === 'declined' && told5(docs, 'declined').length === 1 && docs['serveSwaps/tb'].status === 'needed', '…and so it happens');
+  await noErr(s, 'a place nobody could take'); await finish(s);
+
+  // Someone of the church office who serves: a window too, so one tap by mistake tells nobody; viewing as someone else changes nothing
+  s = await serve('linda.pillay@example.com', yes('next', d => { d['assignments/tb'].personId = 'p01'; }));
+  await s.page.click(back('tb')); await s.page.waitForSelector('#modal #cv-note');
+  check((await modal(s)).includes('Your department leader, Clare Jacobs, will be told and will find someone.') && (await s.docsNow())['assignments/tb'].status === 'accepted', 'the church office’s own Yes: the window first, and nothing saved before Send');
+  await s.page.click('#modal .dlg-foot .btn.main'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/tb'].status === 'declined' && !docs['serveSwaps/tb'] && told5(docs, 'declined').length === 1 && (await rowOf(s, 'tb')).tag === 'You can’t make it', '…then the leader is told, and nobody is asked'); await finish(s);
+  s = await serve('linda.pillay@example.com', yes('leader', d => { d['assignments/tb'].personId = 'p01'; }));
+  await s.page.click('[data-act="hub:viewaspick"]'); await s.page.click('[data-act="hub:viewas"][data-r="member"]'); await s.page.waitForSelector('.viewas'); await s.go('me/serve'); await s.settle();
+  const seen5 = await rowOf(s, 'tb'); if (seen5 && seen5.btns.length) { await s.page.click(back('tb')); await s.page.waitForSelector('#modal .dlg-foot .btn.main'); await s.page.click('#modal .dlg-foot .btn.main'); await s.settle(); } docs = await s.docsNow();
+  check(!!seen5 && docs['assignments/tb'].status === 'accepted' && !told5(docs, 'declined').length, 'View as a Church Partner: nothing is saved and nobody is told'); await finish(s);
+
+  // In Messages, beside the schedule it told them about
+  s = await session(TIM, yes('leader', d => { d['messages/mTb'] = { kind: 'roster', roster: 'asked', title: 'Can you serve?', body: 'Made up', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], turns: ['tb'], readBy: [], createdAt: '2026-12-30 09:00' }; }));
+  await s.go('messages'); await s.page.waitForSelector('.msg-turns'); const inMsg = () => s.page.$$eval('.msg-turns .item', e => e.map(x => [(x.querySelector('.tag') || {}).textContent, [...x.querySelectorAll('button')].map(b => b.textContent.trim())]));
+  check(j(await inMsg()) === j([['Accepted', [CANT]]]), 'Messages: the card says Accepted, with I can’t make it: ' + j(await inMsg()));
+  await s.page.click('.msg-turns button:has-text("' + CANT + '")'); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle();
+  check((await s.docsNow())['assignments/tb'].status === 'declined' && j(await inMsg()) === j([['Said no', []]]), '…and it works there too'); await finish(s);
+
+  // No signal: the answer waits, as any other
+  s = await serve(TIM, yes('leader')); const signal = async on => { if (!on) { await s.settle(); await s.page.waitForLoadState('networkidle'); } await s.page.context().setOffline(!on); await s.page.waitForFunction(o => Store.offline() === o, !on, { timeout: 10000, polling: 50 }); };
+  await signal(false);
+  await s.page.click(back('tb')); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.page.waitForTimeout(200);
+  check((await rowOf(s, 'tb')).tag === 'You can’t make it' && (await s.docsNow())['assignments/tb'].status === 'accepted', 'no signal: the card says You can’t make it, and the answer waits on the phone');
+  await signal(true);
+  await s.page.waitForFunction(() => window.__fake.docs['assignments/tb'].status === 'declined' && Object.values(window.__fake.docs).some(m => m.kind === 'roster' && m.roster === 'declined'), null, { timeout: 15000 }).catch(() => {}); docs = await s.docsNow();
+  check(docs['assignments/tb'].status === 'declined' && told5(docs, 'declined').length === 1, '…and is sent, with the message to the leader, when there is a signal again'); await finish(s);
+  }
 };

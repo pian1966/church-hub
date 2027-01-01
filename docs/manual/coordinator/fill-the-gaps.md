@@ -38,7 +38,7 @@ Tap an empty place to open **Add someone**. It shows who is **Available** and wh
 
 ## Change a name
 
-Tap a name. You can **Change person**, **Take off the roster**, **Mark accepted** or **Mark “can’t make it”**.
+Tap a name. If the person has told you their answer, tap **Accepted** or **Can’t make it**. Below the line, **Change person** puts someone else in the place, and **Remove person** takes them off this one place – they stay a volunteer.
 
 ![A scheduled position. Change person is ringed.](img/co-scheduled.png)
 

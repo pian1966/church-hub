@@ -33,7 +33,7 @@ var Polish = (function () {
   // What a button does → its icon. Matched against the action's name only (":save", never the part it belongs to); the first
   // match wins, so the particular come first.
   var RULES = [
-    [/:swapopen$/, 'swap'], [/:(swapback|swaplist)$/, 'undo'], [/:swapseen$/, 'check'], [/:(swapsee|swapmine)$/, 'go'], [/:swapcant$/, 'x'],
+    [/:swapopen$/, 'swap'], [/:(swapback|swaplist)$/, 'undo'], [/:swapseen$/, 'check'], [/:(swapsee|swapmine)$/, 'go'], [/:(swapcant|canttell)$/, 'x'],
     [/:(rwrite|rstar)$/, 'star'], [/:rhide$/, 'eyeoff'], [/:rshow$/, 'eye'], [/:(rpost|rhidego)$/, 'check'], [/:rmore$/, 'plus'],
     [/:cfpos$/, 'ban'], [/:cfunlist$/, 'x'], [/:cfokay$/, 'check'], [/:prepareask$/, 'check'],
     [/:declinego$/, 'chat'], [/:sendlink$/, 'mail'], [/:pinstart$/, 'phone'],

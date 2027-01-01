@@ -127,8 +127,11 @@ module.exports = async function (ctx) {
 
   /* ---------- when a roster is due, and asking a team for days away first (catch-up plan step 3; no screens yet) ---------- */
   // Due on the 28th, prompt 28 days before: whatever today is, the next month's prompt is open, so this never depends on the date
+  const roster = require('../../js/roster.js'), soon = roster.ymAdd(roster.churchDay(Date.now()).slice(0, 7), 1);
   const due = (more) => drafts(d => {
     d['rosterConfig/main'] = { draftsOn: true, dueDay: 28, promptDays: 28 };
+    // The roster asked about is still being made (the demo has people scheduled in the coming weeks: with no record, that month would be out)
+    d['rosterPeriods/' + soon] = { state: 'draft', teams: {} };
     d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }, { id: 'p14', n: 'Tim J.' }], ids: ['p14', 'p20'], skills: [{ personId: 'p20', positionId: 'sound', frequency: 'monthly', times: [] }, { personId: 'p14', positionId: 'sound', frequency: 'monthly', times: [] }], away: [], groups: [] };
     d['awayAsks/qWel'] = { from: '2031-01-01', to: '2031-01-31', people: ['p19'], free: [], away: [], fromId: 'p01', teamId: 'welcome', createdAt: 'x' };
     if (more) more(d);
@@ -256,6 +259,30 @@ module.exports = async function (ctx) {
   await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]');
   check(/of \d+ have replied/.test(await s.page.textContent('.away-home')), '…and the card then follows who has answered');
   await finish(s);
+  // Never for a roster that is out (F3, 1 Jan 2027): a month, a quarter, six months; part published; an older month with no record. On 11 December
+  // the roster from January on is the one asked about. The leader and the church office get the same answer.
+  const wipe = d => Object.keys(d).filter(k => /^(assignments|services|rosterPeriods)\//.test(k)).forEach(k => delete d[k]), halfYear = ['01', '02', '03', '04', '05', '06'].map(m => '2031-' + m);
+  const placed = (d, ym) => { d['services/s' + ym] = { date: ym + '-12', time: '09:30', name: 'Morning service' }; d['assignments/a' + ym] = { serviceId: 's' + ym, positionId: 'sound', personId: 'p20', status: 'accepted', state: 'published', teamId: 'tech', periodId: ym }; };
+  const outs = d => m => { d['rosterPeriods/' + m] = { state: 'published', teams: {} }; placed(d, m); };
+  for (const [what, every, asks, more] of [
+    ['a month that is published', 'month', false, d => outs(d)('2031-01')],
+    ['a month still a draft', 'month', true, d => { outs(d)('2031-01'); d['rosterPeriods/2031-01'].state = 'draft'; }],
+    ['an older month with no record and people scheduled in it', 'month', false, d => placed(d, '2031-01')],
+    ['a quarter that is published', 'quarter', false, d => halfYear.slice(0, 3).forEach(outs(d))],
+    ['a quarter with one month still a draft', 'quarter', true, d => { halfYear.slice(0, 2).forEach(outs(d)); d['rosterPeriods/2031-03'] = { state: 'draft', teams: {} }; }],
+    ['six months that are published, one of them with no record', 'half', false, d => { halfYear.forEach(outs(d)); delete d['rosterPeriods/2031-02']; }],
+    ['six months with the last one only ready', 'half', true, d => { halfYear.forEach(outs(d)); d['rosterPeriods/2031-06'].state = 'ready'; }]
+  ]) for (const who of ['tim.jacobs@example.com', 'linda.pillay@example.com']) {
+    s = await session(who, homeAsk(d => { wipe(d); placed(d, '2030-12'); d['rosterConfig/main'] = { draftsOn: true, rosterEvery: every, dueDay: 20, promptDays: 10 }; more(d); }), { date: '2030-12-11T08:00:00.000Z' });
+    await s.go('home'); await s.page.waitForSelector('.app main h1'); await s.settle();
+    check((await s.page.$$('.away-home')).length === (asks ? 1 : 0), what + ': Home ' + (asks ? 'asks' : 'doesn’t ask') + ' about days away (' + (who[0] === 't' ? 'a department’s leader' : 'the church office') + ')');
+    if (who[0] === 'l' && what === 'a quarter that is published') {   // Make a roster asks about the next roster that isn't out
+      await s.go('rosters/make'); await s.page.waitForSelector('[data-mk="away"]'); await s.page.evaluate(() => { document.querySelector('[data-mk="away"]').open = true; });
+      await s.page.click('[data-act="rosters:mkask"]'); await s.page.waitForSelector('#modal .mk-ask');
+      check(/April to June 2031/.test(await s.page.textContent('#modal')), '…and Make a roster asks about the quarter after it, which isn’t out');
+    }
+    await finish(s);
+  }
   // On a phone (390px wide)
   s = await session('tim.jacobs@example.com', homeAsk(), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }); await s.go('home'); await s.page.waitForSelector('.away-home');
   const fitH = await s.page.evaluate(() => { const b = document.querySelector('.away-home [data-act="rosters:askteam"]').getBoundingClientRect(); return { w: innerWidth, over: document.documentElement.scrollWidth > innerWidth, in: b.right <= innerWidth && b.left >= 0 }; });
@@ -369,6 +396,23 @@ module.exports = async function (ctx) {
   await goJan(s); await takeOff(s);
   await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.settle(); docs = await s.docsNow();
   check(!Object.values(docs).some(d => d.roster === 'off') && !(await s.page.$('.ro-late')) && !(await s.page.$('#modal .dialog')), 'Keep quiet: a single small correction goes in one tap, and nobody is told');
+  await finish(s);
+  // The scheduled person's window on a phone: two answers of one width side by side, then the full-width rows
+  s = await session('linda.pillay@example.com', drafts(published)); await s.page.setViewportSize({ width: 390, height: 844 });
+  await goJan(s);
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
+    await s.page.evaluate(l => { Hub.closeModal(); I18n.set(l); Store.pref('lang', l); Hub.render(); }, lang);
+    await s.page.waitForTimeout(400); await s.settle();   // a language's words may arrive a moment later and draw the page again
+    await s.page.click('.chip[data-id="dTim"]');
+    await s.page.waitForSelector('#modal .slot-foot'); await s.page.waitForTimeout(350);   // the window has finished coming in
+    const box = await s.page.evaluate(() => {
+      const d = document.querySelector('#modal .dialog'), r = d.getBoundingClientRect(), rect = e => e.getBoundingClientRect();
+      return { answers: [...d.querySelectorAll('.slot-answers .btn')].map(rect).map(b => ({ w: b.width, top: b.top })), rows: [...d.querySelectorAll('.slot-row')].map(rect).map(b => b.height),
+        out: [...d.querySelectorAll('.slot-foot *')].filter(e => { const b = rect(e); return b.width && (b.left < r.left - 0.5 || b.right > r.right + 0.5); }).length + [...d.querySelectorAll('.slot-foot .btn')].filter(e => e.scrollWidth > e.clientWidth + 1).length + (d.scrollWidth > d.clientWidth + 1 ? 1 : 0) };
+    });
+    check(box.out === 0 && box.rows.length === 2 && box.rows.every(h => h >= 44), lang + ': nothing sticks out of the scheduled person’s window, and its rows are at least 44 px high');
+    if (lang === 'en') check(box.answers.length === 2 && Math.abs(box.answers[0].w - box.answers[1].w) < 1 && Math.abs(box.answers[0].top - box.answers[1].top) < 1, 'Can’t make it and Accepted are equal in width and side by side');
+  }
   await finish(s);
 
   {
@@ -763,7 +807,7 @@ module.exports = async function (ctx) {
   {
     const thisYm = RC.churchDay(Date.now()).slice(0, 7), plusM = n => { const k = +thisYm.slice(0, 4) * 12 + +thisYm.slice(5, 7) - 1 + n; return Math.floor(k / 12) + '-' + ('0' + (k % 12 + 1)).slice(-2); }, nextYm = plusM(1);
     // due(): the next month's reminder date has always come (due on the 28th, reminder 28 days before). Nothing scheduled from next month on, unless a test says so
-    const bare = (more) => due(d => { Object.keys(d).filter(k => k.startsWith('assignments/') && ((d['services/' + d[k].serviceId] || {}).date || '9') >= nextYm && d[k].serviceId !== 'svJan').forEach(k => delete d[k]);
+    const bare = (more) => due(d => { delete d['rosterPeriods/' + nextYm]; Object.keys(d).filter(k => k.startsWith('assignments/') && ((d['services/' + d[k].serviceId] || {}).date || '9') >= nextYm && d[k].serviceId !== 'svJan').forEach(k => delete d[k]);
       d['services/svNext'] = { date: nextYm + '-14', time: '09:30', name: 'Morning service' }; if (more) more(d); });
     const place = (id, o) => ({ ['assignments/' + id]: Object.assign({ serviceId: 'svNext', positionId: 'door', personId: 'p19', status: 'accepted', state: 'published', teamId: 'welcome', periodId: nextYm }, o) });
     const months = d => Object.keys(d).filter(k => k.startsWith('rosterPeriods/')).map(k => k.slice(14)).sort();
@@ -912,6 +956,48 @@ module.exports = async function (ctx) {
   check(!!added && docs[added].state === 'draft' && !Object.values(docs).some(d => d.roster === 'ask' && d.turns && d.turns.includes(added.split('/')[1])), 'a leader adds someone: it is a draft, and nobody is asked');
   await s.page.click('[data-act="rosters:lready"]'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterPeriods/2031-01'].teams.tech === 'ready' && !!(await s.page.$('[data-act="rosters:lunready"]')), 'Mark my team ready');
+  await finish(s);
+  // A long roster: the department's leader marks all of it ready in one tap (F3, 1 Jan 2027); each month keeps its own record
+  const long = (every, states, more) => drafts(d => {
+    d['rosterConfig/main'] = { draftsOn: true, rosterEvery: every }; delete d['rosterPeriods/2031-01'];
+    states.forEach((st, i) => { if (st) d['rosterPeriods/2031-0' + (i + 1)] = { state: st === 'mine' ? 'draft' : st, teams: st === 'mine' ? { tech: 'ready' } : {} }; }); if (more) more(d);
+  });
+  const mineIn = d => [1, 2, 3, 4, 5, 6, 7].map(n => ((d['rosterPeriods/2031-0' + n] || {}).teams || {}).tech === 'ready' ? n : '').join('');
+  const leadPage = async (every, states) => { const x = await session('tim.jacobs@example.com', long(every, states), { date: '2030-12-11T08:00:00.000Z' }); await x.go('rosters/team'); await x.page.waitForSelector('.ro-month'); await x.page.setViewportSize({ width: 390, height: 844 }); await x.settle(); return x; };
+  const says = async x => (await x.page.$('[data-act="rosters:lready"]')) ? (await x.page.textContent('[data-act="rosters:lready"]')).trim() : '';
+  const D = 'draft', six = [D, D, D, D, D, D];
+  s = await leadPage('half', six);
+  check((await says(s)) === 'Mark January to June 2031 ready', 'six months open: one button for all of them (' + (await says(s)) + ')');
+  for (const lang of ['en', 'xh', 'st']) {
+    await s.page.evaluate(l => { I18n.set(l); Store.pref('lang', l); Hub.render(); }, lang); await s.settle();
+    const fit = await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:lready"]').getBoundingClientRect(); const c = document.querySelector('.ro-month').getBoundingClientRect(); return b.left >= c.left && b.right <= c.right && document.documentElement.scrollWidth <= innerWidth; });
+    check(fit, 'phone width (390px): the button fits in its card (' + lang + ')'); if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-long-' + lang + '.png' });
+  }
+  await s.page.evaluate(() => { I18n.set('en'); Store.pref('lang', 'en'); Hub.render(); }); await s.settle();
+  await s.page.click('[data-act="rosters:lready"]'); await s.settle(); docs = await s.docsNow();
+  check(mineIn(docs) === '123456' && halfYear.every(m => docs['rosterPeriods/' + m].state === 'draft') && !(await s.denied()).some(x => /rosterPeriods/.test(x)) && /January to June 2031 is marked ready/.test(await s.page.textContent('body')), '…one tap marks the department ready in each month; the months themselves stay drafts');
+  await s.page.click('[data-act="rosters:lunready"]'); await s.settle();
+  check(mineIn(await s.docsNow()) === '23456' && (await says(s)) === 'Mark my department ready', '…“Not ready after all” is for the month shown; with one month left to mark, the words are as before');
+  await finish(s);
+  for (const [every, states, text, after, what] of [
+    ['month', [D, D], 'Mark my department ready', '1', 'rosters made every month: only that month'],
+    ['quarter', [D, 'ready', D, D], 'Mark January to March 2031 ready', '123', 'a quarter, also where the church office has marked a month ready: never the next quarter'],
+    ['quarter', ['published', D, D], 'Mark February to March 2031 ready', '23', 'part published: the months still being made'],
+    ['half', [D, D, 'published', D, D, D], 'Mark January to February 2031 ready', '12', 'a published month in between: not named as if it were marked'],
+    ['half', ['mine', D, D, 'mine', D, D], 'Mark February to June 2031 ready', '123456', 'some months marked before: the rest'],
+    ['quarter', [D, '', ''], 'Mark my department ready', '1', 'one month opened early: as before']
+  ]) {
+    s = await leadPage(every, states); if (states[0] !== D) for (let i = 0; i < 3 && !(await s.page.textContent('.ro-month')).includes('February 2031'); i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); }
+    const t = await says(s); await s.page.click('[data-act="rosters:lready"]'); await s.settle();
+    check(t === text && mineIn(await s.docsNow()) === after, what + ' (' + t + '; marked: ' + mineIn(await s.docsNow()) + ')'); await finish(s);
+  }
+  // One month's save is refused (the church office published it a moment ago, and this phone has not heard): which one is said, the others stay marked
+  s = await leadPage('quarter', [D, D, D]);
+  await s.page.evaluate(() => { window.__fake.docs['rosterPeriods/2031-02'].state = 'published'; }); await s.page.click('[data-act="rosters:lready"]'); await s.settle(); docs = await s.docsNow();
+  check(mineIn(docs) === '13' && docs['rosterPeriods/2031-02'].state === 'published' && /Not marked ready: February 2031\. The other months are marked ready\./.test(await s.page.textContent('body')), 'one month can’t be saved: the leader is told which, and the others are marked');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-long-failed.png' });
+  await s.page.evaluate(() => { window.__fake.denied = window.__fake.denied.filter(x => !/rosterPeriods/.test(x)); });
+  for (let i = s.errs.length - 1; i >= 0; i--) if (/^mark the team/.test(s.errs[i])) s.errs.splice(i, 1);   // that refusal is what is tested
   await finish(s);
 
   /* ---------- “no longer needed” from someone who didn't send the first message (they can't see it) ---------- */

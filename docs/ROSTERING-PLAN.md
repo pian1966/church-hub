@@ -255,6 +255,8 @@ calendar quarters) – but only the roster team could send one, to everyone on a
   date), on the church's clock (`churchDay`, South Africa by default, as `serviceMs`).
 - **Who is prompted** (`asksAway`, `awayPrompts`, `Store.awayPrompts()`): a team its own leaders roster (set to "Team leaders" and with a leader) prompts those
   leaders, for that team; every other team is the office's, and the roster team gets one prompt for all of them. Worked out on the device from data it already holds.
+  Never for a roster that is out (`rosterOut`, 1 Jan 2027): every month of it published, or with no record and scheduled positions in it. Until a phone holds the whole
+  roster (`held`) a month with no record is not judged, and nothing is asked.
 - **The same ask as before** (`awayAsks`), with one new optional field, `teamId`. An ask covers a roster when it is for the same team ('' = the office's) and its
   dates cover the roster's (`askCovers`), so an older term-long ask still counts. Who is asked: a leader – everyone on the team's list who isn't on a break
   (`askFromPool`; the list, `teamPools`, now carries `ids`); the office – everyone on the teams it rosters (`askForOffice`). `Store.askAway(teamId, due)` saves it;

@@ -3853,9 +3853,8 @@ I18n.add('st', {
     "One fewer for {position}": "E le nngwe e fokotseng bakeng sa {position}",
     "One more for {position}": "E le nngwe e eketsehileng bakeng sa {position}",
     "Go to a date": "Eya letsatsing",
-    "Take off the roster": "Tlosa lenaneng",
-    "Mark “can’t make it”": "Tshwaya “a ke ke a kgona”",
-    "Mark accepted": "Tshwaya e amohetswe",
+    "Remove person": "Tlosa motho",
+    "{name} stays a volunteer": "{name} o dula e le moithaopi",
     "Roster slot": "Sebaka lenaneng",
     "Already serving that day": "O se a ntse a sebeletsa letsatsing leo",
     "Said no for that day": "O itse tjhe letsatsing leo",
@@ -6777,6 +6776,8 @@ I18n.add('st', {
     "Your department is marked ready": "Lefapha la hao le tšoailoe le loketse",
     "{month} is now a draft. Nobody is told until you publish.": "{month} hajoale ke moralo. Ha ho motho ya tsebiswang ho fihlela u phatlalatsa.",
     "{month} is marked ready": "{month} e tšoailoe e loketse",
+    "Not marked ready: {months}. The other months are marked ready.": "Ha e a tšoauoa e loketse: {months}. Likhoeli tse ling li tšoailoe li loketse.",   // needs a fluent speaker
+    "Not marked ready: {months}. Please try again.": "Ha e a tšoauoa e loketse: {months}. Ka kopo leka hape.",   // needs a fluent speaker
     "{month} is published": "{month} e phatlalalitsoe",
     "Nobody needed telling": "Ha ho motho ya neng a hloka ho tsebiswa",
     "Nobody was told": "Ha ho motho ya tsebisitsweng",

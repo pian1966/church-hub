@@ -11,7 +11,7 @@ Also asked: Accept a roster turn. Confirm my duty. Say no to a roster. Reply to 
 When you're put on the roster you get a message in **Messages** – tap **Yes** or **I can't make it** right there, or answer at the top of **Me**. You can
 also reply on **Me → Serving** (or **Rosters → My serving**). If you get a reminder email, tap the link under *Answer now*: it opens that same page, where you
 answer (you may be asked to sign in first). Requests waiting for your reply also show on your Home **To do**
-list. If you say you can't make it, your department's setting decides what happens next (see **When someone can't make it**, below).
+list. Already said yes, and now you can't come? Tap **I can't make it** beside **Accepted** on **Me → Serving**. If you say you can't make it, your department's setting decides what happens next (see **When someone can't make it**, below).
 With **Ask the next free person**, a short sheet titled **Can't make it?** opens: tap **Send**, and the people who can do that position and are
 free that day are asked one at a time. Otherwise a sheet opens. With **Tell my leader** it says that your department leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone; with **Ask everyone in this position** you choose **Ask everyone in this position** (the first person to say yes takes your place) or **Just tell my leader** (**Just tell the church office** where the team has no leader). You can also add one
 line for them to read – only the people who hear about it see it. The church office and your department's leaders get a message so
@@ -75,7 +75,7 @@ phone you see one service at a time. To leave a service out for now, tap the
 For: Roster coordinators, Administrators, department leaders
 Also asked: Ask who's away. Ask everyone for their days away. Ask my department. Ask your department for dates they are away. Ask volunteers when they'll be away. Term planning. Who's free?
 
-When a roster is due, a card on **Home** called **Ask volunteers when they'll be away** appears for department leaders and the church office. It lists the departments, says **Everyone who serves in them is asked for their dates away.**, and adds **The roster for {months} is due on {date}. The church office needs replies by then.** Tap **Ask my department** and everyone in the department is asked, as described below. The card then shows **{n} of {all} have replied**, and **Remind those who haven't replied** nudges them. Open **{n} people haven't replied yet** to see who: the names are grouped by service, then department, then position, and anyone not placed yet is under **Not yet placed**. Someone who serves in more than one place appears under each. It never shows anyone's dates. The card appears in the days before the due date set under **Rosters → Set up → How often rosters are made**.
+When a roster is due, a card on **Home** called **Ask volunteers when they'll be away** appears for department leaders and the church office. It lists the departments, says **Everyone who serves in them is asked for their dates away.**, and adds **The roster for {months} is due on {date}. The church office needs replies by then.** Tap **Ask my department** and everyone in the department is asked, as described below. The card then shows **{n} of {all} have replied**, and **Remind those who haven't replied** nudges them. Open **{n} people haven't replied yet** to see who: the names are grouped by service, then department, then position, and anyone not placed yet is under **Not yet placed**. Someone who serves in more than one place appears under each. It never shows anyone's dates. The card appears in the days before the due date set under **Rosters → Set up → How often rosters are made**. Once that roster is published it goes away; for a roster of several months, once all its months are published.
 
 On **Rosters**, while a draft is open and people haven't given days away, tap **Ask who's away** on its line at the top. At other times open **☰ → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone serving in a
 department who uses Church & Trellis (and isn't taking a break) gets a message, **Are you away soon?**, and a card on **Me → Serving**. Each
@@ -300,7 +300,7 @@ A department leader then finds
 place – **Free** (green), **Possible** (amber, because someone else is rostering them, or another department has them on a draft that day – it says
 who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other departments' drafts as names and dates
 only, marked as drafts (Children's ministry only after tapping **Show other departments' drafts**). **Rosters** opens on the first month they can work on: a draft or ready month, else one they may start early. What **Fill the gaps for me** suggests is shown just under the month, with **Keep these** and **Discard**. Someone already placed on a day they are away shows **Away**, and a line above the dates says who and when, never why. When their
-part is done they tap **Mark my department ready** (also when the church office has already marked the roster ready); the office publishes the month once every department is ready. The top of their page shows the month, its stage, **Marked ready** or **Not marked ready yet**, and any draft places of theirs that no longer match. A month you haven't started yet says
+part is done they tap **Mark my department ready** (also when the church office has already marked the roster ready). When the roster is for several months, one tap marks them all: the button names them, for example **Mark January to June 2027 ready**, and **Not ready after all** takes back only the month shown. Then the office publishes the month once every department is ready. The top of their page shows the month, its stage, **Marked ready** or **Not marked ready yet**, and any draft places of theirs that no longer match. A month you haven't started yet says
 **Not open yet**, and leaders can't change it (but they may start the next roster early: see *Can a department leader start before the office?*); a month that is already out says **Published**, and to ask the church office if something needs to change. On the same card, **Allow leaders to edit after publishing** lets them go on changing
 their department's roster in a month that was started as a draft and then published; they choose when the people they change are told, with **Send updates**.
 
@@ -365,12 +365,12 @@ people in the position, or everyone is away). Beside each one, tap **Add a perso
 
 ## How do I put a particular person on the roster, or take them off?
 For: Roster coordinators, Administrators
-Also asked: Change who is serving. Remove someone from the roster. Mark someone as accepted.
+Also asked: Change who is serving. Remove someone from the roster. Take someone off the roster. Mark someone as accepted.
 
-On **Rosters**, tap the slot (the position on that date). Choose the person and **Add them**, or use **Take off the
-roster**. To swap someone, tap their name and use **Change person**: pick someone else and the scheduled position moves in one go. The
+On **Rosters**, tap the slot (the position on that date). Choose the person and **Add them**, or use **Remove person**
+to take them off that one place (they stay a volunteer). To swap someone, tap their name and use **Change person**: pick someone else and the scheduled position moves in one go. The
 new person is asked, and the first person's "You're on the roster" message is taken back if they haven't opened it (or
-they get a short "No longer needed" note). You can also **Mark accepted** or **Mark "can't make it"** for someone who told
+they get a short "No longer needed" note). You can also tap **Accepted** or **Can't make it** for someone who told
 you in person.
 
 Changing the roster needs a signal. Without one Church & Trellis says **You’re offline – this can only be changed once you’re back online.** and nothing is changed,

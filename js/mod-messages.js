@@ -278,7 +278,7 @@
       if (team) return '<div class="item">' + line + '<span class="tag ' + (a.status === 'declined' ? 'grey' : 'ok') + '">' + esc(T(a.status === 'declined' ? 'Said no' : a.status === 'accepted' ? 'Accepted' : 'Waiting')) + '</span></div>';
       if (!u || a.personId !== u.id) return '';
       var ask = a.status === 'pending' && sv.date >= t, swap = SwapUI.button(a, 'btn small');
-      var btns = ask ? '<button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Yes') + '</button><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button>' + swap : swap;
+      var btns = ask ? '<button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Yes') + '</button><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button>' + swap : SwapUI.takeBack(a, 'btn small') + swap;   // after a Yes: I can't make it, until the service starts
       var act = (ask ? '' : '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + esc(T(a.status === 'accepted' ? 'Accepted' : a.status === 'declined' ? 'Said no' : 'Waiting')) + '</span>') + (btns ? '<span class="btns turn-ask">' + btns + '</span>' : '');
       return '<div class="item">' + line + act + '</div>';
     }).filter(Boolean);

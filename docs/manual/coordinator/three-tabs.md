@@ -25,6 +25,12 @@ You can add away dates for someone who told you in person. Approved staff leave 
 
 ![The Dates tab. Add services is ringed.](img/co-dates.png)
 
-On the **Dates** tab, tap **Add services** to add the coming weeks. You can add 4, 8 or 13 weeks, or choose to go to the end of the roster’s last month; a line says which dates will be added. Beside a date you can **Change time or venue** or **Cancel this service…**. Nobody is sent a message about a new time or venue, so tell the people serving yourself.
+On the **Dates** tab, tap **Add services** to add the coming weeks. You can add 4, 8 or 13 weeks, or choose to go to the end of the roster’s last month; a line says which dates will be added. Beside a date you can **Change time or venue** or **Cancel this service…**.
+
+After you save a new time or venue, a window opens if the roster is published and someone is serving. It shows who would be told and the exact words. Nothing is sent by itself.
+
+![The window after a new time is saved. Let the people serving know is ringed.](img/co-new-time.png)
+
+Tap **Let the people serving know** to send the message, or **Don’t tell them** to send nothing. The answers people gave stay. Anyone who can’t open the app yet is named, so you can tell them yourself.
 
 Checked against version 0.165.0.

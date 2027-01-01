@@ -1132,12 +1132,12 @@
         return (rosterer(c) && okPeriod(id, a)) || (op === 'create' && is(c, ANY) && okPeriod(id, a) && opensOwn(c, id, a)) || (op === 'update' && is(c, ANY) && marksOwnTeam(c, b, a));
       } },
     teamPools: { read: function (c, id, d) { return rosterer(c) || rector(c) || (!!d && rostersTeam(c, id)); }, write: function (c) { return rosterer(c); } },
-    teams: { read: function (c) { return is(c, ANY) || c.robot; },
+    teams: { read: function (c) { return is(c, ANY) || c.robot; },   // F.beforeLeadSince: the rules from before a Pastor could write since when someone leads
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return rosterer(c) && (!((b || {}).leaderIds || []).length || ledAfter(after, id) === '');
         if (op === 'update' && !rosterer(c) && onlyChanges(b, a, ['onDecline', 'lineupNames', 'lineupLeads', 'updatedAt']) && DECLINE.indexOf(a.onDecline || 'leader') >= 0 && rostersTeam(c, id)
           && isMap(a.lineupNames || {}) && Object.keys(a.lineupNames || {}).length <= 20) return true;   // the team's own leaders
-        return (rosterer(c) || (op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt']))) && okTeam(id, a, (b || {}).leaderIds, after);
+        return (rosterer(c) || (op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt'].concat(F.beforeLeadSince ? [] : ['leadSince'])))) && okTeam(id, a, (b || {}).leaderIds, after);
       } },
     positions: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a) {

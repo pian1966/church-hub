@@ -1266,6 +1266,8 @@ Email from the church to a group of its people. Switched on on 29 Dec 2026, afte
 - **Lawful basis.** *Messages in the app and email*: the church's legitimate interest in organising volunteers who offered to serve (the same basis as the
   roster itself); anyone can switch email off on their Me page, or ask the office to. *SMS*: the person's **consent**, because it goes to their phone number
   and the church pays for it – only for someone with **no email address**, and only after they agreed.
+- **Someone under 18 who serves** may agree to SMS reminders for themselves, as the app does today: this is the church's own decision (1 January 2027), and before SMS is switched on the church should check it
+  against section 35 of POPIA (children's information).
 - **What is kept.**
   - *Their choices* (`remindPrefs/{person}`): email on or off; whether they agreed to SMS, **when** (the server's time), **who recorded it** (a record number)
     and **how** – on their own Me page (then the record names the person themselves, even on a shared sign-in), told a team leader (then also which

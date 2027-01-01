@@ -502,6 +502,20 @@ console.log('When a roster is due, and asking for days away first (catch-up plan
   ok(R.awayPrompts(data, { ids: ['co'], office: true }, month, '2026-12-12')[0].ask === null, '…but only for its own team: the office’s prompt is still open');
   ok(R.askCovers({ from: '2027-01-01', to: '2027-01-31' }, '', R.dueFor(month, '2027-01')) && !R.askCovers({ from: '2027-01-05', to: '2027-01-31' }, '', R.dueFor(month, '2027-01')), 'an older ask with no team counts for the office, if it covers the whole roster');
 
+  // Not for a roster that is out (F3, 1 Jan 2027): a month, a quarter, six months; part published; an older month with no record
+  const P = (ym, state) => ({ id: ym, state }), six = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'];
+  const says = (cfg, more) => [{ ids: ['lea'] }, { ids: ['co'], office: true }].map(v => R.awayPrompts(Object.assign({ teams, awayAsks: [], services: [], assignments: [], periods: [] }, more), v, cfg, '2026-12-12').map(x => x.teamId + ':' + x.due.months.length).join()).join(' ');
+  ok(says(month, { periods: [P('2027-01', 'published')] }) === ' ', 'a month that is published: neither its leader nor the church office is prompted');
+  ok(['draft', 'ready'].every(st => says(month, { periods: [P('2027-01', st)] }) === 'sound:1 :1') && says(month, {}) === 'sound:1 :1', '…while it is a draft, ready or not opened yet, both are');
+  ok(says(quarter, { periods: [P('2027-01', 'published'), P('2027-02', 'published'), P('2027-03', 'published')] }) === ' ' && says(quarter, { periods: [P('2027-01', 'published'), P('2027-02', 'published'), P('2027-03', 'draft')] }) === 'sound:3 :3', 'a quarter: only while one of its months is not published');
+  ok(says(half, { periods: six.map(m => P(m, 'published')) }) === ' ' && says(half, { periods: six.slice(0, 5).map(m => P(m, 'published')) }) === 'sound:6 :6' && says(half, { periods: six.map((m, i) => P(m, i ? 'published' : 'ready')) }) === 'sound:6 :6', '…and six months: one month not opened yet, or only marked ready, is enough to ask');
+  const old = (id, date) => ({ services: [{ id, date }], assignments: [{ id: 'x', serviceId: id, state: 'published' }] });
+  ok(says(month, old('o1', '2027-01-10')) === ' ' && says(month, old('o1', '2027-02-07')) === 'sound:1 :1', 'an older month with no record that holds scheduled positions is out; positions in another month say nothing');
+  ok(says(quarter, Object.assign(old('o1', '2027-01-10'), { periods: [P('2027-02', 'published')] })) === 'sound:3 :3' && says(quarter, Object.assign(old('o1', '2027-01-10'), { periods: [P('2027-02', 'published'), P('2027-03', 'published')] })) === ' ', '…also as part of a quarter');
+  // A phone that does not hold the whole roster yet (held: false) answers only from what the months' own records say
+  ok(says(month, { held: false }) === ' ' && says(month, { held: false, periods: [P('2027-01', 'draft')] }) === 'sound:1 :1' && says(quarter, { held: false, periods: [P('2027-01', 'published'), P('2027-02', 'published')] }) === ' ', 'a phone without the whole roster never guesses about a month with no record');
+  ok(R.rosterOut(six, { periods: six.map(m => P(m, 'published')) }) === true && R.rosterOut(six, {}) === false && R.rosterOut(six, { held: false }) === null && R.rosterOut([], {}) === false, 'rosterOut: yes, no, or not known');
+
   // Who is asked
   const pool = { skills: [{ personId: 'b', positionId: 'desk', frequency: 'weekly' }, { personId: 'a', positionId: 'desk', frequency: 'monthly' }, { personId: 'a', positionId: 'mic' }, { personId: 'c', positionId: 'desk', frequency: 'break' }, { personId: 'lea', positionId: 'desk' }] };
   ok(R.askFromPool(pool, ['lea']).join() === 'a,b', 'a leader asks their team (from the team’s list), each once – not anyone taking a break, nor themselves');

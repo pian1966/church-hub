@@ -1992,9 +1992,10 @@
     });
     return out;
   }
-  /** The roster days away are asked about (the one being made, or else the next to be due): RosterCore.dueFor, from today on. */
+  /** The roster days away are asked about (the one being made, or else the next to be due that isn't out): RosterCore.dueFor, from today on. */
   function askDue() {
     var ym = openDrafts()[0] || (startChoices()[0] || [])[0], d = ym ? R.dueFor(config(), ym) : R.nextDue(config(), H.today());
+    if (!ym) for (var k = 0, data = { periods: periods(), assignments: S.list('assignments'), services: S.list('services') }; d && k < 24 && R.rosterOut(d.months, data); k++) d = R.dueFor(config(), R.ymAdd(d.months[d.months.length - 1], 1));
     return d && d.to >= H.today() ? Object.assign({}, d, { from: d.from < H.today() ? H.today() : d.from }) : null;
   }
   function deptPositions(t) { return S.find('positions', function (p) { return p.teamId === t.id; }); }
@@ -3129,6 +3130,16 @@
   function whoElse(c) {
     return (c.elsewhere || []).map(function (e) { var tm = team(e.teamId); return tm ? tm.name : ''; }).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
   }
+  /** What "ready" is for, in one tap, on the page of month ym: { months (still to be marked), name ('' for one month: the words stay "my
+   *  department") }. The months of its roster that are being made (each with its own record), next to each other and not over, as the church office's
+   *  own button takes the whole roster. The name runs from the first still to be marked to the last; any between them is marked already. */
+  function leaderReadyMonths(t, ym) {
+    var now = R.monthOf(H.today()), block = blockOf(ym), at = block.indexOf(ym), a = at, b = at;
+    var open = function (m) { var p = m && m >= now && periodOf(m); return !!p && p.state !== 'published' && H.can('rosters.leaderReady', t.id, m); };
+    if (ym >= now) { while (open(block[a - 1])) a--; while (open(block[b + 1])) b++; }
+    var todo = block.slice(a, b + 1).filter(function (m) { return ((periodOf(m) || {}).teams || {})[t.id] !== 'ready'; });
+    return { months: todo, name: todo.length > 1 ? blockName([todo[0], todo[todo.length - 1]]) : '' };
+  }
   function renderTeamRoster() {
     var t = leaderTeam();
     if (!t) return head(T('My department'), T('You don’t lead a department yet.'), '') + '<p class="empty">' + T('When you are chosen as a department’s leader, its roster is here.') + '</p>';
@@ -3138,6 +3149,7 @@
     var st = R.periodState(periods(), ym), can = H.can('rosters.leaderEdit', t.id, ym), ready = H.can('rosters.leaderReady', t.id, ym);
     var period = periodOf(ym), closed = !period && !manager(), early = closed && H.can('rosters.openEarly', t.id, ym) && S.mayOpenEarly(ym, t.id), mineReady = ((period || {}).teams || {})[t.id] === 'ready';
     var out = closed && (ym <= H.today().slice(0, 7) || isOut(ym)), canMark = ready && st !== 'published' && !mineReady;   // out: no record, but volunteers already see it
+    var mark = canMark ? leaderReadyMonths(t, ym) : null;
     var offers = manager() ? '' : renderOffers(t.id);
     var d = leaderData(t), mine = S.list('assignments').filter(function (a) { return seeable(a) && a.teamId === t.id || seeable(a) && (pos(a.positionId) || {}).teamId === t.id; });
     var preview = state.lpreview || [], plist = d.own.positions.filter(function (p) { return p.teamId === t.id; });
@@ -3156,7 +3168,7 @@
     html += '<div class="ro-month" data-m="' + ym + '"><div class="ro-month-top"><button type="button" class="ro-arrow" data-act="rosters:lmonth" data-d="-1" aria-label="' + esc(T('Earlier month')) + '">' + H.icon(H.ICON.back, 18) + '</button><b>' + esc(monthName(ym)) + '</b>' +
       '<button type="button" class="ro-arrow next" data-act="rosters:lmonth" data-d="1" aria-label="' + esc(T('Later month')) + '">' + H.icon(H.ICON.back, 18) + '</button>' +
       '<span class="tag ' + (closed && !out ? 'grey' : st === 'published' ? 'ok' : 'warn') + '">' + esc(closed && !out ? T('Not open yet') : st === 'published' ? T('Published') : st === 'ready' ? T('Ready') : T('Draft')) + '</span>' +
-      (canMark ? '<button class="btn soft small" data-act="rosters:lready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Mark my department ready') + '</button>' : '') +
+      (canMark ? '<button class="btn soft small"' + (mark.name ? ' style="white-space:normal;text-align:left;max-width:100%"' : '') + ' data-act="rosters:lready" data-m="' + mark.months.join(',') + '" data-id="' + esc(t.id) + '">' + esc(mark.name ? T('Mark {month} ready', { month: mark.name }) : T('Mark my department ready')) + '</button>' : '') +
       (ready && mineReady && st !== 'published' ? '<button class="btn small" data-act="rosters:lunready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Not ready after all') + '</button>' : '') + '</div>' +
       (theirs && !closed && st !== 'published' ? '<p class="ro-mine"><span class="tag ' + (mineReady ? 'ok' : 'warn') + '">' + esc(mineReady ? T('Marked ready') : T('Not marked ready yet')) + '</span></p>' : '') +
       (theirs ? '<p class="small ro-job">' + esc(T('You mark your department ready. The church office publishes.')) + '</p>' : '') +
@@ -3624,7 +3636,16 @@
         if (m.error) { H.toast(T('That didn’t work – please try again')); return; }
         S.put('messages', m, 'Asked another team’s leader about someone both rosters'); H.toast(T('Message sent'));
       },
-      lready: function (el) { var t = el.dataset.id, ym = el.dataset.m; S.markRosterTeam(ym, t, 'ready').then(function () { H.render(); H.toast(T('Your department is marked ready')); }, refusedToast); },
+      lready: function (el) {   // one month, or every month of the open roster that isn't marked yet: each keeps its own record, and one that fails never stops the others
+        var t = el.dataset.id, months = el.dataset.m.split(','), failed = [], first = null; if (el.disabled) return; el.disabled = true;
+        Promise.all(months.map(function (ym) { return S.markRosterTeam(ym, t, 'ready').catch(function (e) { failed.push(ym); first = first || e; }); })).then(function () {
+          H.render();
+          if (!failed.length) return H.toast(months.length > 1 ? T('{month} is marked ready', { month: blockName(months) }) : T('Your department is marked ready'));
+          if (months.length < 2 || (first && first.message === 'view only')) return refusedToast(first);
+          var names = { months: failed.sort().map(monthName).join(', ') };
+          H.toast(failed.length < months.length ? T('Not marked ready: {months}. The other months are marked ready.', names) : T('Not marked ready: {months}. Please try again.', names), true);
+        });
+      },
       lunready: function (el) { var t = el.dataset.id, ym = el.dataset.m; S.markRosterTeam(ym, t, 'draft').then(function () { H.render(); }, refusedToast); },
       teammerge: function (el) { mergeDialog(team(el.dataset.id)); },
       teammergego: function (el) {

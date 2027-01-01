@@ -674,10 +674,11 @@ var Store = (function () {
       audit('Draft rosters are on (a church with no scheduled positions yet)', 'rosterConfig/main'); save(); changed(); return true;
     }, function (e) { console.warn('Drafts not switched on', e && (e.code || e.message)); return false; });
   }
-  /** "Ask your team for dates they are away" – what this person is prompted about today (church clock): RosterCore.awayPrompts. */
+  /** "Ask your team for dates they are away" – what this person is prompted about today (church clock): RosterCore.awayPrompts. Never for a roster
+   *  that is out; held: whether this phone has every scheduled position and month to judge that by (until then only the months' own records count). */
   function awayPrompts() {
     if (!user || previewRole) return [];
-    return RosterCore.awayPrompts({ teams: all('teams'), awayAsks: all('awayAsks') }, { ids: myIds(), office: rosterOffice() }, rosterConfig(), RosterCore.churchDay(Date.now()));
+    return RosterCore.awayPrompts(Object.assign(monthData(), { teams: all('teams'), awayAsks: all('awayAsks'), held: !LIVE || Live.monthsHeld() }), { ids: myIds(), office: rosterOffice() }, rosterConfig(), RosterCore.churchDay(Date.now()));
   }
   /** Who would be asked: a team's leader – their team's list (teamPools); the office ('') – everyone on the teams it rosters. day: the last
    *  day asked about (due.to), so someone whose break ends before it is asked; without it, any break counts as one. */

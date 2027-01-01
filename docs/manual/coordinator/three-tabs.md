@@ -17,9 +17,9 @@ A card names the roster and its stage, such as *January 2027 · Draft*. Its butt
 
 To move to earlier or later services, tap the arrows either side of the date. To see who is away, tap **Days away** above the roster. To make a PDF for the notice board, tap ☰ at the top, then **Print**.
 
-![The Away dates page. Add away dates is ringed.](img/co-away.png)
+![The Days away page. Add days away is ringed.](img/co-away.png)
 
-You can add away dates for someone who told you in person. Approved staff leave is included by itself.
+You can add days away for someone who told you in person. Approved staff leave is included by itself.
 
 ## Service dates
 

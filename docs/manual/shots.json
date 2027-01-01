@@ -754,7 +754,7 @@
         "Church directory"
       ]
     },
-    {"id": "co-away", "file": "co-away.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Days away"}, "wait": 500}], "ring": {"text": "Add away dates"}},
+    {"id": "co-away", "file": "co-away.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Days away"}, "wait": 500}], "ring": {"text": "Add days away"}},
     {"id": "co-positions", "file": "co-positions.png", "who": "coordinator", "route": "rosters/teams", "ring": {"css": ".pos-more"}},
     {"id": "co-position", "file": "co-position.png", "who": "coordinator", "route": "rosters/teams", "steps": [{"click": {"css": ".pos-name"}}], "ring": {"text": "Conflicts with…"}, "mustShow": ["How people join"]},
     {"id": "co-add", "file": "co-add.png", "who": "coordinator", "route": "rosters/teams", "steps": [{"click": {"css": "[data-act=\"rosters:addmember\"]"}}, {"click": {"text": "Anja Botha", "exact": true}}], "ring": {"css": "#modal .btn.main"}, "mustShow": ["Which services?"]},

@@ -8311,6 +8311,26 @@ I18n.add('st', {
     "A short note for the church office": "Molaetsa o mokgutshwane bakeng sa ofisi ya kereke",   // needs a fluent speaker
     "Ask the church office": "Kopa ofisi ya kereke",   // needs a fluent speaker
     "People asked from Serve or their own Me page. The church office answers them.": "Batho ba botsitse ho tswa ho Sebeletsa kapa leqepheng la bona la Nna. Ofisi ya kereke e a ba araba.",   // needs a fluent speaker
+    "Only this date changes. After you save, you can let the people serving know.": "Ho fetoha letsatsi lena feela. Ha o se o bolokile, o ka tsebisa ba sebeletsang.",   // needs a fluent speaker
+    "Only this date changes.": "Ho fetoha letsatsi lena feela.",   // needs a fluent speaker
+    "Saved. Nobody has been told yet.": "Ho bolokilwe. Ha ho motho ya seng a tsebisitswe.",   // needs a fluent speaker
+    "Nobody has been told about the new time or venue yet.": "Ha ho motho ya seng a tsebisitswe ka nako kapa sebaka se setjha.",   // needs a fluent speaker
+    "{n} person gets this message in Church & Trellis: {names}": "Motho a le {n} o fumana molaetsa ona ho Church & Trellis: {names}",   // needs a fluent speaker
+    "{n} people get this message in Church & Trellis: {names}": "Batho ba {n} ba fumana molaetsa ona ho Church & Trellis: {names}",   // needs a fluent speaker
+    "{n} person whose name you can’t see": "motho a le {n} eo o sa boneng lebitso la hae",   // needs a fluent speaker
+    "{n} people whose names you can’t see": "batho ba {n} bao o sa boneng mabitso a bona",   // needs a fluent speaker
+    "They can’t open Church & Trellis yet, so please tell them yourself: {names}": "Ha ba eso kgone ho bula Church & Trellis, kahoo ka kopo ba bolelle ka bowena: {names}",   // needs a fluent speaker
+    "This message could not be sent. Try again, or tell them yourself.": "Molaetsa ona ha o a ka wa kgona ho romelwa. Leka hape, kapa o ba bolelle ka bowena.",   // needs a fluent speaker
+    "Nobody was told, because we couldn’t see who is serving. Please tell them yourself.": "Ha ho motho ya tsebisitsweng, hobane ha re a ka ra bona hore ke mang ya sebeletsang. Ka kopo ba bolelle ka bowena.",   // needs a fluent speaker
+    "This service has just changed again. Nobody was told.": "Tshebeletso ena e sa tswa fetoha hape. Ha ho motho ya tsebisitsweng.",   // needs a fluent speaker
+    "The {service} on {date} has changed": "{service} ka {date} e fetohile",   // needs a fluent speaker
+    "Hello! Something has changed for the {service} on {date}:": "Dumela! Ho na le se fetohileng ka {service} ka {date}:",   // needs a fluent speaker
+    "Time: {now} (it was {was})": "Nako: {now} (e ne e le {was})",   // needs a fluent speaker
+    "Time: {now}": "Nako: {now}",   // needs a fluent speaker
+    "Venue: {now} (it was {was})": "Sebaka: {now} (e ne e le {was})",   // needs a fluent speaker
+    "Venue: {now}": "Sebaka: {now}",   // needs a fluent speaker
+    "the church": "kereke",   // needs a fluent speaker
+    "If you have already answered, your answer stays. If this doesn’t suit you, please tap “I can’t make it”. Thank you for serving! 🙏": "Haeba o se o arabile, karabo ya hao e dula e le jwalo. Haeba sena se sa o tshwanele, ka kopo tobetsa “Nke ke ka kgona”. Re leboha tshebeletso ya hao! 🙏",   // needs a fluent speaker
 },
 
 });

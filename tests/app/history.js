@@ -105,7 +105,7 @@ module.exports = async function (ctx) {
   od['settings/church'].modules = Object.assign({}, od['settings/church'].modules, { order: true });
   s = await session('thandi.mokoena@example.com', od);
   const dates = async () => { await s.go('rosters/dates'); await s.page.waitForSelector('.date-row[data-s="' + ID + '"]'); };
-  const setTime = async t => { await s.page.click('.date-row[data-s="' + ID + '"] [data-act="rosters:editdate"]'); await s.page.fill('#ed-time', t); await s.page.click('[data-act="rosters:savedate"]'); await s.settle(); };
+  const setTime = async t => { await s.page.click('.date-row[data-s="' + ID + '"] [data-act="rosters:editdate"]'); await s.page.fill('#ed-time', t); await s.page.click('[data-act="rosters:savedate"]'); await s.settle(); const no = await s.page.$('#modal [data-act="rosters:placequiet"]'); if (no) await no.click(); };   // nobody is told
   await dates(); await setTime('17:10');
   await s.page.waitForSelector(bar, { timeout: 6000 });
   check(true, 'changing a service’s time offers Undo');

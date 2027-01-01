@@ -132,6 +132,10 @@ console.log('A Service plan has no Undo, and an Undo of its service never touche
   ok(History.merge(save, send).id === save.id && History.merge(save, send).after.orderOk.at === 5, '…and the versions are still kept, joined as before');
   const time = make(V({ order: A }), V({ order: A, time: '10:00' }), 1), off = make(V({ order: A }), V({ order: A, cancelled: true, cancelReason: 'Storm' }), 1), date = make(V({ order: A }), V({ order: A, date: '2031-01-06' }), 1);
   ok([time, off, date].every(e => History.mayUndo(e, false)), 'only the date, the time or a cancellation: Undo as before');
+  // The people serving were told the new time: an Undo would leave them with a time that isn't true
+  ok(!History.mayUndo(time, true, { known: { time: '11:00', venue: '', told: true } }) && History.mayUndo(time, true, { known: { time: '10:00', venue: '' } }) && History.mayUndo(off, true, { known: { time: '11:00', venue: '', told: true } }), 'a new time the people serving were told: no Undo; not told: Undo as before');
+  ok(!History.mayUndo(time, true, { known: { time: '', venue: '' } }), '…nor when only some of them could be told');
+  ok(History.NOISE.indexOf('known') >= 0, '…and what they were told never goes into a version, nor back with an Undo');
   ok(History.mayUndo(Object.assign({}, save, { c: 'events' }), false), '…and only a service has a plan: the same word on another record changes nothing');
   let r = History.restore(V({ order: B, orderOk: ready, time: '10:00' }), time);
   ok(r.record.time === '09:30' && r.record.order[0].t === 'New song' && r.record.orderOk.at === 5, 'undoing the time puts back the time only: a plan saved since stays');

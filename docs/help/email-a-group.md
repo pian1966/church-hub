@@ -48,7 +48,7 @@ tap ☰ and **Email is working again**.
 For: Administrators and Pastors
 Also asked: Weekly notices. Newsletter. Notice sheet. Announcements. Pew leaflet.
 
-Open **People**, tap ☰, **Email a group**, then **This week's notices** (a Pastor needs permission to change settings). Write under each
+Open **People**, tap ☰, **Email a group**, then the **Notices** tab (a Pastor needs permission to change settings). Write under each
 heading; last week's words are there to keep, change or **Clear**. Look at **Preview**, then tap **Send this week's notices**.
 - People who chose the weekly notices by email get an email. Its link stops the weekly notices only.
 - People who chose them in Church & Trellis get a Message.
@@ -60,5 +60,5 @@ Change the title, headings and standing words under **Settings**, **Templates**.
 For: Administrators and Pastors
 Also asked: Remind people who have not read my message. Not opened. Unread message.
 
-Open **People**, tap ☰, **Email a group**, then **Follow up a message**. It lists the messages you sent to a group in the last 14 days, with
+Open **People**, tap ☰, **Email a group**, then the **Follow up** tab. It lists the messages you sent to a group in the last 14 days, with
 how many people have not opened each. **Email them** opens **Write** with those people. Only those who agreed to email get it.

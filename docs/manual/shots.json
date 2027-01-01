@@ -172,7 +172,7 @@
         }
       ],
       "ring": {
-        "css": "#modal .btn.primary"
+        "css": "#modal .btn.main"
       },
       "mustShow": [
         "usually be asked"
@@ -197,7 +197,7 @@
         }
       ],
       "ring": {
-        "css": "#modal .btn.primary"
+        "css": "#modal .btn.main"
       },
       "mustShow": [
         "Welcome to the department"

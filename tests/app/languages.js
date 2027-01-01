@@ -43,6 +43,18 @@ module.exports = async function (ctx) {
   await s.page.selectOption('.side-lang .lang-sel', 'en'); await s.page.waitForTimeout(80);
   await finish(s);
 
+  // Sesotho's long name for Rosters once took two lines, and the heading more than 160px while a draft was open
+  s = await session('linda.pillay@example.com', Object.assign(seedDocs(), { 'rosterConfig/main': { draftsOn: true } })); await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.page.evaluate(() => { I18n.set('st'); Store.pref('lang', 'st'); }); await s.go('rosters');
+  // Measured in the app's own letters, as the design check does: a test computer without Inter writes the title wider than any phone does
+  const inter = ctx.fs.readFileSync(ctx.path.join(ctx.ROOT, 'tests', 'fixtures', 'font', 'inter-latin.woff2')).toString('base64');
+  await s.page.addStyleTag({ content: "@font-face { font-family: 'Inter'; font-weight: 100 900; src: url(data:font/woff2;base64," + inter + ") format('woff2'); }" });
+  await s.page.evaluate(() => document.fonts.load('700 22px Inter'));
+  await s.page.click('[data-act="rosters:startdraft"]'); await s.page.waitForSelector('[data-act="rosters:monthready"]'); await s.page.evaluate(() => Hub.render()); await s.page.waitForTimeout(300);
+  const head = await s.page.$eval('.page-head', h => ({ h: h.getBoundingClientRect().height, lines: h.querySelector('h1').getClientRects().length }));
+  check(head.h <= 160 && head.lines === 1, 'in Sesotho, on a phone, the Roster heading is at most 160px high while a draft is open (' + Math.round(head.h) + 'px)');
+  await finish(s);
+
   console.log('Translations (suggesting and checking better wording):');
   s = await session('tim.jacobs@example.com', seedDocs());
   await s.go('me/serve'); await s.page.selectOption('.side-lang .lang-sel', 'zu'); await s.page.waitForTimeout(80);

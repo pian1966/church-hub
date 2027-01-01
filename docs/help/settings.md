@@ -159,7 +159,7 @@ Go: settings
 - **Membership renewal letter**: the subject and the letter, with {firstName}, {year} and {church}.
 - **Weekly notices**: the title (with {date}), the words above and below, and the headings, one on each line.
 
-These are the words only. Send the renewal letter from **People → ☰ → Membership renewal**, and the notices from **People → ☰ → Email a group → This week's notices**.
+These are the words only. Send the renewal letter from **People → ☰ → Membership renewal**, and the notices from **People → ☰ → Email a group → Notices**.
 **Name badges** has **Badge layout**, and the birthday, anniversary and welcome emails are below the cards.
 
 ## How do I bring people across from my old church management system?

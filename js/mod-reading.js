@@ -30,18 +30,18 @@
           '<span class="rd-tick" aria-hidden="true">' + H.icon(TICK, 16) + '</span><span class="rd-ref">' + refText(r) + '</span></button>';
       }).join('') + '</div>';
     }).join('') + (opts.all === false ? '' : '<div class="rd-foot">' +
-      '<button class="btn small ghost" data-act="reading:day" data-d="' + n + '">' + (full ? T('Untick all') : T('Tick all four')) + '</button></div>') + '</div>';
+      '<button class="btn small quiet" data-act="reading:day" data-d="' + n + '">' + (full ? T('Untick all') : T('Tick all four')) + '</button></div>') + '</div>';
   }
 
   /* ---------- the page ---------- */
   function head(st, sub) {
     var more = st ? H.menu(T('More'), [
       '<button class="btn ghost" data-act="reading:change">' + T('Change the start date…') + '</button>',
-      '<button class="btn ghost" data-act="reading:stop">' + T('Stop this plan') + '</button>'].filter(Boolean)) : '';
+      '<button class="btn ghost" data-act="reading:stop">' + T('Stop this plan') + '</button>'].filter(Boolean), 'keep') : '';   // used once in a while: behind ☰
     return '<div class="page-head"><div><h1>' + T('Bible reading') + '</h1><p class="lead">' + sub + '</p></div>' + (more ? '<div class="btns">' + more + '</div>' : '') + '</div>';
   }
   function tabs(on) {
-    return '<nav class="seg"><a href="#/reading"' + (on === 'today' ? ' class="on"' : '') + '>' + T('Today') + '</a>' +
+    return '<nav class="seg rd-tabs"><a href="#/reading"' + (on === 'today' ? ' class="on"' : '') + '>' + T('Today') + '</a>' +
       '<a href="#/reading/progress"' + (on === 'progress' ? ' class="on"' : '') + '>' + T('How it’s going') + '</a></nav>';
   }
   function empty() {
@@ -50,7 +50,7 @@
       '<section class="panel rd-start"><div class="rd-book" aria-hidden="true">' + H.icon(BOOK, 40) + '</div>' +
       '<h2>' + esc(T(p.name)) + '</h2><p>' + esc(T(p.lead)) + '</p>' +
       '<p class="hint">' + T('Church & Trellis tells you where to read and lets you tick it off. Only you can see how you are going.') + '</p>' +
-      '<button class="btn primary" data-act="reading:startplan">' + T('Start this plan') + '</button></section>';
+      '<button class="btn main" data-act="reading:startplan">' + T('Start this plan') + '</button></section>';
   }
   function behindNote(pr) {
     if (!pr.behind) return '';
@@ -66,7 +66,7 @@
     if (pr.ended) {
       return head(st, esc(T(p.name))) + tabs('today') + '<section class="panel rd-wait"><h2>' + (pr.finished ? T('You have read through the whole plan!') : T('The year of this plan is over.')) + '</h2>' +
         '<p>' + (pr.finished ? T('Thank you, Lord. Start again whenever you like.') : T('You can still tick off the days you missed, or start again.')) + '</p>' +
-        '<div class="btns"><a class="btn" href="#/reading/progress">' + T('How it’s going') + '</a> <button class="btn primary" data-act="reading:change">' + T('Start again') + '</button></div></section>';
+        '<div class="btns"><button class="btn main" data-act="reading:change">' + T('Start again') + '</button> <a class="btn" href="#/reading/progress">' + T('How it’s going') + '</a></div></section>';
     }
     var done = R.isDone(st, pr.today);
     return head(st, esc(T('Day {n} of {total}', { n: pr.today, total: pr.total })) + ' · ' + esc(H.fmt(today(), true))) + tabs('today') +
@@ -126,7 +126,7 @@
       '<label class="field">' + T('Day 1 is') + '<input type="date" id="rd-start" value="' + esc(old ? old.start : t) + '"></label>' +
       (again && old ? '<p class="hint">' + T('Your ticks stay as they are; only the dates move.') + '</p>' : '') +
       '<p class="note bad" id="rd-err" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="reading:begin">' + (again ? T('Save') : T('Start')) + '</button></div>', again ? T('Change the start date') : T('Start this plan'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="reading:begin">' + (again ? T('Save') : T('Start')) + '</button></div>', again ? T('Change the start date') : T('Start this plan'));
   }
 
   H.register({

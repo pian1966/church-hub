@@ -96,7 +96,7 @@ module.exports = async function (ctx) {
   check(/Morning service/.test(await s.page.textContent('.sg-sunglist')) && (await s.page.$$('.sg-sunglist li')).length === 2, 'where it was sung');
 
   // Change: what was saved by someone else in the meantime stays (songSave gets the song as it was when the form opened)
-  await s.page.click('.sg-head a.btn.primary'); await s.page.waitForSelector('#sg-form');
+  await s.page.click('.sg-head a.btn.main'); await s.page.waitForSelector('#sg-form');
   await s.page.evaluate(() => { const F = window.__fake, k = 'songs/p0001', d = JSON.parse(JSON.stringify(F.docs[k])); d.s.a2.tags = ['Evening', 'Made up']; d._at = { seconds: Date.now() / 1000 }; F.docs[k] = d; });
   await s.page.fill('#sg-form [data-f="by"]', 'Another made-up writer');
   await s.page.click('#sg-form [data-act="order:song-pd"]'); await s.page.click('#sg-form [data-act="order:song-pd"]');
@@ -108,7 +108,7 @@ module.exports = async function (ctx) {
   check(x.by === 'Another made-up writer' && x.tags.join() === 'Evening,Made up', 'Change saves what was changed, and only that');
 
   // While the capo question is open nothing is saved
-  await openSong(s, 'a2'); await s.page.click('.sg-head a.btn.primary'); await s.page.waitForSelector('#sg-form');
+  await openSong(s, 'a2'); await s.page.click('.sg-head a.btn.main'); await s.page.waitForSelector('#sg-form');
   await s.page.fill('#sg-form [data-f="cp"]', '{capo: 2}\n' + await s.page.inputValue('#sg-form [data-f="cp"]'));
   await act(s, 'song-save'); await s.page.waitForSelector('#modal .sg-answer'); await s.settle();
   check(!/capo/.test((await songCalled(s, 'Lanterns on the Water')).cp), 'a changed chart with a capo: nothing is saved while the question is open');
@@ -129,6 +129,7 @@ module.exports = async function (ctx) {
 
   // Import: two files, one with a problem
   await moreBtn(s, '#/order/songs/import'); await s.page.waitForSelector('#sg-file');
+  check((await s.page.textContent('.page-head h1')) === 'Import songs' && !(await s.page.$('nav.od-tabs')) && !!(await s.page.$('.od-back a[href="#/order/songs"]')), 'Import, opened from ☰: its own title, a way back to Songs, no tabs');
   check(/If your church has SongSelect, download the ChordPro file there and bring it in here\./.test(await page(s)), 'the sentence about SongSelect');
   const file = (name, body) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(body) });
   await s.page.setInputFiles('#sg-file', [

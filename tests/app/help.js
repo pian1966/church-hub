@@ -65,6 +65,8 @@ module.exports = async function (ctx) {
   t = await tiles(s);
   const nPages = await s.page.evaluate(() => Help.PAGES.length);   // every page in docs/help/ (the test no longer needs changing when a page is added)
   check(t.length === nPages && nPages >= 18 && t.includes('Settings') && t.includes('Events') && t.includes('Subscription'), 'an Administrator sees all ' + nPages + ' topics');
+  await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(() => I18n.set('af')); await s.page.waitForSelector('.help-topic');
+  check(await s.page.$$eval('.help-topic small', n => n.every(x => x.getBoundingClientRect().right <= x.closest('.help-topic').getBoundingClientRect().right)) && await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), 'on a phone, in Afrikaans, every topic’s number stays inside its tile and the screen');
   await finish(s);
 
   /* ---------- with AI: an answer written from the help pages ---------- */

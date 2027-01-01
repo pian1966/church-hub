@@ -402,6 +402,7 @@ module.exports = async function (ctx) {
   await s.go('about/brochure/members');
   const frame = async () => { await s.page.waitForFunction(() => { const f = document.getElementById('bro-frame'); return f && f.contentDocument && f.contentDocument.querySelector('[data-bk]'); }, null, { timeout: 15000 }); return s.page.frameLocator('#bro-frame'); };
   let f = await frame();
+  check((await s.page.$$eval('nav.seg a', a => a.map(x => x.textContent.trim()))).join('|') === 'Members|Other churches|Administrators', 'the brochure tabs have short names that fit a phone');
   check(await f.locator('body.embed').count() === 1 && /127\.0\.0\.1/.test(await f.locator('body').innerText()), 'the brochure shows inside Church & Trellis, without its own bar, with this Church & Trellis’s address');
   await s.page.click('[data-act="about:broedit"]'); f = await frame();
   await f.locator('h2', { hasText: 'Three easy steps' }).click(); await s.page.keyboard.press('End'); await s.page.keyboard.type(' to start');

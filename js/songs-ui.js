@@ -99,12 +99,8 @@
   /* ---------- the Songs tab ---------- */
   function listPage() {
     if (!S.songsReady()) return waiting();
-    var songs = S.songs(), use = Sg.use(S.list('services'), H.today()), more = [];
-    if (mayKeep()) more.push('<a class="btn ghost" href="#/order/songs/import">' + T('Import songs') + '</a>');
-    if (mayPlan()) more.push('<a class="btn ghost" href="#/order/ccli">' + T('CCLI report') + '</a>');
-    var top = (mayKeep() ? '<a class="btn primary" href="#/order/songs/new">' + T('Add a song') + '</a>' : '') + (more.length ? H.menu(T('More'), more, 'keep') : '');
-    top = top ? '<div class="btns sg-top">' + top + '</div>' : '';
-    if (!songs.length) return staleNote() + top + empty(T('No songs in the library yet.'));
+    var songs = S.songs(), use = Sg.use(S.list('services'), H.today());
+    if (!songs.length) return staleNote() + empty(T('No songs in the library yet.'));
     var tags = []; songs.forEach(function (s) { (s.tags || []).forEach(function (x) { if (tags.indexOf(x) < 0) tags.push(x); }); }); tags.sort();
     if (tag && tags.indexOf(tag) < 0) tag = '';
     var list = songs.filter(function (s) { return !tag || (s.tags || []).indexOf(tag) >= 0; });
@@ -122,9 +118,17 @@
       (tags.length ? '<h3>' + T('Tags') + '</h3>' + chips(T('Tags'), chipBtn('song-tag', '', T('All'), !tag) + tags.map(function (x) { return chipBtn('song-tag', x, x, tag === x); }).join('')) : '') +
       '<h3>' + T('Sort by') + '</h3>' + chips(T('Sort by'), [['title', TX('Title')], ['most', TX('Sung most')], ['long', TX('Not sung for longest')]].map(function (x) { return chipBtn('song-sort', x[0], T(x[1]), sort === x[0]); }).join('')) +
       '</details>';
-    return staleNote() + top +
+    return staleNote() +
       '<div class="search sg-search"><input type="search" id="sg-q" value="' + esc(q) + '" placeholder="' + esc(T('Search by title, words or tag')) + '" aria-label="' + esc(T('Search by title, words or tag')) + '"></div>' +
       filters + '<div class="sg-cards">' + cards + '</div><p class="empty sg-none"' + (shown ? ' hidden' : '') + '>' + T('No song matches that.') + '</p>';
+  }
+  /** The Songs tab's buttons, for the page's heading (js/mod-order.js). */
+  function listButtons() {
+    if (!S.songsReady()) return '';
+    var more = [];
+    if (mayKeep()) more.push('<a class="btn ghost" href="#/order/songs/import">' + T('Import songs') + '</a>');
+    if (mayPlan()) more.push('<a class="btn ghost" href="#/order/ccli">' + T('CCLI report') + '</a>');
+    return (mayKeep() ? '<a class="btn main" href="#/order/songs/new">' + T('Add a song') + '</a>' : '') + (more.length ? H.menu(T('More'), more, 'keep') : '');
   }
   function filterCards() {
     var by = {}; S.songs().forEach(function (s) { by[s.id] = s; });
@@ -212,7 +216,7 @@
     if (!view || view.id !== id) view = { id: id, show: 'chords', key: '', capo: 0 };
     var parsed = parsedOf(s), chords = hasChords(parsed), home = C.keyOf(parsed), now = C.parseKey(view.key || s.key || (home ? home.name : ''));
     if (!chords) view.capo = 0;
-    var btns = mayKeep() ? '<a class="btn primary" href="#/order/songs/' + encodeURIComponent(id) + '/edit">' + T('Change') + '</a>' +
+    var btns = mayKeep() ? '<a class="btn main" href="#/order/songs/' + encodeURIComponent(id) + '/edit">' + T('Change') + '</a>' +
       H.menu(T('More'), ['<button class="btn ghost" data-act="order:song-remove" data-id="' + esc(id) + '">' + T('Take out of the library') + '</button>'], 'keep') : '';
     var controls = chips(T('Show'), [['chords', TX('Words and chords')], ['numbers', TX('Numbers')], ['words', TX('Words only')]].map(function (x) { return chipBtn('song-chart', x[0], T(x[1]), view.show === x[0]); }).join(''));
     if (view.show === 'chords' && chords && now) {
@@ -330,7 +334,7 @@
       '<div id="sg-seq">' + seqHtml() + '</div></section>' +
       '<section class="panel"><h3>' + T('Singers’ keys') + '</h3><p class="hint">' + T('The key each person sings it in. It is offered when they lead.') + '</p><div id="sg-singers">' + singersHtml() + '</div></section>' +
       (x.error ? '<p class="note bad" role="alert">' + esc(T(x.error)) + '</p>' : '') +
-      '<p class="sg-save"><button class="btn primary" data-act="order:song-save"' + (x.saving ? ' disabled>' + T('Saving…') : '>' + T('Save')) + '</button></p></div>';
+      '<p class="sg-save"><button class="btn main" data-act="order:song-save"' + (x.saving ? ' disabled>' + T('Saving…') : '>' + T('Save')) + '</button></p></div>';
   }
   /** Something in the form was typed or chosen: keep it, and draw again only what follows from it. */
   function typed(el) {
@@ -418,7 +422,7 @@
   }
   function importPage() {
     var x = impState();
-    if (!S.songsReady()) return back('#/order/songs', T('Songs')) + waiting();
+    if (!S.songsReady()) return waiting();
     var have = {}; S.songs().forEach(function (s) { if (s.t) have[fold(s.t)] = 1; });
     var res = x.items.map(result), good = res.filter(function (r) { return r.song && !r.ask; }).length, asking = res.filter(function (r) { return r.ask; }).length;
     var cards = x.items.map(function (item, i) {
@@ -435,15 +439,15 @@
     var all = asking > 1 ? '<section class="panel"><p><b>' + esc(T('The same answer for all {n} songs that ask about a capo', { n: asking })) + '</b></p><div class="sg-chips">' +
       '<button type="button" class="btn small" data-act="order:song-impall" data-v="shapes">' + T('The shapes to play') + '</button>' +
       '<button type="button" class="btn small" data-act="order:song-impall" data-v="sounding">' + T('The chords that sound') + '</button></div></section>' : '';
-    return back('#/order/songs', T('Songs')) + '<div id="sg-import"' + (x.items.length || x.paste ? ' data-keep="1"' : '') + '><h2>' + T('Import songs') + '</h2>' +
+    return '<div id="sg-import"' + (x.items.length || x.paste ? ' data-keep="1"' : '') + '>' +
       '<section class="panel"><p>' + T('If your church has SongSelect, download the ChordPro file there and bring it in here.') + '</p>' +
       '<p class="hint">' + T('Type or bring in only songs your church may use.') + '</p>' +
       '<label class="btn sg-files">' + T('Choose files') + '<input type="file" id="sg-file" multiple accept=".cho,.chopro,.chordpro,.crd,.pro,.txt,text/plain"></label>' +
       '<label class="field sg-paste">' + T('Or paste one song here') + '<textarea id="sg-pastebox" rows="6" spellcheck="false">' + esc(x.paste) + '</textarea></label>' +
-      '<button type="button" class="btn" data-act="order:song-paste">' + T('Add what I pasted') + '</button></section>' +
+      '<button type="button" class="btn soft" data-act="order:song-paste">' + T('Add what I pasted') + '</button></section>' +
       all + cards +
       (x.items.length ? '<p class="sg-save">' + (asking ? '<span class="hint">' + T('Answer the capo question first.') + '</span> ' : '') +
-        '<button class="btn primary" data-act="order:song-saveall"' + (x.saving || asking || !good ? ' disabled' : '') + '>' + (x.saving ? T('Saving…') : T('Save all')) + '</button></p>' : '') + '</div>';
+        '<button class="btn main" data-act="order:song-saveall"' + (x.saving || asking || !good ? ' disabled' : '') + '>' + (x.saving ? T('Saving…') : T('Save all')) + '</button></p>' : '') + '</div>';
   }
   function readFiles(list) {
     var x = impState(), files = [].slice.call(list || []), full = false;
@@ -532,15 +536,14 @@
       }).join('') + '</ul></div>' : '') +
       (r.pd ? '<p class="hint">' + esc(T('Public-domain songs left out: {n}', { n: r.pd })) + '</p>' : '') +
       '<p class="hint">' + T('Each number counts the services a song was sung at, not the copies made. Only plans that were sent count.') + '</p>' +
-      (r.rows.length ? '<div class="btns"><button class="btn primary" data-act="order:song-csv">' + T('Download') + '</button><button class="btn" data-act="order:song-print">' + T('Print') + '</button></div>' : '');
+      (r.rows.length ? '<div class="btns"><button class="btn main" data-act="order:song-csv">' + T('Download') + '</button><button class="btn" data-act="order:song-print">' + T('Print') + '</button></div>' : '');
   }
   function report() {
     ask();
-    var top = back('#/order/songs', T('Songs'));
-    if (!S.songsReady()) return top + waiting();
+    if (!S.songsReady()) return waiting();
     reportData();
     var date = function (k, label) { return '<label class="field">' + label + '<input type="date" data-r="' + k + '" value="' + esc(span[k]) + '" max="' + H.today() + '"></label>'; };
-    return top + staleNote() + '<h2>' + T('CCLI report') + '</h2>' +
+    return staleNote() +
       (ccliSet().licence ? '' : '<p class="note bad sg-nolicence">' + T('No CCLI licence number is filled in yet. An Administrator adds it under Service plan → Set up.') + '</p>') +
       '<section class="panel"><div class="two">' + date('from', T('From')) + date('to', T('To')) + '</div><div id="sg-report">' + reportBody() + '</div></section>';
   }
@@ -585,7 +588,7 @@
       '<h3>' + T('What the church does with songs') + '</h3>' + chips(T('What the church does with songs'), Object.keys(Sg.KINDS).map(function (k) { return chipBtn('song-kind', k, T(KIND_WORDS[k]), d.kinds.indexOf(k) >= 0); }).join('')) +
       '<h3>' + T('Music departments') + '</h3><p class="hint">' + T('Everyone with a position in these departments sees the Songs tab. The planners always do.') + '</p>' +
       (teams.length ? chips(T('Music departments'), teams.map(function (t) { return chipBtn('song-team', t.id, t.name, d.teams.indexOf(t.id) >= 0); }).join('')) : '<p class="muted">' + T('No departments yet. They come from Rosters.') + '</p>') +
-      '<button class="btn sg-setsave" data-act="order:song-setsave">' + T('Save the song settings') + '</button></section>';
+      '<button class="btn soft sg-setsave" data-act="order:song-setsave">' + T('Save the song settings') + '</button></section>';
   }
   function toggle(list, v) { var i = list.indexOf(v); if (i < 0) list.push(v); else list.splice(i, 1); return i < 0; }
 
@@ -683,13 +686,14 @@
     history.replaceState(null, '', here);
     setTimeout(function () {
       dialog(T('Leave without saving?'), '<p>' + T('You have changes that are not saved.') + '</p>',
-        '<button class="btn" data-act="order:song-leave">' + T('Leave without saving') + '</button><button class="btn primary" data-act="hub:close">' + T('Keep working') + '</button>');
+        '<button class="btn" data-act="order:song-leave">' + T('Leave without saving') + '</button><button class="btn main" data-act="hub:close">' + T('Keep working') + '</button>');
     }, 0);
   });
   actions['song-leave'] = function () { form = null; imp = null; H.closeModal(); location.hash = leaveTo; };
 
   window.SongsUI = {
     allowed: allowed,
+    buttons: listButtons,
     actions: actions,
     pick: pick,
     linked: linked,

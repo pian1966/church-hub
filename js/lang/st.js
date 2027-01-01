@@ -2194,6 +2194,7 @@ I18n.add('st', {
     "Look under Sent": "Sheba tlasa Tse rometsweng",   // needs a fluent speaker
     "This week’s notices": "Ditsebiso tsa beke ena",   // needs a fluent speaker
     "Follow up a message": "Latela molaetsa",   // needs a fluent speaker
+    "Follow up": "Latela",   // needs a fluent speaker
     "Notices were already sent today.": "Ditsebiso di se di romelletswe kajeno.",   // needs a fluent speaker
     "Change the title, headings or standing words": "Fetola sehlooho, dihloohwana kapa mantswe a dulang a le teng",   // needs a fluent speaker
     "{n} get them by email, {m} as a Message.": "{n} ba di fumana ka imeile, {m} e le Molaetsa.",   // needs a fluent speaker
@@ -2748,6 +2749,7 @@ I18n.add('st', {
     "Fold-out A4 brochures about Church & Trellis to print or save as PDF. They are kept up to date as new features are added.": "Dibukana tsa A4 tse mennwang ka Church & Trellis ho hatisa kapa ho boloka e le PDF. Di dula di ntjhafaditswe ha ho ekelwa dikarolo tse ntjha.",
     "For our members": "Bakeng sa ditho tsa rona",
     "For administrators": "Bakeng sa batsamaisi",
+    "Administrators": "Batsamaisi",   // needs a fluent speaker
     "How it is built, and what it takes to run it": "Hore e hahiloe joang, le hore ho hlokahala eng ho e tsamaisa",
     "How to start, and what members can do": "Ka moo o ka qalang, le seo ditho di ka se etsang",
     "For other churches": "Bakeng sa dikereke tse ding",
@@ -4024,7 +4026,7 @@ I18n.add('st', {
     "Only pastors can see this": "Ke baruti feela ba ka bonang sena",
     "Edit volunteering": "Lokisa boithaopo",
     "There are no departments yet. Set them up under {link} first.": "Ha ho eso be le mafapha. A thehe pele tlasa {link}.",
-    "Rosters → People and positions": "Manane → Batho le maemo",
+    "Rosters → People": "Manane → Batho",
     "Departments and positions": "Mafapha le maemo",
     "How often (for new positions)": "Kgafetsa hakae (bakeng sa maemo a matjha)",
     "Volunteering: {name}": "Boithaopo: {name}",
@@ -5182,8 +5184,8 @@ I18n.add('st', {
     "New times or venues are added under Settings → Church Services.": "Dinako kapa dibaka tse ntjha di kenywa tlasa Disetting → Ditshebeletso tsa Kereke.",
     "Only this date changes. Nobody is sent a message, so please tell the people serving.": "Ho fetoha letsatsi lena feela. Ha ho motho ya romellwang molaetsa, kahoo ka kopo bolella ba sebeletsang.",
     "You can’t see who is serving, so no message goes from here. Please ask the church office to tell them.": "O ke ke wa bona hore ke mang ya sebeletsang, kahoo ha ho molaetsa o tswang mona. Ka kopo kopa ofisi ya kereke ho ba bolella.",
-    "Those you add can also set service dates (Rosters → Service dates).": "Bao o ba kenyang ba ka beha le matsatsi a ditshebeletso (Manane a tshebeletso → Matsatsi a ditshebeletso).",
-    "Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates.": "Disontaha le ditshebeletso tse ikgethang tse tlang di kenywa, di fetolwa mme di hlakolwa tlasa Manane a tshebeletso → Matsatsi a ditshebeletso.",
+    "Those you add can also set service dates (Rosters → Dates).": "Bao o ba kenyang ba ka beha le matsatsi a ditshebeletso (Manane a tshebeletso → Matsatsi).",
+    "Upcoming Sundays and special services are added, changed and cancelled under Rosters → Dates.": "Disontaha le ditshebeletso tse ikgethang tse tlang di kenywa, di fetolwa mme di hlakolwa tlasa Manane a tshebeletso → Matsatsi.",
     "A special service": "Tshebeletso e ikgethang",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Mohl. Labone le Halalelang, Labohlano le Molemo kapa Letsatsi la Keresemese. Kgetha e nngwe ya ditlhahiso (letsatsi le a tlatswa) kapa ngola ya hao.",
     "e.g. Good Friday": "mohl. Labohlano le Molemo",

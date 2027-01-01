@@ -150,7 +150,7 @@ html:not([data-mode=dark]) .page-head:is(.sn-advent, .sn-christmas, .sn-friday) 
   :is(.page-head, .me-who).slim { min-height: 0; gap: 6px; margin-bottom: 16px; }
   :is(.page-head, .me-who).slim.hero, .me-who.hero.slim { padding: 12px 18px; border-radius: 18px; justify-content: flex-start; }
   :is(.page-head, .me-who).slim h1, .page-head.hero.slim h1 { display: inline; font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
-  :is(.page-head, .me-who).slim.snug h1, .page-head.hero.slim.snug h1 { font-size: var(--t-xl); }   /* js/banners.js oneLine */
+  :is(.page-head, .me-who).slim.snug h1, .page-head.hero.slim.snug h1 { font-size: var(--t-xl); letter-spacing: -.03em; }   /* js/banners.js oneLine: a size smaller and a little closer, so that it fits */
   :is(.page-head, .me-who).slim > div:not(.hero-bg):not(.btns) { flex: none; width: 100%; max-width: 100%; }
   /* The title and its "i" keep to three quarters of the strip, clear of the picture; the introduction, once opened, takes the whole width */
   .page-head.hero.slim > div:not(.hero-bg):not(.btns) { max-width: calc(75% + 11px); }

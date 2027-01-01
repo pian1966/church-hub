@@ -459,8 +459,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
   - **To someone under 18** (as for the librarians, above) it also goes to someone responsible for children: the first of the children's ministers, the church secretary and the Rector that has anyone in it once the
     leader's own sign-in and the young person are left out. The database refuses it without them, with anybody else, or when nobody has been chosen (the leader is then sent to the church office). Purpose:
     safeguarding – what an adult and a child write to each other is also seen by someone the church has made responsible for children; basis: the church's legitimate interest in caring for children.
-  - **Every answer goes to everyone in the conversation**, or is refused (`mayDirect`). A young person may always answer there, whatever Settings → Attendees says. Nobody can delete their own message there before the
-    person responsible has read it: only an Administrator or a Pastor can (and the two years still hold).
+  - **Every answer goes to everyone in the conversation**, or is refused (`mayDirect`). A young person may always answer there, whatever Settings → Attendees says. Nobody can delete their own message there:
+    only an Administrator or a Pastor can (and the two years still hold).
   - **Who newly learns what.** The leader is told who else gets the message, before it is sent, so they can work out that this one person is under 18 – never from a list, and nothing about age is kept on their phone: it
     asks the database by sending (a refused try sends nothing and is not logged). The one who gets the copy sees the message, the young person's name as the leader's phone shows it, and that they are under 18; that is new
     for a church secretary with ordinary access. Nobody is shown the birth date: the rules read it as the message is sent, as for the librarians.

@@ -105,9 +105,8 @@
   }
   function page() {
     var v = viewer(), today = H.today(), res = Today.page(data(), today, v);
-    var back = '<a href="#/rosters">‹ ' + T('Roster') + '</a>';
-    var html = '<div class="page-head"><div><h1>' + T('Serving today') + '</h1><p class="lead">' + esc(H.fmt(today, true)) + ' · ' +
-      (v.all ? T('Who is on, who said no and what is empty.') : T('Your department with its answers; other departments as names only.')) + '</p></div></div><p class="td-back">' + back + '</p>';
+    var html = H.back('#/rosters', T('Roster')) + '<div class="page-head"><div><h1>' + T('Serving today') + '</h1><p class="lead">' + esc(H.fmt(today, true)) + ' · ' +
+      (v.all ? T('Who is on, who said no and what is empty.') : T('Your department with its answers; other departments as names only.')) + '</p></div></div>';
     if (!res.services.length) return html + '<p class="empty">' + T('There’s no service today.') + '</p>';
     if (!S.rosterHere()) return html + '<p class="hint">' + T('Loading…') + '</p>';
     // A leader who may not change today's roster is told why there is no button
@@ -132,12 +131,11 @@
     } catch (e) { console.error('serving today', e); return ''; }
   }
 
-  /** The way in from the roster: under the tabs (the office), or under the title and the way back (My department, Service dates). */
+  /** The way in from the roster: under the tabs (the office), or under the title (My department, Service dates). */
   function link(v) {
     if (['', 'team', 'dates'].indexOf(v) < 0 || !viewer()) return;
     var main = document.querySelector('main'); if (!main || main.querySelector('.td-link')) return;
-    var back = main.querySelector('.page-head + p > a[href="#/me/serve"]');   // a leader's page: under the way back, not above it
-    var at = main.querySelector('nav.seg') || (back && back.parentNode) || main.querySelector('.page-head'); if (at) at.insertAdjacentHTML('afterend', '<p class="td-link"><a href="#/rosters/today">' + esc(T('Serving today')) + ' ›</a></p>');
+    var at = main.querySelector('nav.seg') || main.querySelector('.page-head'); if (at) at.insertAdjacentHTML('afterend', '<p class="td-link"><a href="#/rosters/today">' + esc(T('Serving today')) + ' ›</a></p>');
   }
 
   /** Find someone: the office's picker for that place, or a department leader's own, exactly as from the roster. */

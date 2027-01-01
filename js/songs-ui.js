@@ -89,7 +89,7 @@
   }
   function chips(name, inner) { return '<div class="sg-chips" role="group" aria-label="' + esc(name) + '">' + inner + '</div>'; }
   function option(v, label, on) { return '<option value="' + esc(v) + '"' + (v === on ? ' selected' : '') + '>' + esc(label) + '</option>'; }
-  function back(href, label) { return '<p class="sg-back"><a href="' + href + '">‹ ' + esc(label) + '</a></p>'; }
+  function back(href, label) { return H.back(href, esc(label)); }
   function empty(words) { return '<section class="panel"><p class="empty">' + esc(words) + '</p></section>'; }
   /** Nothing to show yet: loading, or not to be had without a connection. */
   function waiting() { return empty(answered === false ? T('The songs could not be loaded. Open this page once with a connection.') : T('Loading…')); }
@@ -231,10 +231,9 @@
     var singers = Object.keys(s.keys || {}).map(function (p) { return { n: personName(p), k: s.keys[p] }; }).filter(function (x) { return x.n; }).sort(function (a, b) { return a.n.localeCompare(b.n); });
     var facts = [[T('CCLI number'), s.ccli], [T('Copyright line'), s.c || (s.pd ? T('Public domain') : '')], [T('Tempo'), s.bpm ? T('{n} bpm', { n: s.bpm }) : ''], [T('Time signature'), s.time]].filter(function (x) { return x[1]; });
     var sung = sungOn(id);
-    return top + staleNote() +
-      '<div class="sg-head"><div><h2>' + esc(titleOf(s)) + '</h2>' + (s.by ? '<p class="muted">' + esc(s.by) + '</p>' : '') +
-      '<p class="sg-tags">' + (s.key ? '<span class="tag sg-key">' + esc(T('Key: {key}', { key: s.key })) + '</span> ' : '') + (s.pd ? '<span class="tag grey">' + T('Public domain') + '</span> ' : '') +
-      (s.tags || []).map(function (x) { return '<span class="tag grey">' + esc(x) + '</span>'; }).join(' ') + '</p></div>' + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>' +
+    return top + '<div class="page-head"><div><h1>' + esc(titleOf(s)) + '</h1></div>' + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>' + staleNote() +
+      '<div class="sg-head">' + (s.by ? '<p class="muted">' + esc(s.by) + '</p>' : '') + '<p class="sg-tags">' + (s.key ? '<span class="tag sg-key">' + esc(T('Key: {key}', { key: s.key })) + '</span> ' : '') + (s.pd ? '<span class="tag grey">' + T('Public domain') + '</span> ' : '') +
+      (s.tags || []).map(function (x) { return '<span class="tag grey">' + esc(x) + '</span>'; }).join(' ') + '</p></div>' +
       '<section class="panel sg-chartbox">' + controls + capoLine(s, view) + (order ? '<p class="hint sg-order">' + esc(T('Sung in this order: {parts}', { parts: order })) + '</p>' : '') +
       '<div class="sg-chart">' + chartHtml(s, view) + '</div></section>' +
       (singers.length ? '<section class="panel"><h3>' + T('Singers’ keys') + '</h3><p class="sg-singers">' + singers.map(function (x) { return '<span class="tag">' + esc(x.n + ': ' + x.k) + '</span>'; }).join(' ') + '</p></section>' : '') +
@@ -318,7 +317,7 @@
     var f = x.f;
     var box = function (k, label, max, more, req) { return '<label class="field' + (req ? ' req' : '') + '">' + label + '<input data-f="' + k + '" maxlength="' + max + '" value="' + esc(f[k]) + '"' + (more || '') + '></label>'; };
     var langs = option('', T('Not known'), f.lang) + LANGS.map(function (c) { return option(c, I18n.name(c), f.lang); }).join('') + (f.lang && LANGS.indexOf(f.lang) < 0 ? option(f.lang, f.lang, f.lang) : '');
-    return top + '<div id="sg-form"' + (x.dirty ? ' data-keep="1"' : '') + '><h2>' + (id ? T('Change the song') : T('Add a song')) + '</h2>' +
+    return top + '<div class="page-head"><div><h1>' + (id ? T('Change the song') : T('Add a song')) + '</h1></div></div><div id="sg-form"' + (x.dirty ? ' data-keep="1"' : '') + '>' +
       '<section class="panel">' + box('t', T('Title'), 120, '', true) + box('by', T('Writers'), 200) +
       '<div class="two">' + box('ccli', T('CCLI number'), 20, ' inputmode="numeric"') + '<label class="field">' + T('Musical key') + '<select data-f="key">' + keyOptions(f.key) + '</select></label></div>' +
       '<p class="hint">' + T('The key your church usually sings it in. The chart can be read in any key.') + '</p>' +

@@ -132,7 +132,7 @@ A session should say which tier it is running at, and stop and ask if the task's
   is released to other churches they are translated in one go (`docs/RELEASE.md`); meanwhile they show English, the test
   counts them, and Translations shows Administrators how many are waiting (never Home). Never copy the English in as a "translation".
 - **Screen layout** (every page the same, so the app feels like one app): `page-head` (h1, one-line lead, then buttons on the
-  right) → tabs as `<nav class="seg">` *under* the title → the content. **One main button** (`btn primary`); other page actions through
+  right) → tabs as `<nav class="seg">` *under* the title → the content. **One main button** (`btn main`); a way back is `Hub.back(href, label)`, above the title; other page actions through
   `Hub.menu(T('More'), [buttons])` and a row's rare or destructive actions through `Hub.menu('⋯', [...], 'row-menu', label)`: up to three show as
   buttons with icons (icon buttons on a row), four or more go under ☰ – never write a "More ▾" of your own, and never a big red button on every row.
   Icons and tooltips come from `js/polish.js` (by the `data-act` name; add a rule or hint there). ☰ means "more actions"; the apps button is a grid. Don't show empty sections, empty filter tabs or two "nothing here" messages – show one

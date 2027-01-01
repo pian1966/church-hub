@@ -55,7 +55,7 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('.tour-card')) && !(await s.page.$('.tour-ring')), 'Close ends the tour');
   await s.go('help/getting-started'); await s.page.waitForSelector('.help-list details.help-q');
   check((await s.page.$$('.help-list .help-from a.help-go')).length >= 2 && (await s.page.$$('.help-list .help-from a:not(.help-go)')).length >= 5, 'where there is no screen to open, the topic link stays');
-  await s.go('help/leave'); await s.page.waitForSelector('.help-back');
+  await s.go('help/leave'); await s.page.waitForSelector('main a.crumb[href="#/help"]');
   check(/Nothing on this topic is for your kind of access/.test(await s.text()), 'a topic only for Administrators says so to a member');
   await finish(s);
 

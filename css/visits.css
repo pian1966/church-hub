@@ -9,9 +9,8 @@
   nav.seg.v-tabs > a { padding-inline: var(--s1); font-size: var(--t-sm); gap: 2px; }
   .v-tabs .badge { margin: 0; min-width: 16px; height: 16px; padding: 0 var(--s1); }
 }
-.v-crumb { min-height: 36px; }
 .v-page .row-menu .icon-btn { min-width: 36px; min-height: 36px; }
-.v-page select:is([data-vmap], [data-vrep]) { min-height: 36px; padding: 0 var(--s2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; max-width: 100%; }
+.v-page select:is([data-vmap], [data-vrep]) { min-height: 36px; padding-block: 0; padding-left: var(--s2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background-color: var(--surface); color: var(--ink); font: inherit; max-width: 100%; }
 .v-empty { text-align: center; padding: 48px 20px; max-width: 520px; margin: 12px auto; }
 .v-empty h2 { margin: 12px 0 6px; font-size: 21px; }
 .v-empty p { color: var(--muted); margin: 0 0 18px; line-height: 1.55; }
@@ -59,7 +58,7 @@
 .v-more summary { cursor: pointer; font-weight: 600; font-size: 14.5px; min-height: 36px; display: flex; align-items: center; }
 .v-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .v-need { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(130px, 1.3fr) 150px minmax(120px, 1.5fr) auto; gap: 8px; align-items: center; margin: 8px 0; }
-.v-need select, .v-need input { min-height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 6px 10px; background: var(--surface); font: inherit; min-width: 0; }
+.v-need select, .v-need input { min-height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; padding-block: 6px; padding-left: 10px; background-color: var(--surface); font: inherit; min-width: 0; }
 /* What they need (an entry): chips, one text box, then By when and Add on one line */
 .v-needform { display: grid; gap: 10px; margin: 8px 0; }
 .v-needform .field { margin-bottom: 0; }

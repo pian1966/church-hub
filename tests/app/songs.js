@@ -96,7 +96,7 @@ module.exports = async function (ctx) {
   check(/Morning service/.test(await s.page.textContent('.sg-sunglist')) && (await s.page.$$('.sg-sunglist li')).length === 2, 'where it was sung');
 
   // Change: what was saved by someone else in the meantime stays (songSave gets the song as it was when the form opened)
-  await s.page.click('.sg-head a.btn.main'); await s.page.waitForSelector('#sg-form');
+  await s.page.click('.page-head a.btn.main'); await s.page.waitForSelector('#sg-form');
   await s.page.evaluate(() => { const F = window.__fake, k = 'songs/p0001', d = JSON.parse(JSON.stringify(F.docs[k])); d.s.a2.tags = ['Evening', 'Made up']; d._at = { seconds: Date.now() / 1000 }; F.docs[k] = d; });
   await s.page.fill('#sg-form [data-f="by"]', 'Another made-up writer');
   await s.page.click('#sg-form [data-act="order:song-pd"]'); await s.page.click('#sg-form [data-act="order:song-pd"]');
@@ -108,28 +108,28 @@ module.exports = async function (ctx) {
   check(x.by === 'Another made-up writer' && x.tags.join() === 'Evening,Made up', 'Change saves what was changed, and only that');
 
   // While the capo question is open nothing is saved
-  await openSong(s, 'a2'); await s.page.click('.sg-head a.btn.main'); await s.page.waitForSelector('#sg-form');
+  await openSong(s, 'a2'); await s.page.click('.page-head a.btn.main'); await s.page.waitForSelector('#sg-form');
   await s.page.fill('#sg-form [data-f="cp"]', '{capo: 2}\n' + await s.page.inputValue('#sg-form [data-f="cp"]'));
   await act(s, 'song-save'); await s.page.waitForSelector('#modal .sg-answer'); await s.settle();
   check(!/capo/.test((await songCalled(s, 'Lanterns on the Water')).cp), 'a changed chart with a capo: nothing is saved while the question is open');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
-  await s.page.click('.sg-back a'); await act(s, 'song-leave'); await s.page.waitForSelector('.sg-chartbox');
+  await s.page.click('main a.crumb'); await act(s, 'song-leave'); await s.page.waitForSelector('.sg-chartbox');
   check(!/capo/.test((await songCalled(s, 'Lanterns on the Water')).cp), '…nor after closing it and leaving');
   await s.go('home'); await s.go('order/songs'); await s.page.waitForSelector('.sg-card');
 
   // Leaving a half-typed song asks first
   await s.go('home'); await s.go('order/songs/new'); await s.page.waitForSelector('#sg-form');
   await s.page.fill('#sg-form [data-f="t"]', 'Half a song');
-  await s.page.click('.sg-back a'); await s.page.waitForSelector('[data-act="order:song-leave"]');
+  await s.page.click('main a.crumb'); await s.page.waitForSelector('[data-act="order:song-leave"]');
   check(/#\/order\/songs\/new$/.test(await s.page.evaluate(() => location.hash)), 'leaving with unsaved words asks first');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   check(await s.page.inputValue('#sg-form [data-f="t"]') === 'Half a song', '…and keeps them');
-  await s.page.click('.sg-back a'); await act(s, 'song-leave'); await s.page.waitForSelector('.sg-card');
+  await s.page.click('main a.crumb'); await act(s, 'song-leave'); await s.page.waitForSelector('.sg-card');
   check(!(await songCalled(s, 'Half a song')), 'leaving saves nothing');
 
   // Import: two files, one with a problem
   await moreBtn(s, '#/order/songs/import'); await s.page.waitForSelector('#sg-file');
-  check((await s.page.textContent('.page-head h1')) === 'Import songs' && !(await s.page.$('nav.od-tabs')) && !!(await s.page.$('.od-back a[href="#/order/songs"]')), 'Import, opened from ☰: its own title, a way back to Songs, no tabs');
+  check((await s.page.textContent('.page-head h1')) === 'Import songs' && !(await s.page.$('nav.od-tabs')) && !!(await s.page.$('main a.crumb[href="#/order/songs"]')), 'Import, opened from ☰: its own title, a way back to Songs, no tabs');
   check(/If your church has SongSelect, download the ChordPro file there and bring it in here\./.test(await page(s)), 'the sentence about SongSelect');
   const file = (name, body) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(body) });
   await s.page.setInputFiles('#sg-file', [
@@ -150,7 +150,7 @@ module.exports = async function (ctx) {
 
   // Take a song out
   await openSong(s, by('Broken Gate').id);
-  await s.page.click('.sg-head details.menu summary'); await act(s, 'song-remove'); await act(s, 'song-removeyes'); await s.settle();
+  await s.page.click('.page-head details.menu summary'); await act(s, 'song-remove'); await act(s, 'song-removeyes'); await s.settle();
   check(!(await songCalled(s, 'Broken Gate')), 'Take out of the library, after asking');
 
   // The CCLI report
@@ -203,7 +203,7 @@ module.exports = async function (ctx) {
   await openList(s);
   check(!(await s.page.$('a[href="#/order/songs/new"]')) && !(await s.page.$('a[href="#/order/songs/import"]')) && !(await s.page.$('a[href="#/order/ccli"]')), 'someone with a position in a music department sees the songs, with no Add, Import or report');
   await openSong(s, 'a1');
-  check(!(await s.page.$('.sg-head .btn')) && await chords(s) !== '', '…and reads the chart, with nothing to change it');
+  check(!(await s.page.$('.page-head .btn')) && await chords(s) !== '', '…and reads the chart, with nothing to change it');
   await s.go('order/songs/new'); await s.page.waitForSelector('.sg-card');
   check(!(await s.page.$('#sg-form')), '…also by its address');
 
@@ -237,11 +237,11 @@ module.exports = async function (ctx) {
   await s.go('order/ccli'); await s.page.waitForSelector('.sg-table');
   check(/\(no title\)/.test(await s.page.textContent('.sg-missing')), '…and in the CCLI report');
   await openSong(s, 'a9');
-  check((await s.page.textContent('.sg-head h2')) === '(no title)' && !(await s.page.$('.sg-singers')), '…its page says so, and an empty keys box is no singers’ keys');
+  check((await s.page.textContent('.page-head h1')) === '(no title)' && !(await s.page.$('.sg-singers')), '…its page says so, and an empty keys box is no singers’ keys');
   await s.page.evaluate(async () => { await I18n.set('af'); }); await openList(s);
   check((await titles(s))[0] === '(geen titel)', '…in the reader’s language');
   await s.page.evaluate(async () => { await I18n.set('en'); });
-  await openSong(s, 'a9'); await s.page.click('.sg-head details.menu summary'); await act(s, 'song-remove');
+  await openSong(s, 'a9'); await s.page.click('.page-head details.menu summary'); await act(s, 'song-remove');
   check(/Take \(no title\) out of the library\?/.test(await s.page.textContent('#modal')), '…it is asked about by that name');
   await act(s, 'song-removeyes'); await s.settle();
   check(!(await songs(s)).some(y => y.id === 'a9'), '…and can be taken out');
@@ -301,7 +301,7 @@ module.exports = async function (ctx) {
     await fits(lang + ' new song with no title');
     await s.page.fill('#sg-form [data-f="t"]', 'A made-up title'); await act(s, 'song-save'); await s.page.waitForSelector('#modal .sg-answer'); await fits(lang + ' capo question');
     await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
-    await s.page.click('.sg-back a'); await act(s, 'song-leave'); await s.page.waitForSelector('.sg-card');
+    await s.page.click('main a.crumb'); await act(s, 'song-leave'); await s.page.waitForSelector('.sg-card');
     await s.go('order/songs/import'); await s.page.waitForSelector('#sg-pastebox');
     for (const n of [1, 2]) { await s.page.fill('#sg-pastebox', '{title: Capo Song ' + n + '}\n{key: A}\n{capo: 2}\n[G]A made-up line with a [D]capo ['); await act(s, 'song-paste'); }
     await s.page.waitForSelector('[data-act="order:song-impanswer"]'); await fits(lang + ' import');

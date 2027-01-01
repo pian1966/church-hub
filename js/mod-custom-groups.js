@@ -23,7 +23,7 @@
       (admin() ? '<div class="btns"><button class="btn" data-act="customgroups:staffsettings">' + T('Group settings') + '</button></div>' : '') + '</div>' +
       (admin() ? (members.length ? '<section class="panel"><p class="muted small" style="margin:0 0 6px">' + TN('{n} person', '{n} people', members.length) + '</p><div class="list">' + members.map(function (p) {
         return '<a class="item" href="#/people/p/' + esc(p.id) + '"><span class="grow">' + esc(H.name(p)) + '</span><small class="muted">' + esc((p.staff && p.staff.category) || T('Staff')) + '</small></a>';
-      }).join('') + '</div></section>' : '<p class="empty">' + T('No staff have been marked in People yet.') + '</p>') : '');
+      }).join('') + '</div></section>' : '<p class="empty">' + T('No staff have been marked in People yet.') + '</p>') : '<p class="empty">' + T('You are in this group') + '</p>');
   }
   function card(group) {
     var mine = (group.memberIds || []).indexOf(personId()) >= 0;

@@ -857,4 +857,6 @@ I18n.rows([
     ["Different for each service", "Anders vir elke diens", "Kuhlukile enkonzweni ngayinye", "Yahluke kwinkonzo nganye"],   // zu, xh: needs a fluent speaker
     ["at whichever service suits", "by watter diens ook al pas", "kunoma iyiphi inkonzo efanelekayo", "nakweyiphi inkonzo ekulungelayo"],   // zu, xh: needs a fluent speaker
     ["Monthly at {a} and monthly at {b} can be two services a month. Monthly at either is one.", "Maandeliks by {a} en maandeliks by {b} kan twee dienste per maand wees. Maandeliks by enige een is een.", "Ngenyanga ku-{a} nangenyanga ku-{b} kungaba izinkonzo ezimbili ngenyanga. Ngenyanga kunoma iyiphi kuyinye.", "Ngenyanga kwi-{a} nangenyanga kwi-{b} zingaba ziinkonzo ezimbini ngenyanga. Ngenyanga nakweyiphi na yinye."],   // zu, xh: needs a fluent speaker
+    ["Your request is taken back.", "Jou versoek is teruggetrek.", "Isicelo sakho sihoxisiwe.", "Isicelo sakho sirhoxisiwe."],   // zu, xh: needs a fluent speaker
+    ["Tap again to remove", "Tik weer om te verwyder", "Thepha futhi ukuze ususe", "Cofa kwakhona ukuze ususe"],   // zu, xh: needs a fluent speaker
 ]);

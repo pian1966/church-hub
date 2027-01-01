@@ -36,7 +36,7 @@ To choose for each service on its own, tap **Different for each service**. *Mont
 
 ![Taking a break. The button at the bottom is ringed.](img/serving-break.png)
 
-It starts at once: nobody has to say yes. If you serve in other roles too, you are asked once whether to take a break from those as well.
+It starts at once: nobody has to say yes. If you serve in other roles too, you are asked once whether to take a break from those as well. After a break from just one service, that is only for your roles at that service.
 
 While you are on a break the role says so, with **I'm back** beside it. Tap **I'm back** to end the break. A break with a last day ends by itself after that day.
 

@@ -8292,6 +8292,19 @@ I18n.add('st', {
     "Serving today: see who is serving": "Ba sebeletsang kajeno: bona hore ke mang ya sebeletsang",   // needs a fluent speaker
     "Hide for today": "Pata bakeng sa kajeno",   // needs a fluent speaker
     "Hidden until tomorrow.": "Ho patilwe ho fihlela hosane.",   // needs a fluent speaker
+    "Take a break from {other} at the {service} service too?": "O phomole le ho {other} tshebeletsong ya {service}?",   // needs a fluent speaker
+    "Take a break from all of {other} too?": "O phomole le ho {other} kaofela?",   // needs a fluent speaker
+    "Your request is taken back.": "Kopo ya hao e hutswe.",   // needs a fluent speaker
+    "Tap again to remove": "Tobetsa hape ho tlosa",   // needs a fluent speaker
+    "Tap again to delete": "Tobetsa hape ho hlakola",   // needs a fluent speaker
+    "Tap again to use the old way": "Tobetsa hape ho sebedisa mokgwa wa kgale",   // needs a fluent speaker
+    "Check first": "Hlahloba pele",   // needs a fluent speaker
+    "The departments that make their own roster are ready": "Mafapha a iketsetsang lenane a loketse",   // needs a fluent speaker
+    "The department leader or the church office says yes or not now.": "Moetapele wa lefapha kapa ofisi ya kereke o re e kapa eseng hajwale.",   // needs a fluent speaker
+    "Not in a department yet – speak to the church office.": "Ha o eso be lefapheng – bua le ofisi ya kereke.",   // needs a fluent speaker
+    "A short note for the church office": "Molaetsa o mokgutshwane bakeng sa ofisi ya kereke",   // needs a fluent speaker
+    "Ask the church office": "Kopa ofisi ya kereke",   // needs a fluent speaker
+    "People asked from Serve or their own Me page. The church office answers them.": "Batho ba botsitse ho tswa ho Sebeletsa kapa leqepheng la bona la Nna. Ofisi ya kereke e a ba araba.",   // needs a fluent speaker
 },
 
 });

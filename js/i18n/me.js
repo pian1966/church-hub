@@ -197,4 +197,6 @@ I18n.rows([
     ["Anything you want to tell the church office?", "Is daar iets wat jy vir die kerkkantoor wil sê?", "Kukhona ofuna ukukutshela ihhovisi lebandla?", "Ikhona into ofuna ukuyixelela i-ofisi yecawa?"],  // needs a fluent speaker
     ["Sent – the church office will contact you", "Gestuur – die kerkkantoor sal jou kontak", "Kuthunyelwe – ihhovisi lebandla lizoxhumana nawe", "Kuthunyelwe – i-ofisi yecawa iza kunxibelelana nawe"],  // needs a fluent speaker
     ["Your request is withdrawn", "Jou versoek is teruggetrek", "Isicelo sakho sihoxisiwe", "Isicelo sakho sirhoxisiwe"],  // needs a fluent speaker
+    ["Take a break from {other} at the {service} service too?", "Ook ’n blaaskans van {other} by die {service}-diens neem?", "Uphumule naku-{other} enkonzweni ka-{service}?", "Uphumle nakwi-{other} kwinkonzo ye-{service}?"],   // zu, xh: needs a fluent speaker
+    ["Take a break from all of {other} too?", "Ook ’n blaaskans van die hele {other} neem?", "Uphumule nakukho konke ku-{other}?", "Uphumle nakuyo yonke i-{other}?"],   // zu, xh: needs a fluent speaker
 ]);

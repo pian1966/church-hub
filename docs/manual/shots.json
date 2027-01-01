@@ -12,6 +12,7 @@
     "admin": "p01"
   },
   "sourceOnly": {
+    "I'm happy to serve at more than one service on the same day": "shows only once the church has switched on that Suggest may give one person more than one position, which the demo has not",
     "Show list": "shows only with more than three changes since publishing, which the demo does not have",
     "Not told yet": "shows only after someone is added to a published roster and not told yet, which the demo does not have",
     "Not answered": "shows only while a request for today’s service waits for an answer, which the demo does not have on its Sunday",

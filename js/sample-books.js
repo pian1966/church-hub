@@ -7,6 +7,12 @@ function makeDemoData() {
   data.settings.modules.library = true;
   data.books = made.books; data.loans = made.loans;
   data.bookReviews = made.reviews; data.libraryStats = made.stats;   // made-up stars, comments and times borrowed, so the stars and both sorts show
+  // The demo's scheduled positions as a real church's are once its rosters are prepared (js/store.js backfillAssignmentState): published, with their
+  // department and month. Here and not in sample.js, whose places the tests also use as those of a church that has not prepared them yet.
+  data.assignments.forEach(function (a) {
+    var of = function (list, id) { return list.filter(function (x) { return x.id === id; })[0]; };
+    a.state = 'published'; a.teamId = of(data.positions, a.positionId).teamId; a.periodId = of(data.services, a.serviceId).date.slice(0, 7);
+  });
   return data;
 }
 function demoBooks() {

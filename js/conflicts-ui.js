@@ -105,7 +105,8 @@
 
   /* ---------- 7.2 Me → Serving ---------- */
   /** By service, then `between` (what Me puts there: reminders, family), then the "more than one service a day" switch (a line for staff
-   *  instead; only for someone who serves at two or more services) and happy to cover with Take me off. Just `between` when the person serves nowhere. */
+   *  instead; only for someone who serves at two or more services, and only while the church's switch is on: off, Suggest does not keep to one
+   *  service a day, so nothing may promise it) and happy to cover with Take me off. Just `between` when the person serves nowhere. */
   function meBlocks(between) {
     var u = H.user(), mid = between || ''; if (!u) return mid;
     var per = S.get('people', u.id) || {}, st = S.settings(), sk = S.find('skills', function (k) { return k.personId === u.id && pos(k.positionId); });
@@ -117,7 +118,7 @@
         '<small class="cf-svc-pos">' + by[x.id].map(function (p) { return '<button type="button" class="link" data-act="me:change" data-p="' + esc(p.id) + '">' + esc(p.name) + '</button>'; }).join(', ') + '</small></span></div>';
     }).join('');
     var html = (rows ? '<section class="block cf-by"><h2>' + T('By service') + '</h2><div class="list">' + rows + '</div></section>' : '') + mid;
-    if (Object.keys(by).length > 1) {
+    if (Object.keys(by).length > 1 && S.rosterExtras().rosterDouble === true) {
       var staff = S.staffIds().indexOf(u.id) >= 0, many = per.serveMany === true;
       html += staff ? '<section class="panel cf-me"><p style="margin:0">' + T('As staff you may be scheduled at each service you chose.') + '</p></section>'
         : '<section class="panel cf-me"><div class="set-rows" style="margin:0"><label class="set-row"><span class="set-l"><b>' + T('I’m happy to serve at more than one service on the same day') + '</b><small>' +
@@ -176,7 +177,7 @@
 
   /* ---------- 7.5 being told ---------- */
   /** The first coming month with people who may be overcommitted, for the church office (everyone) or a department's leaders (people serving in
-   *  their departments): { ym, month, n, deptId } or null. */
+   *  their departments): { ym, month, n, deptId } or null. Somebody counts in a month only when the reason lies in it (and is still to come). */
   function overFor() {
     var office = H.can('rosters.conflicts'), today = H.today(), res = {};
     var sets = [];
@@ -186,13 +187,15 @@
     if (!office && help.back && !sets.every(function (x) { return help.back(x.dept); })) return null;   // a leader's phone is still fetching the past months: said when it is sure
     sets.forEach(function (x) {
       var d = x.d; if (!d) return;
-      var over = R.overcommitted(d), svc = {}, posOf = {};
+      var over = R.overcommittedWhen(d), svc = {}, posOf = {};
       (d.services || []).forEach(function (s) { svc[s.id] = s; }); (d.positions || []).forEach(function (p) { posOf[p.id] = p; });
       (d.assignments || []).forEach(function (a) {
         var s = svc[a.serviceId];
         if (a.status === 'declined' || !over[a.personId] || !s || s.date < today) return;
         if (x.dept && (a.teamId || (posOf[a.positionId] || {}).teamId || '') !== x.dept) return;
-        var ym = R.monthOf(s.date), m = (res[ym] = res[ym] || { ids: {}, dept: x.dept });
+        var ym = R.monthOf(s.date);
+        if (!over[a.personId].some(function (w) { return w.date >= today && R.monthOf(w.date) === ym; })) return;
+        var m = (res[ym] = res[ym] || { ids: {}, dept: x.dept });
         m.ids[a.personId] = true;
       });
     });

@@ -145,6 +145,8 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .lv-wall td.lv-off, .lv-planner i.lv-off { background: repeating-linear-gradient(135deg, var(--line-2) 0 3px, transparent 3px 7px); }
 .lv-wall td.lv-on { background: var(--c); }
 .lv-wall td.lv-on.lv-half { background: linear-gradient(to right, var(--c) 50%, transparent 50%); }
+.lv-adj { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 10px; }   /* add an adjustment: on a phone the Why box has a line of its own */
+.lv-adj .field { margin: 0; flex: 1 1 130px; min-width: 0; } .lv-adj .field.why { flex: 3 1 240px; } .lv-adj input { width: 100%; }
 .lv-views { display: flex; width: max-content; max-width: 100%; }
 .lv-chip.lv-pend { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 30%, var(--surface)) 0 4px, var(--surface) 4px 8px) !important; }
 .lv-wall td.lv-pend, .lv-planner i.lv-pend { background: repeating-linear-gradient(135deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 35%, var(--surface)) 4px 8px) !important; }
@@ -891,6 +893,7 @@ html[data-mode=dark] .cg-hit { background: #3A3112; box-shadow: 0 0 0 2px #6B5A1
 html[data-mode=dark] .field input::placeholder, html[data-mode=dark] .field textarea::placeholder, html[data-mode=dark] .ms-find::placeholder { color: #776D64; }
 html[data-mode=dark] .ls-term { border-bottom-color: var(--line); } html[data-mode=dark] .panel.inset { background: var(--bg); border-color: var(--line); }
 html[data-mode=dark] .chip.gap { border-color: #7A4540; }
+html[data-mode=dark] .toast.bad { color: var(--bad-soft); }   /* the red is pale in the dark: dark words on it */
 html[data-mode=dark] .just-saved { animation-name: just-saved-dark; }
 @keyframes just-saved-dark { 0%, 30% { background: #1E4A30; box-shadow: 0 0 0 3px #1E4A30; } 100% { background: transparent; box-shadow: 0 0 0 3px transparent; } }
 html[data-mode=dark] .th-pmain { background: var(--bg); }
@@ -947,7 +950,7 @@ html[data-mode=dark] .page-head.hero { --ttl: color-mix(in srgb, var(--tint) 14%
 #jump { position: fixed; right: 18px; bottom: 22px; z-index: 55; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
 #to-top, #to-bottom { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--accent-ink);
   display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.14); opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; }
-#to-top[hidden], #to-bottom[hidden] { display: none; }
+#to-top[hidden], #to-bottom[hidden], body:has(#modal > *) #jump { display: none; }   /* never over an open window's buttons */
 #to-top.show, #to-bottom.show { opacity: .92; transform: none; }
 #to-top:hover, #to-top:focus-visible, #to-bottom:hover, #to-bottom:focus-visible { opacity: 1; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--surface)); }
 @media (max-width: 860px) { #jump { bottom: 84px; right: 14px; } }

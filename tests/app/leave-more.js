@@ -26,6 +26,18 @@ module.exports = async function (ctx) {
   await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('leave/staff/p02'); await s.page.waitForSelector('nav.seg a.on');
   check(await s.page.$$eval('main .table-wrap, main table', l => l.every(e => e.scrollWidth <= e.clientWidth + 1)) && await s.page.evaluate(() => document.documentElement.scrollWidth <= 391), 'one person’s leave at 390px: nothing slides sideways');
   check(await s.page.evaluate(() => { const c = document.querySelector('.lv-bal tbody td:nth-child(2)'); return !!c && getComputedStyle(c, '::before').content.includes('Allowance'); }), '…and each figure still says what it is');
+  for (const lang of ['en', 'xh', 'st']) {   // the row that adds an adjustment
+    await s.page.evaluate(l => new Promise(r => { Store.pref('lang', l); I18n.set(l); setTimeout(() => { Hub.render(); r(); }, 400); }), lang); await s.page.waitForSelector('#adj-n');
+    const row = await s.page.evaluate(() => {
+      const box = document.getElementById('adj-n').closest('label').parentElement, w = box.getBoundingClientRect(), parts = [...box.children].map(e => e.getBoundingClientRect());
+      const inner = [...box.querySelectorAll('input, select, .find-in, .btn')].filter(e => e.offsetWidth > 2 && getComputedStyle(e).opacity !== '0').map(e => e.getBoundingClientRect());
+      const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      return { why: Math.round(document.getElementById('adj-n').getBoundingClientRect().width), over: parts.some((a, i) => parts.slice(i + 1).some(b => hit(a, b))), out: inner.concat(parts).some(r => r.right > w.right + 1 || r.left < w.left - 1),
+        cut: [...box.querySelectorAll('label')].some(l => l.scrollWidth > l.clientWidth + 1) };
+    });
+    check(row.why >= 200 && !row.over && !row.out && !row.cut, 'Adjustments at 390px (' + lang + '): the Why box is wide enough to write in and nothing overlaps ' + JSON.stringify(row));
+  }
+  await s.page.evaluate(() => new Promise(r => { Store.pref('lang', 'en'); I18n.set('en'); setTimeout(() => { Hub.render(); r(); }, 200); }));
   await s.page.setViewportSize({ width: 1280, height: 900 });
   check(await s.page.isVisible('.lv-bal thead'), '…while on a computer it is still a table');
   await s.go('leave/settings/rules');

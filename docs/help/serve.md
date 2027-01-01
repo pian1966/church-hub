@@ -67,6 +67,6 @@ mind who hasn't asked, tap **Ask for someone to join** on your department's rost
 For: Everyone who serves
 Also asked: Join at 8am and 10am. Two services on the same day.
 
-You can join a position at more than one service. Being scheduled at more than one service on the same day is your own choice: on **Me → Serving**, tap **More options** and switch on **I'm happy to serve at more than one service on the same day**. The switch shows once you serve at two or more services. See [me.md](me.md).
+You can join a position at more than one service. If your church lets people choose whether to be scheduled at more than one service on the same day, **Me → Serving → More options** has the switch **I'm happy to serve at more than one service on the same day**. It shows once you serve at two or more services. See [me.md](me.md).
 
-What happens next: until you switch it on, you are only ever scheduled at one service a day, even if you joined at two. Nobody is told when you change it.
+What happens next: while you have that switch and it is off, you are only ever scheduled at one service a day, even if you joined at two. Nobody is told when you change it.

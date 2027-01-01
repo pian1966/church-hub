@@ -161,4 +161,29 @@ module.exports = async function (ctx) {
   await s.page.click(lgap); await s.page.waitForSelector('#modal [data-act="rosters:lpickgo"]'); await s.page.click('#modal [data-act="rosters:lpickgo"]'); await s.page.waitForSelector(lgap, { state: 'detached' });
   now = await stands(s, 'svJan2'); check(was.page > 200 && near(was, now), 'a department leader’s page also stays where it was (' + JSON.stringify(was) + ' → ' + JSON.stringify(now) + ')');
   await finish(s);
+
+  /* ---------- the round "back to the top" arrow never lies over an open window ---------- */
+  s = await session('tim.jacobs@example.com', seedDocs()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('me/serve');
+  await s.page.click('#me-more > summary'); await s.page.evaluate(() => { const b = document.createElement('div'); b.style.height = '1500px'; document.querySelector('main').appendChild(b); window.scrollTo(0, 900); });
+  await s.page.waitForSelector('#to-top.show');
+  const arrow = () => s.page.evaluate(() => [...document.querySelectorAll('#jump button')].some(b => b.getClientRects().length > 0));
+  check(await arrow(), 'scrolled down a long page on a phone: the arrow shows');
+  await s.page.evaluate(() => document.querySelector('[data-act="rosters:addaway"]').click()); await s.page.waitForSelector('#modal .dlg-foot .btn.main, #modal .dlg-foot .btn.primary');
+  check(!(await arrow()), '…and not while a window is open');
+  await s.page.evaluate(() => { window.dispatchEvent(new Event('scroll')); window.dispatchEvent(new Event('resize')); });
+  const top = await s.page.evaluate(() => { const b = document.querySelector('#modal .dlg-foot .btn.main, #modal .dlg-foot .btn.primary'); b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && b.contains(e); });
+  check(top && !(await arrow()), '…nor when the page behind moves or changes size: a tap on Save is a tap on Save');
+  await s.page.evaluate(() => Hub.closeModal()); await s.page.evaluate(() => window.scrollBy(0, 10)); await s.page.waitForSelector('#to-top.show');
+  check(await arrow(), '…and it is back once the window is closed');
+
+  /* ---------- the red message can be read, light and dark ---------- */
+  for (const mode of ['light', 'dark']) {
+    const c = await s.page.evaluate(m => {
+      document.documentElement.dataset.mode = m; const t = document.createElement('div'); t.className = 'toast bad show'; t.textContent = 'x'; document.body.appendChild(t);
+      const st = getComputedStyle(t), lum = v => { const a = v.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+      const a = lum(st.color), b = lum(st.backgroundColor), out = { ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), color: st.color, bg: st.backgroundColor }; t.remove(); return out;
+    }, mode);
+    check(c.ratio >= 4.5 && (mode === 'dark' || (c.color === 'rgb(255, 255, 255)' && c.bg === 'rgb(155, 28, 28)')), 'the red message in ' + mode + ' mode: ' + c.ratio.toFixed(1) + ' to 1');
+  }
+  await finish(s);
 };

@@ -663,6 +663,8 @@ html[data-mode=dark] .update-dot { color: #2A2112; }
 details.sub { margin: 12px 0 4px; border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; }
 details.sub > summary { cursor: pointer; font-weight: 600; color: var(--accent-ink); }
 details.sub[open] > summary { margin-bottom: 8px; }
+#about-speed { padding-top: var(--s1); padding-bottom: var(--s1); }
+#about-speed > summary { min-height: 36px; padding: 7px 0; box-sizing: border-box; }
 /* Care group cards: carers and members folded, so many groups fit on one page */
 details.cg-fold { margin: 8px 0 0; padding: 6px 12px; }
 details.cg-fold > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1141,9 +1143,9 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .bro-design { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
 .bro-design .bro-l { font-weight: 600; font-size: .9rem; color: var(--muted); }
 .bro-design select { max-width: 260px; }
-.bro-sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-strong); background: var(--c); cursor: pointer; padding: 0; }
+.bro-sw { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-strong); background: var(--c); cursor: pointer; padding: 0; }
 .bro-sw.on { box-shadow: 0 0 0 3px var(--ink); }
-.bro-pick input { width: 34px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: none; cursor: pointer; }
+.bro-pick input { width: 36px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: none; cursor: pointer; }
 .bro-design .bro-l + select, .bro-pick { margin-right: 6px; }
 /* The QR code for the partnership form (People → Partnership applications, and the Invite window) */
 .qr-box { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }

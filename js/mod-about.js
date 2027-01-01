@@ -172,8 +172,9 @@
   function broWho(x) { return x === 'churches' || x === 'tech' ? x : 'members'; }
   function broTitle(who) { return who === 'churches' ? T('For other churches') : who === 'tech' ? T('For administrators') : T('For our members'); }
   function broNav(who) {
-    return '<nav class="seg" style="margin-bottom:14px">' + ['members', 'churches', 'tech'].map(function (w) {
-      return '<a href="#/about/brochure/' + w + '" class="' + (who === w ? 'on' : '') + '">' + broTitle(w) + '</a>';
+    var short = { members: T('Members'), churches: T('Other churches'), tech: T('Administrators') };   // short, so the tabs fit a phone
+    return '<nav class="seg" style="margin-bottom:var(--s4)">' + ['members', 'churches', 'tech'].map(function (w) {
+      return '<a href="#/about/brochure/' + w + '" class="' + (who === w ? 'on' : '') + '">' + short[w] + '</a>';
     }).join('') + '</nav>';
   }
   function broSrc(who) {

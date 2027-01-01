@@ -31,11 +31,11 @@
 .help-topics { margin-top: 24px; }
 .help-topics h2 { font-size: 18px; margin: 0 0 10px; }
 .help-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.help-topic { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;
+.help-topic { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 52px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--surface); color: var(--ink); text-decoration: none; box-shadow: var(--shadow); transition: transform .15s; }
 .help-topic:hover { transform: translateY(-1px); }
-.help-topic b { font-size: 15px; }
-.help-topic small { color: var(--muted); font-weight: 600; background: var(--line-2); border-radius: 999px; padding: 1px 9px; }
+.help-topic b { font-size: 15px; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.help-topic small { flex: 0 0 auto; color: var(--muted); font-weight: 600; background: var(--line-2); border-radius: 999px; padding: 1px 9px; }
 .help-back { margin: 0 0 12px; }
 .help-list { padding: 8px 14px; }
 

@@ -2745,6 +2745,7 @@ I18n.add('st', {
     "Fold-out A4 brochures about Church & Trellis to print or save as PDF. They are kept up to date as new features are added.": "Dibukana tsa A4 tse mennwang ka Church & Trellis ho hatisa kapa ho boloka e le PDF. Di dula di ntjhafaditswe ha ho ekelwa dikarolo tse ntjha.",
     "For our members": "Bakeng sa ditho tsa rona",
     "For administrators": "Bakeng sa batsamaisi",
+    "Administrators": "Batsamaisi",   // needs a fluent speaker
     "How it is built, and what it takes to run it": "Hore e hahiloe joang, le hore ho hlokahala eng ho e tsamaisa",
     "How to start, and what members can do": "Ka moo o ka qalang, le seo ditho di ka se etsang",
     "For other churches": "Bakeng sa dikereke tse ding",

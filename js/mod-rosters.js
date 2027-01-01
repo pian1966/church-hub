@@ -1339,7 +1339,7 @@
   function openMonth(svcs) {
     if (state.pin) return state.pin;
     // A draft just started for a month with no services yet is being made too: the card is about it, not about the months already out
-    var open = firstOpen() || (draftsOn() ? periods().map(function (x) { return x.id; }).filter(function (m) { return m >= H.today().slice(0, 7) && making(m); }).sort()[0] || '' : '');
+    var open = firstOpen() || (state.started && making(state.started) ? state.started : '');
     if (open && (!state.moved || svcs.length && svcs.every(function (s) { return R.monthOf(s.date) < open; }))) return open;
     return viewMonth(svcs);
   }
@@ -3613,7 +3613,7 @@
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(function () { S.awake(remindTick); }, 15 * 60000); },
-    beforeRender: function () { keepPlace(); if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!/^#\/rosters\/setup/.test(location.hash)) state.dept = state.deptAt = ''; if (!onPage()) { state.others = false; state.week = null; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
+    beforeRender: function () { keepPlace(); if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!/^#\/rosters\/setup/.test(location.hash)) state.dept = state.deptAt = ''; if (!onPage()) { state.others = false; state.week = null; state.started = ''; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
     after: function () { putBack(); showMark(); },   // a redraw while something is still marked in the grid (showAt)
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {
@@ -3880,7 +3880,7 @@
         state.preview = fill(p.ids, true, p.dropped, p.about);
         H.render(); suggestedToast();
       },
-      startdraft: function (el) { var ym = el.dataset.m; setBlock(ym, 'draft').then(function (r) { H.render(); H.toast(T('{month} is now a draft. Nobody is told until you publish.', { month: blockName(r.months) })); }, refusedToast); },
+      startdraft: function (el) { var ym = el.dataset.m; state.started = ym; setBlock(ym, 'draft').then(function (r) { H.render(); H.toast(T('{month} is now a draft. Nobody is told until you publish.', { month: blockName(r.months) })); }, refusedToast); },
       monthready: function (el) { var ym = el.dataset.m; setBlock(ym, 'ready').then(function (r) { H.render(); H.toast(T('{month} is marked ready', { month: blockName(r.months) })); }, refusedToast); },
       greenlight: function (el) { greenLightDialog(el.dataset.m); },
       publishgo: function (el) {

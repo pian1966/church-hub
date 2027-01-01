@@ -150,7 +150,7 @@ html:not([data-mode=dark]) .page-head:is(.sn-advent, .sn-christmas, .sn-friday) 
   :is(.page-head, .me-who).slim { min-height: 0; gap: 6px; margin-bottom: 16px; }
   :is(.page-head, .me-who).slim.hero, .me-who.hero.slim { padding: 12px 18px; border-radius: 18px; justify-content: flex-start; }
   :is(.page-head, .me-who).slim h1, .page-head.hero.slim h1 { display: inline; font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
-  :is(.page-head, .me-who).slim.snug h1, .page-head.hero.slim.snug h1 { font-size: var(--t-xl); }   /* js/banners.js oneLine */
+  :is(.page-head, .me-who).slim.snug h1, .page-head.hero.slim.snug h1 { font-size: var(--t-xl); letter-spacing: -.03em; }   /* js/banners.js oneLine: a size smaller and a little closer, so that it fits */
   :is(.page-head, .me-who).slim > div:not(.hero-bg):not(.btns) { flex: none; width: 100%; max-width: 100%; }
   /* The title and its "i" keep to three quarters of the strip, clear of the picture; the introduction, once opened, takes the whole width */
   .page-head.hero.slim > div:not(.hero-bg):not(.btns) { max-width: calc(75% + 11px); }
@@ -261,7 +261,9 @@ a:where(.chip-pill, .name-chip) { color: var(--ink); }
 
 /* Notes on the page */
 :where(.note) { border-radius: var(--r-md); padding: 12px 14px; font-size: var(--t-md); margin: 0 0 14px; }
-.note.warn { background: var(--warn-soft); color: var(--warn); }
+.note.warn { background: color-mix(in srgb, var(--warn-soft) 70%, var(--surface)); color: color-mix(in srgb, var(--warn) 80%, var(--ink)); border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--warn-soft));
+  border-radius: var(--r-md); padding: 10px var(--s3); display: flex; gap: var(--s2); align-items: flex-start; }
+html[data-mode=dark] .note.warn { background: var(--warn-soft); }
 .note.info { background: var(--info-soft); color: var(--info); }
 .note.ok { background: var(--ok-soft); color: var(--ok); }
 .note ul { margin: 6px 0 0; padding-left: 18px; }
@@ -289,6 +291,11 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
   .item.me-turn > :is(.turn-ask, .sw-row:has(.btn)) { flex: 0 0 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--s2); }
 }
 :is(.me-crumb, .msg-crumb) { min-height: 36px; }
+/* ---------- Privacy (js/mod-privacy.js) ---------- */
+.pv-crumb { min-height: 36px; }
+.pv-tabs { margin-bottom: var(--s4); }
+/* ---------- Import (js/mod-import.js) ---------- */
+.im-tabs { margin-bottom: var(--s4); }
 
 /* ---------- Messages (js/mod-messages.js) ---------- */
 .msg-chat, .msg-legend, .msg-write { max-width: 660px; }   /* about 70 letters a line on a computer */
@@ -301,6 +308,18 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
 
 /* The colour circles on Me → Appearance (drawn by js/mod-settings.js): 36 px to tap */
 .me-crumb ~ #st-theme .th-sw { width: 36px; height: 36px; }
+
+/* ---------- Groups (polish stage 4a): two tabs, and under them the box that chooses the kind of group ---------- */
+.groups-tabs { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s4); margin: 0 0 var(--s4); }
+.groups-tabs > nav.seg { margin: 0; }
+@media (max-width: 700px) { .groups-tabs > * { align-self: stretch; } }
+.groups-tabs > select.groups-kind { max-width: 320px; }
+@media (max-width: 700px) { .groups-tabs > select.groups-kind { max-width: none; } }
+/* A phone number, an email address and the map pin in a group can each be tapped: none under 36 px high */
+main:has(.groups-tabs) .item small a:is([href^="tel:"], [href^="mailto:"]) { display: inline-flex; align-items: center; min-height: 36px; }
+main:has(.groups-tabs) .map-link { width: 36px; height: 36px; margin-block: -8px; }
+/* A long button name wraps rather than make the page wider than the phone (isiXhosa, Sesotho) */
+main:has(.groups-tabs) .btns > .btn { white-space: normal; max-width: 100%; }
 
 /* ---------- sign in, and the demo's "Choose who to be" (the frame of the card is in css/hub.css) ---------- */
 .si-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }

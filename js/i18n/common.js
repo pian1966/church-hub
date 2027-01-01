@@ -484,6 +484,7 @@ I18n.rows([
     ['Every church, however big or small, deserves great church software.', 'Elke kerk, hoe groot of klein ook al, verdien uitstekende kerksagteware.', 'Wonke amabandla, noma ngabe likhulu noma lincane, lifanelwe yisofthiwe yebandla enhle kakhulu.', 'Yonke icawa, nokuba inkulu okanye incinci, ifanelwe yisoftwe yecawa ebalaseleyo.'],
     ['What Church & Trellis offers, and the demo', 'Wat Church & Trellis bied, en die demo', 'Lokho i-Church & Trellis ekunikezayo, nedemo', 'Into ebonelelwa yi-Church & Trellis, kunye nedemo'],
     ['For administrators', 'Vir administrateurs', 'Kubaphathi', 'Kubalawuli'],
+    ['Administrators', 'Administrateurs', 'Abaphathi', 'Abalawuli'],   // zu, xh: needs a fluent speaker
     ['How it is built, and what it takes to run it', 'Hoe dit gebou is, en wat dit verg om dit te laat loop', 'Indlela eyakhiwe ngayo, nokudingeka ukuze isebenze', 'Indlela eyakhiwe ngayo, nokufunekayo ukuze isebenze'],
     ['Version', 'Weergawe', 'Inguqulo', 'Uguqulelo'],
     ['Released', 'Vrygestel', 'Ikhishwe', 'Ikhutshiwe'],
@@ -528,6 +529,8 @@ I18n.rows([
     ["My groups", "My groepe", "Amaqembu ami", "Amaqela am"],
     ["The groups you are in. The tabs above show every group you may see.", "Die groepe waarin jy is. Die oortjies hierbo wys elke groep wat jy mag sien.", "Amaqembu okuwo. Amathebhu angenhla akhombisa wonke amaqembu ongawabona.", "Amaqela okuwo. Iithebhu ezingentla zibonisa onke amaqela onokuwabona."],
     ["The groups you are in. The tabs show every group you may see.", "Die groepe waarin jy is. Die oortjies wys elke groep wat jy mag sien.", "Amaqembu okuwo. Amathebhu akhombisa wonke amaqembu ongawabona.", "Amaqela okuwo. Iithebhu zibonisa onke amaqela onokuwabona."],
+    ["All groups", "Alle groepe", "Wonke amaqembu", "Onke amaqela"],   // needs a fluent speaker
+    ["The groups you are in.", "Die groepe waarin jy is.", "Amaqembu okuwo.", "Amaqela okuwo."],   // needs a fluent speaker
     ["You’re not in a group yet.", "Jy is nog nie in ’n groep nie.", "Awukabi seqenjini okwamanje.", "Akukabikho kwiqela."],
     ["My leadership groups", "My leierskapsgroepe", "Amaqembu ami obuholi", "Amaqela am obunkokeli"],
     ["Care Groups, Midweek Groups and Leadership in one place", "Sorggroepe, Middeweekse Groepe en Leierskap op een plek", "Amaqembu Okunakekelana, Amaqembu Aphakathi Nesonto noBuholi endaweni eyodwa", "Amaqela Okukhathalelana, Amaqela Aphakathi Kweveki noBunkokeli kwindawo enye"],

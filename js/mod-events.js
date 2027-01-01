@@ -64,7 +64,7 @@
   }
   function card(e) {
     var s = mySignup(e), open = E.signupState(e, now()) === 'open';
-    var act = !s && open ? '<button class="btn primary ev-go" data-act="events:join" data-id="' + esc(e.id) + '">' + T('I’ll be there') + '</button>' : '';
+    var act = !s && open ? '<button class="btn soft ev-go" data-act="events:join" data-id="' + esc(e.id) + '">' + T('I’ll be there') + '</button>' : '';
     return '<article class="ev-card' + (e.status === 'cancelled' ? ' off' : '') + '" style="--ev:' + hue(e) + '"><a class="ev-hit" href="#/events/e/' + encodeURIComponent(e.id) + '">' + tile(e) +
       '<div class="ev-main"><h3>' + esc(e.title) + '</h3><p class="ev-meta">' + esc(timeText(e)) + (where(e) ? ' · ' + esc(e.place || e.address) : '') + '</p>' + tags(e, s) + '</div></a>' +
       (act ? '<div class="ev-act">' + act + '</div>' : '') + '</article>';
@@ -81,9 +81,9 @@
     if (tab === 'past' && !past.length) tab = '';
     var moreItems = [adder() && all.some(function (e) { return e.signup; }) ? '<button class="btn ghost" data-act="events:report">' + H.icon(PRINTER, 16) + ' ' + T('Sign-up report…') + '</button>' : '',
       manager() ? '<button class="btn ghost" data-act="events:organisers">' + T('Event organisers…') + '</button>' : ''].filter(Boolean);
-    var more = moreItems.length ? H.menu(T('More'), moreItems) : '';
+    var more = moreItems.length ? H.menu(T('More'), moreItems, moreItems.length > 1 ? 'keep' : '') : '';   // one alone is a plain button
     var html = '<div class="page-head"><div><h1>' + T('Events') + '</h1><p class="lead">' + T('What’s coming up at church. Tap I’ll be there – we’ll remind you 3 days and 1 day before.') + '</p></div>' +
-      '<div class="btns">' + more + (org ? '<button class="btn primary" data-act="events:new">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('New event') + '</button>' : '') + '</div></div>';
+      '<div class="btns">' + (org ? '<button class="btn main" data-act="events:new">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('New event') + '</button>' : '') + more + '</div></div>';
     if (mine.length || past.length) html += '<nav class="seg"><a href="#/events"' + (tab === '' ? ' class="on"' : '') + '>' + T('Coming up') + '</a>' +
       (mine.length ? '<a href="#/events/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My events') + '</a>' : '') +
       (past.length ? '<a href="#/events/past"' + (tab === 'past' ? ' class="on"' : '') + '>' + T('Past') + '</a>' : '') + '</nav>';
@@ -91,7 +91,7 @@
     if (tab === 'past') return html + grid(past);
     if (!up.length) return html + '<div class="ev-empty">' + H.icon(CAL, 40) + '<p><b>' + T('Nothing planned yet.') + '</b></p><p class="muted">' +
       (org ? T('Put up the first event – people sign up with one tap and get reminders.') : T('When the church plans an event, it shows here.')) + '</p>' +
-      (org ? '<button class="btn primary" data-act="events:new">' + T('New event') + '</button>' : '') + '</div>';
+      (org ? '<button class="btn soft" data-act="events:new">' + T('New event') + '</button>' : '') + '</div>';
     return html + grid(up);
   }
 
@@ -105,10 +105,10 @@
       e.signup ? '<button class="btn ghost" data-act="events:write" data-id="' + esc(e.id) + '">' + T('Message everyone coming') + '</button>' : '',
       e.signup ? '<button class="btn ghost" data-act="events:report" data-id="' + esc(e.id) + '">' + H.icon(PRINTER, 16) + ' ' + T('Sign-up report…') + '</button>' : '',
       e.status === 'cancelled' ? '<button class="btn ghost" data-act="events:restore" data-id="' + esc(e.id) + '">' + T('It’s on again') + '</button>' : '<button class="btn ghost" data-act="events:cancel" data-id="' + esc(e.id) + '">' + T('Cancel the event…') + '</button>',
-      '<button class="btn ghost danger" data-act="events:delask" data-id="' + esc(e.id) + '">' + T('Delete') + '</button>'].filter(Boolean)) : '';
-    var main = !s && st === 'open' ? '<button class="btn primary" data-act="events:join" data-id="' + esc(e.id) + '">' + T('I’ll be there') + '</button>' : '';
-    var html = '<p class="ev-back"><a href="#/events">← ' + T('Events') + '</a></p><div class="page-head"><div><h1>' + esc(e.title) + '</h1><p class="lead">' + esc(H.fmt(e.date, true) + ' · ' + timeText(e)) + '</p></div>' +
-      '<div class="btns">' + menu + main + '</div></div>';
+      '<button class="btn ghost danger" data-act="events:delask" data-id="' + esc(e.id) + '">' + T('Delete') + '</button>'].filter(Boolean), 'keep') : '';
+    var main = !s && st === 'open' ? '<button class="btn main" data-act="events:join" data-id="' + esc(e.id) + '">' + T('I’ll be there') + '</button>' : '';
+    var html = '<a class="crumb ev-crumb" href="#/events">' + H.icon(H.ICON.back, 16) + T('Events') + '</a><div class="page-head"><div><h1>' + esc(e.title) + '</h1><p class="lead">' + esc(H.fmt(e.date, true) + ' · ' + timeText(e)) + '</p></div>' +
+      '<div class="btns">' + main + menu + '</div></div>';
     html += '<section class="panel ev-hero" style="--ev:' + hue(e) + '">' + tile(e) + '<div class="ev-main">' +
       (e.status === 'cancelled' ? '<p class="ev-cancelled">' + T('This event has been cancelled.') + '</p>' : '') +
       (where(e) ? '<p class="ev-where">' + H.icon('M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z', 16) + ' ' + esc(where(e)) + (e.address ? ' ' + H.mapLink(e.address) : '') + '</p>' : '') +
@@ -128,15 +128,15 @@
     return '<section class="panel ev-mine"><div class="ev-yes">' + H.icon('M20 6 9 17l-5-5', 22) + '<div><b>' + T('You’re going') + '</b><p>' + esc(who) + '</p>' +
       '<p class="muted small">' + T('We’ll remind you in Messages 3 days and 1 day before.') + (s.email ? ' ' + esc(T('And by email, to {email}.', { email: s.email })) : '') + '</p></div></div>' +
       '<div class="btns"><button class="btn" data-act="events:ics" data-id="' + esc(e.id) + '">' + H.icon(CAL, 16) + ' ' + T('Add to my calendar') + '</button>' +
-      (mineToChange && open ? '<button class="btn ghost" data-act="events:join" data-id="' + esc(e.id) + '">' + T('Change') + '</button>' : '') +
-      (mineToChange && e.status !== 'cancelled' && now() < E.startOf(e) ? '<button class="btn ghost" data-act="events:leave" data-id="' + esc(e.id) + '">' + T('I can’t come after all') + '</button>' : '') + '</div></section>';
+      (mineToChange && open ? '<button class="btn quiet" data-act="events:join" data-id="' + esc(e.id) + '">' + T('Change') + '</button>' : '') +
+      (mineToChange && e.status !== 'cancelled' && now() < E.startOf(e) ? '<button class="btn quiet" data-act="events:leave" data-id="' + esc(e.id) + '">' + T('I can’t come after all') + '</button>' : '') + '</div></section>';
   }
   /** The names of one sign-up, each one clickable: staff who may edit people open that person's details; others open their profile. */
   function nameLinks(s, canEdit) {
     return (s.names || []).map(function (n, i) {
       var p = (s.people || [])[i] ? S.get('people', s.people[i]) : null;
       if (!p) return esc(n);
-      return canEdit ? '<button type="button" class="link" data-act="people:edit" data-id="' + esc(p.id) + '">' + esc(n) + '</button>'
+      return canEdit ? '<button type="button" class="name-chip" data-act="people:edit" data-id="' + esc(p.id) + '">' + esc(n) + '</button>'
         : '<a class="name-chip" href="#/people/p/' + esc(p.id) + '">' + esc(n) + '</a>';
     }).join(', ');
   }
@@ -158,7 +158,7 @@
     var who = one ? (s.names || [])[idx] : (s.names || []).join(', ');
     H.modal(H.dialogHead(T('Take off the list'), e.title) + '<div class="dlg-body"><p>' + esc(T('Take {name} off the list for {event}?', { name: who, event: e.title })) + '</p>' +
       (!one && s.guests ? '<p class="hint">' + esc(T('Their guests are taken off too.')) + '</p>' : '') + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Back') + '</button><button class="btn primary danger" data-act="events:outyes" data-id="' + esc(s.id) + '"' + (one ? ' data-p="' + esc(pid) + '"' : '') + '>' + T('Yes, take off') + '</button></div>', T('Take off the list'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Back') + '</button><button class="btn danger" data-act="events:outyes" data-id="' + esc(s.id) + '"' + (one ? ' data-p="' + esc(pid) + '"' : '') + '>' + T('Yes, take off') + '</button></div>', T('Take off the list'));
   }
   function outYes(el) {
     var s = S.get('eventSignups', el.dataset.id), u = me() || {}, pid = el.dataset.p || '';
@@ -178,7 +178,7 @@
       esc(T('“{title}” will be removed for good.', { title: e.title })) + '</p>' +
       (n ? '<p class="hint">' + esc(TN('{n} sign-up will be removed too.', '{n} sign-ups will be removed too.', n)) + '</p>' : '') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Back') + '</button>' +
-      '<button class="btn primary danger" data-act="events:delyes" data-id="' + esc(e.id) + '">' + T('Yes, delete') + '</button></div>', T('Delete'));
+      '<button class="btn danger" data-act="events:delyes" data-id="' + esc(e.id) + '">' + T('Yes, delete') + '</button></div>', T('Delete'));
   }
   function delYes(el) {
     var e = S.get('events', el.dataset.id); if (!e || !organiser()) return;
@@ -189,9 +189,9 @@
   /** Organisers and staff: who's coming (staff may add people, and take off those they added). */
   function whoComing(e) {
     var list = E.names(signups(), e.id), c = E.count(signups(), e.id), u = me() || {};
-    var addBtn = addable(e) ? (window.NameScan ? '<button class="btn small ghost" data-act="events:scan" data-id="' + esc(e.id) + '">' + H.icon('M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 14) + ' ' + T('From a sheet') + '</button>' : '') +
-      '<button class="btn small" data-act="events:add" data-id="' + esc(e.id) + '">' + H.icon('M12 5v14M5 12h14', 14) + ' ' + T('Add people') + '</button>' : '';
-    var repBtn = list.length ? '<button class="btn small ghost" data-act="events:report" data-id="' + esc(e.id) + '">' + H.icon(PRINTER, 14) + ' ' + T('Print') + '</button>' : '';
+    var addBtn = addable(e) ? (window.NameScan ? '<button class="btn quiet small" data-act="events:scan" data-id="' + esc(e.id) + '">' + H.icon('M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 14) + ' ' + T('From a sheet') + '</button>' : '') +
+      '<button class="btn soft small" data-act="events:add" data-id="' + esc(e.id) + '">' + H.icon('M12 5v14M5 12h14', 14) + ' ' + T('Add people') + '</button>' : '';
+    var repBtn = list.length ? '<button class="btn quiet small" data-act="events:report" data-id="' + esc(e.id) + '">' + H.icon(PRINTER, 14) + ' ' + T('Print') + '</button>' : '';
     var h2 = '<div class="ev-who-h"><h2>' + T('Who’s coming') + '</h2><div class="btns">' + repBtn + addBtn + '</div></div>';
     var head = '<div class="ev-count"><b>' + c.total + '</b><span>' + esc(TN('{n} coming', '{n} coming', c.total).replace(/^\d+\s*/, '')) + '</span>' +
       (c.guests ? '<small>' + esc(TN('{n} person', '{n} people', c.people)) + ' + ' + esc(TN('{n} guest', '{n} guests', c.guests)) + '</small>' : '') + '</div>';
@@ -227,7 +227,7 @@
       '<label class="field">' + T('Guests each may bring') + '<input id="ev-guests" type="number" min="0" max="' + E.MAX_GUESTS + '" inputmode="numeric" value="' + (+d.guests || 0) + '"><small>' + T('Family members without their own sign-in come as guests, so allow a few.') + '</small></label></div>' +
       sw('ev-email', T('Offer reminders by email too'), T('People who ask get the reminders by email as well as in Messages. Needs the church’s email robot (Settings → Apps → Events).'), d.email !== false) + '</div>' +
       '<p class="cm-err" id="ev-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="events:save"' + (e ? ' data-id="' + esc(e.id) + '"' : '') + '>' + (e ? T('Save') : T('Put it up')) + '</button></div>', T('New event'), true);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="events:save"' + (e ? ' data-id="' + esc(e.id) + '"' : '') + '>' + (e ? T('Save') : T('Put it up')) + '</button></div>', T('New event'), true);
     var t = document.getElementById('ev-signup'); if (t) t.addEventListener('change', function () { document.getElementById('ev-more').hidden = !t.checked; });
     var f = document.getElementById('ev-title'); if (f && !e) f.focus();
   }
@@ -269,7 +269,7 @@
       (e.email ? sw('ev-mail', T('Email me reminders too'), T('Only for this event. Your email address is kept with your sign-up and deleted after the event.'), !!(s && s.email)) +
         '<label class="field" id="ev-mail-box"' + (s && s.email ? '' : ' hidden') + '>' + T('Email address') + '<input id="ev-mail-to" type="email" maxlength="200" value="' + esc(email) + '" autocomplete="email"></label>' : '') +
       '<p class="cm-err" id="ev-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="events:signup" data-id="' + esc(e.id) + '">' + (s ? T('Save') : T('I’ll be there')) + '</button></div>', e.title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="events:signup" data-id="' + esc(e.id) + '">' + (s ? T('Save') : T('I’ll be there')) + '</button></div>', e.title);
     var m = document.getElementById('ev-mail'); if (m) m.addEventListener('change', function () { document.getElementById('ev-mail-box').hidden = !m.checked; if (m.checked) { var i = document.getElementById('ev-mail-to'); if (i && !i.value) i.focus(); } });
   }
   function signup(el) {
@@ -299,7 +299,7 @@
     H.modal(H.dialogHead(cancelling ? T('Cancel the event') : T('Message everyone coming'), n ? TN('It goes to {n} person.', 'It goes to {n} people.', n) : T('Nobody has signed up yet.')) + '<div class="dlg-body">' +
       (n ? '<label class="field req">' + T('Subject') + '<input id="ev-mt" maxlength="120" value="' + esc(title) + '"></label><label class="field req">' + T('Message') + '<textarea id="ev-mb" rows="5" maxlength="4000">' + esc(text) + '</textarea></label>' : '') +
       (cancelling ? '<p class="hint">' + T('The event stays on the list, marked Cancelled, so people who look for it know.') + '</p>' : '') + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Back') + '</button><button class="btn primary' + (cancelling ? ' danger' : '') + '" data-act="events:send" data-id="' + esc(e.id) + '"' + (cancelling ? ' data-cancel="1"' : '') + '>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Back') + '</button><button class="btn ' + (cancelling ? 'danger' : 'main') + '" data-act="events:send" data-id="' + esc(e.id) + '"' + (cancelling ? ' data-cancel="1"' : '') + '>' +
       (cancelling ? (n ? T('Cancel it and tell them') : T('Cancel the event')) : T('Send')) + '</button></div>', T('Message everyone coming'));
   }
   function send(el) {
@@ -336,7 +336,7 @@
       '<div class="dlg-body"><div id="ev-rep"></div>' +
       '<label class="check" style="margin-top:12px"><input type="checkbox" id="ev-rep-mail"' + (state.rep.email ? ' checked' : '') + '><span>' + T('Also show email addresses') + '</span></label>' +
       '<p class="hint">' + T('It has people’s personal details on it: keep it safe, and shred it after the event.') + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="events:repcsv">' + T('Download (spreadsheet)') + '</button><button class="btn primary" data-act="events:repprint">' + H.icon(PRINTER, 18) + ' ' + T('Print or save as PDF') + '</button></div>', T('Sign-up report'));
+      '<div class="dlg-foot"><button class="btn" data-act="events:repcsv">' + T('Download (spreadsheet)') + '</button><button class="btn main" data-act="events:repprint">' + H.icon(PRINTER, 18) + ' ' + T('Print or save as PDF') + '</button></div>', T('Sign-up report'));
     state.repChoices = choices.map(function (e) { return e.id; });
     var m = document.getElementById('ev-rep-mail'); if (m) m.addEventListener('change', function () { state.rep.email = m.checked; });
     repParts();
@@ -424,7 +424,7 @@
         T('For people who put their name down on a sheet or told you in person. It is in their name, so they see it under Events and get the reminders.') + '</p>' + finder +
         '<p class="ev-also">' + (newPeople() ? '<button class="link" data-act="events:newp" data-id="' + esc(e.id) + '">' + T('Not in People yet? Add them') + '</button>' : '') +
         (window.NameScan ? '<button class="link" data-act="events:scan" data-id="' + esc(e.id) + '">' + T('A whole sheet? Take a photo') + '</button>' : '') + '</p></div>' +
-        '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', T('Add people'));
+        '<div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('Done') + '</button></div>', T('Add people'));
       var q = document.querySelector('#modal .cg-q'); if (q) q.focus();
       return;
     }
@@ -442,7 +442,7 @@
         '<small class="muted">' + esc(TN('Up to {n} guest', 'Up to {n} guests', e.guests)) + '</small></div>' : '') +
       '<p class="cm-err" id="ev-err" role="alert"></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="events:add" data-id="' + esc(e.id) + '">' + T('Choose someone else') + '</button>' +
-      '<button class="btn primary" data-act="events:addsave" data-id="' + esc(e.id) + '" data-p="' + esc(p.id) + '">' + T('Add to the list') + '</button></div>', T('Add people'));
+      '<button class="btn main" data-act="events:addsave" data-id="' + esc(e.id) + '" data-p="' + esc(p.id) + '">' + T('Add to the list') + '</button></div>', T('Add people'));
   }
   function addSave(el) {
     var e = S.get('events', el.dataset.id), p = S.get('people', el.dataset.p), u = S.get('people', (me() || {}).id) || me();
@@ -465,7 +465,7 @@
       '<label class="field req">' + T('Surname') + '<input id="ev-nl" maxlength="60" value="' + esc(r.last) + '" autocomplete="off"></label></div>' +
       '<div class="two"><label class="field">' + T('Mobile') + '<input id="ev-nm" type="tel" maxlength="30"></label><label class="field">' + T('Email') + '<input id="ev-ne" type="email" maxlength="120"></label></div>' +
       '<p class="cm-err" id="ev-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="events:add" data-id="' + esc(e.id) + '">' + T('Back') + '</button><button class="btn primary" data-act="events:newsave" data-id="' + esc(e.id) + '">' + T('Add them') + '</button></div>', T('Someone new'));
+      '<div class="dlg-foot"><button class="btn" data-act="events:add" data-id="' + esc(e.id) + '">' + T('Back') + '</button><button class="btn main" data-act="events:newsave" data-id="' + esc(e.id) + '">' + T('Add them') + '</button></div>', T('Someone new'));
     var f = document.getElementById(r.first ? 'ev-nm' : 'ev-nf'); if (f) f.focus();
   }
   function newSave(el) {
@@ -519,7 +519,7 @@
       T('Organisers put events up, see who’s coming and write to them. Until you choose, they are the Administrators, the Pastors and the church secretary.') + '</p>' +
       '<div class="list">' + rows + '</div><div style="margin-top:10px">' + finder + '</div>' +
       (chosen ? '<p><button class="link" data-act="events:orgreset">' + T('Use the first organisers again') + '</button></p>' : '') + '</div>' +
-      '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', T('Event organisers'));
+      '<div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('Done') + '</button></div>', T('Event organisers'));
   }
   function setOrganisers(ids, what) {
     var o = Object.assign({}, (S.settings() || {}).organisers || {});

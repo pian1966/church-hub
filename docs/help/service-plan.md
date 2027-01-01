@@ -46,7 +46,8 @@ Open **Service plan** and tap the service. A new plan starts from your usual one
 built-in plan. **Start from…** copies another Sunday: the items, how long they take and the positions stay; song and sermon
 titles, readings and notes are left empty.
 
-Use **Add an item**, the arrows or drag to move an item, and the pencil to change it. For each item choose its kind, a title,
+Use **Add an item** at the foot of the list, and the pencil to change an item. To move one, drag it by its dots, or
+open ☰ on its line and choose **Move up** or **Move down**; **Remove** is there too. For each item choose its kind, a title,
 the minutes and **Who leads**: **A position** (the name then comes from the roster), **A person**, or **A visitor** you type in.
 Tap **Save** when you are done; nothing is saved before that. Everyone serving can read a note, so write nothing private in it.
 

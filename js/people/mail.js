@@ -146,7 +146,7 @@
   function filePart() {
     var f = draft.file;
     return '<div class="field"><span>' + T('Attach a file') + '</span>' +
-      (f ? '<div class="em-file"><span data-own-words>' + esc(f.name) + '</span> <span class="muted">' + esc(Archive.sizeText(f.size)) + '</span> <button type="button" class="btn small" data-act="people:mailunfile">' + T('Remove') + '</button></div>'
+      (f ? '<div class="em-file"><span data-own-words>' + esc(f.name) + '</span> <span class="muted">' + esc(Archive.sizeText(f.size)) + '</span> <button type="button" class="btn small quiet" data-act="people:mailunfile">' + T('Remove') + '</button></div>'
         : '<input type="file" id="em-file">' + (archived().length ? '<div class="btns"><button type="button" class="btn small" data-act="people:mailarchive">' + T('From the Archive') + '</button></div>' : '') +
           '<small class="muted">' + T('One file, 3 MB at most.') + '</small>') +
       '<p id="em-fileerr" class="note bad" hidden></p></div>';
@@ -168,8 +168,8 @@
     if (mine && noOfficeAddress()) html += '<p class="note warn">' + T(WAITS_HERS) + '</p>';
     if (offline) html += '<p class="note warn" id="em-offline">' + T('You are offline. You can write, and send when you are online again.') + '</p>';
     if (draft.err) html += '<p class="note bad" id="em-err" role="alert">' + T(draft.err) + '</p>';
-    html += '<div class="btns em-send">' + (draft.unsure ? '<a class="btn primary" href="#/people/mail/sent">' + T('Look under Sent') + '</a>'
-      : '<button type="button" class="btn primary" data-act="people:mailsend"' + (!n || offline || sending ? ' disabled' : '') + '>' + (w ? TN('Send to {n} person', 'Send to {n} people', n) : T('Send')) + '</button>') +
+    html += '<div class="btns em-send">' + (draft.unsure ? '<a class="btn main" href="#/people/mail/sent">' + T('Look under Sent') + '</a>'
+      : '<button type="button" class="btn main" data-act="people:mailsend"' + (!n || offline || sending ? ' disabled' : '') + '>' + (w ? TN('Send to {n} person', 'Send to {n} people', n) : T('Send')) + '</button>') +
       '<button type="button" class="btn" data-act="people:mailpreview">' + T('Preview') + '</button></div>';
     return html;
   }
@@ -228,13 +228,13 @@
         : '<p>' + (hers ? T('{n} people · {of} serve there', { n: s.n, of: s.of }) : TN('{n} person', '{n} people', s.n)) + '</p>') +
       (why ? '<p class="em-check"><span class="tag warn">' + T('Check this one') + '</span> ' + T(CHECK[why]) + '</p>' : '') +
       state(s) + refused(s) +
-      (againOk(s) ? '<div class="btns"><button type="button" class="btn small" data-act="people:mailagain" data-id="' + esc(s.id) + '">' + T('Send to these again') + '</button></div>' : '') +
+      (againOk(s) ? '<div class="btns"><button type="button" class="btn soft small" data-act="people:mailagain" data-id="' + esc(s.id) + '">' + T('Send to these again') + '</button></div>' : '') +
       '</article>';
   }
   function sentView() {
     if (!loaded) return '<p class="empty">' + (failedLoad ? T('That didn’t work. Please try again.') : T('Loading…')) + '</p>';
     var list = sends();
-    if (!list.length) return '<div class="panel"><p class="empty">' + (office() ? T('No emails to a group yet.') : T('You haven’t emailed the people who serve yet.')) + '</p><div class="btns"><a class="btn primary" href="#/people/mail">' + T('Write an email') + '</a></div></div>';
+    if (!list.length) return '<div class="empty"><p>' + (office() ? T('No emails to a group yet.') : T('You haven’t emailed the people who serve yet.')) + '</p><div class="btns"><a class="btn main" href="#/people/mail">' + T('Write an email') + '</a></div></div>';
     return list.map(card).join('');
   }
 
@@ -275,15 +275,15 @@
     html += '<section class="panel"><h2 data-own-words>' + esc(composed().title) + '</h2>' + (t.above ? '<div class="rich" data-own-words>' + RichText.html(t.above) + '</div>' : '') +
       t.headings.map(function (h, i) {
         return '<div class="field em-item"><label for="em-item' + i + '" data-own-words>' + esc(h) + '</label><textarea id="em-item' + i + '" data-h="' + esc(h) + '" rows="4" maxlength="' + NOTICE_MAX + '">' + esc(week.items[h] || '') + '</textarea>' +
-          (week.items[h] ? '<div class="btns"><button type="button" class="btn small" data-act="people:mailclear" data-i="' + i + '">' + T('Clear') + '</button></div>' : '') + '</div>';
+          (week.items[h] ? '<div class="btns"><button type="button" class="btn small quiet" data-act="people:mailclear" data-i="' + i + '">' + T('Clear') + '</button></div>' : '') + '</div>';
       }).join('') +
       (t.below ? '<div class="rich" data-own-words>' + RichText.html(t.below) + '</div>' : '') +
       '<p class="hint"><a href="#/settings/emails">' + T('Change the title, headings or standing words') + '</a></p></section>';
     html += '<p class="em-count" id="em-count">' + T('{n} get them by email, {m} as a Message.', { n: people(w.to), m: appWeekly().length }) + '</p>';
     if (offline) html += '<p class="note warn" id="em-offline">' + T('You are offline. You can write, and send when you are online again.') + '</p>';
     if (week.err) html += '<p class="note bad" id="em-err" role="alert">' + esc(week.err) + '</p>';
-    return html + '<div class="btns em-send">' + (week.unsure ? '<a class="btn primary" href="#/people/mail/sent">' + T('Look under Sent') + '</a>'
-      : '<button type="button" class="btn primary" data-act="people:mailweek"' + (offline || sending ? ' disabled' : '') + '>' + T('Send this week’s notices') + '</button>') +
+    return html + '<div class="btns em-send">' + (week.unsure ? '<a class="btn main" href="#/people/mail/sent">' + T('Look under Sent') + '</a>'
+      : '<button type="button" class="btn main" data-act="people:mailweek"' + (offline || sending ? ' disabled' : '') + '>' + T('Send this week’s notices') + '</button>') +
       '<button type="button" class="btn" data-act="people:mailweekpreview">' + T('Preview') + '</button></div>';
   }
   /** The Message's words: plain, and when too long for a Message the beginning, with where the rest is. */
@@ -351,13 +351,13 @@
   function followView() {
     var list = followList();
     var lead = '<p class="hint">' + T('Messages you sent to a group in the last 14 days. People who can’t sign in yet count as not having opened it.') + '</p>';
-    if (!list.length) return lead + '<div class="panel"><p class="empty">' + T('No group messages in the last 14 days.') + '</p></div>';
+    if (!list.length) return lead + '<p class="empty">' + T('No group messages in the last 14 days.') + '</p>';
     return lead + list.map(function (m) {
       var left = MailOut.notOpened(m).length, of = Msg.seen(m).of;
       return '<article class="panel em-card" data-id="' + esc(m.id) + '"><div class="em-head"><h2 data-own-words>' + esc(subjectOf(m)) + '</h2></div>' +
         '<p class="muted em-meta">' + esc(gname(m.audience)) + ' · ' + esc(local(Remind.msOf(m.createdAt))) + '</p>' +
         '<p>' + T('{n} of {of} have not opened it', { n: left, of: of }) + '</p>' +
-        (left ? '<div class="btns"><button type="button" class="btn small" data-act="people:mailfollow" data-id="' + esc(m.id) + '">' + T('Email them') + '</button></div>' : '') + '</article>';
+        (left ? '<div class="btns"><button type="button" class="btn soft small" data-act="people:mailfollow" data-id="' + esc(m.id) + '">' + T('Email them') + '</button></div>' : '') + '</article>';
     }).join('');
   }
   function follow(id) {
@@ -374,8 +374,8 @@
     sync();
     if (!may()) return '<div class="page-head"><div><h1>' + T('Email a group') + '</h1></div></div><p class="empty">' + T('This page is for Administrators, Pastors and Roster coordinators.') + '</p>';
     var sent = tab === 'sent', views = [['', T('Write'), writeView]];
-    if (maySendNotices()) views.push(['notices', T('This week’s notices'), noticesView]);
-    if (office() && H.isOn('messages')) views.push(['follow', T('Follow up a message'), followView]);
+    if (maySendNotices()) views.push(['notices', T('Notices'), noticesView]);
+    if (office() && H.isOn('messages')) views.push(['follow', T('Follow up'), followView]);   // short names, so the tabs fit a phone
     views.push(['sent', T('Sent'), sentView]);
     var view = views.filter(function (v) { return v[0] === (tab || ''); })[0] || views[0];
     if (sent && draft.unsure) { draft.unsure = false; draft.err = ''; }   // they have looked: sending again is their own choice
@@ -481,7 +481,7 @@
   }
   function confirmSend(text, go) {
     H.modal(H.dialogHead(T('Send this email?')) + '<div class="dlg-body">' + text + '</div>' +
-      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="people:' + (go || 'mailgo') + '">' + T('Send') + '</button></div>', T('Send this email?'));
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn main" data-act="people:' + (go || 'mailgo') + '">' + T('Send') + '</button></div>', T('Send this email?'));
   }
   function ask() {
     var w = counted(draft.parents);
@@ -536,7 +536,7 @@
   function stopAsk(id) {
     var s = S.get('mailOut', id); if (!s) return;
     H.modal(H.dialogHead(T('Stop sending?')) + '<div class="dlg-body"><p data-own-words>' + esc(s.subject) + '</p><p>' + T('Emails already sent cannot be taken back.') + '</p></div>' +
-      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="people:mailstopyes" data-id="' + esc(id) + '">' + T('Stop sending') + '</button></div>', T('Stop sending?'));
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn main" data-act="people:mailstopyes" data-id="' + esc(id) + '">' + T('Stop sending') + '</button></div>', T('Stop sending?'));
   }
   function stop(id) {
     H.closeModal();

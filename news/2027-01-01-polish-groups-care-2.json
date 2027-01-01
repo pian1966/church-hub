@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "<b>Pastoral care</b> is simpler: Overview, Map, Reports and Team are now behind ☰ at the top of the page.",
+    "af": "<b>Pastorale sorg</b> is eenvoudiger: Oorsig, Kaart, Verslae en Span is nou agter ☰ bo aan die bladsy.",
+    "zu": "<b>Ukwelusa</b> sekulula: Ukubuka konke, Imephu, Imibiko neThimba manje kungemuva kuka-☰ phezulu ekhasini.",
+    "xh": "<b>Ukwalusa</b> kulula ngoku: Ushwankathelo, Imephu, Iingxelo neQela ziku-☰ ngoku phezulu kwiphepha.",
+    "st": "<b>Tlhokomelo ya boruti</b> e bonolo jwale: Kakaretso, Mmapa, Ditlaleho le Sehlopha di ka mora ☰ hodimo leqepheng."
+  }
+}

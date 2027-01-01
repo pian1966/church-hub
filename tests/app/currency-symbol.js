@@ -11,7 +11,7 @@ module.exports = async function (ctx) {
   za['settings/church'].modules.petty = true;
   let s = await session('linda.pillay@example.com', za);
   await s.page.setViewportSize({ width: 390, height: 844 });
-  await s.go('petty'); await s.page.click('.pc-acts [data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
+  await s.go('petty'); await s.page.click('.pc-head details.menu > summary'); await s.page.click('.pc-head [data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
   await s.page.click('.dlg-foot [data-act="petty:tinform"]'); await s.page.waitForSelector('#pt-float');
   check((await s.page.evaluate(() => document.querySelector('#pt-float').previousElementSibling.textContent)) === 'R', 'a church with no currency confirmed yet still sees R on the wallet form, as before');
   await finish(s);
@@ -36,7 +36,7 @@ module.exports = async function (ctx) {
   us['settings/church'].currency = 'USD';
   s = await session('linda.pillay@example.com', us);
   await s.page.setViewportSize({ width: 390, height: 844 });
-  await s.go('petty'); await s.page.click('.pc-acts [data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
+  await s.go('petty'); await s.page.click('.pc-head details.menu > summary'); await s.page.click('.pc-head [data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
   await s.page.click('.dlg-foot [data-act="petty:tinform"]'); await s.page.waitForSelector('#pt-float');
   const wallet = await s.page.evaluate(() => ({
     float: document.querySelector('#pt-float').previousElementSibling.textContent,

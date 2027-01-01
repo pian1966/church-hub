@@ -48,7 +48,7 @@
     };
     var pick = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && p.appRole !== 'admin' && p.appRole !== 'rosters' && extra.indexOf(p.id) < 0 && mayHear(p); });
     return '<section class="panel" id="st-rteam"><h2>' + T('Who hears about roster replies') + '</h2>' +
-      '<p class="hint" style="margin-top:0">' + T('When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.') + ' ' + T('Those you add can also set service dates (Rosters → Service dates).') + '</p>' +
+      '<p class="hint" style="margin-top:0">' + T('When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.') + ' ' + T('Those you add can also set service dates (Rosters → Dates).') + '</p>' +
       '<div class="list">' + always.map(function (p) { return row(p, ''); }).join('') + extra.map(function (id) { return row(S.get('people', id), id); }).join('') + '</div>' +
       (finder ? '<div style="margin-top:10px">' + finder('st-rteam', pick, 'settings:rtadd', {}, null, T('Add someone: type part of their name')) + '</div>' : '') +
       (H.can('*') ? '' : '<p class="hint">' + T('Only an Administrator can add a Pastor here.') + '</p>') + '</section>';
@@ -64,7 +64,7 @@
   /** The dated services (adding, changing, cancelling) live under Rosters → Service dates; only a pointer stays here. */
   function renderDatesPointer() {
     if (!H.isOn('rosters')) return '';
-    return '<section class="panel" id="st-dates"><h2>' + T('Service dates') + '</h2><p class="hint" style="margin-top:0">' + T('Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates.') + '</p>' +
+    return '<section class="panel" id="st-dates"><h2>' + T('Service dates') + '</h2><p class="hint" style="margin-top:0">' + T('Upcoming Sundays and special services are added, changed and cancelled under Rosters → Dates.') + '</p>' +
       '<a class="btn soft" href="#/rosters/dates">' + T('Open Service dates') + '</a></section>';
   }
   /** Settings is a set of pages, one per topic, with the list of topics (and a search) down the left – on phones a strip

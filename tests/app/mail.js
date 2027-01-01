@@ -307,6 +307,7 @@ module.exports = async function (ctx) {
   await s.go('people/p/p02');
   check((await main(s)).includes(APP), 'switched on: “Would like to receive” offers the weekly notices as a Message too');
   await goMail(s, 'notices');
+  check((await s.page.$$eval('.em-tabs a', a => a.map(x => x.textContent.trim()))).join('|') === 'Write|Notices|Follow up|Sent', 'the tabs have short names that fit a phone');
   check(/2 get them by email, 2 as a Message/.test(await main(s)) && await count(s, '.em-item textarea') === 3, 'This week’s notices: the template’s three headings, and how many get them each way: ' + await s.page.textContent('#em-count'));
   await tap(s, '[data-act="people:mailweek"]');
   check(/Write something under at least one heading/.test(await main(s)) && !await count(s, '#modal [data-act="people:mailweekgo"]'), 'nothing written: not sent');
@@ -373,7 +374,7 @@ module.exports = async function (ctx) {
   s = await open(ROSTERS, clone(after));
   await goMail(s);
   const tabs = await s.page.textContent('.em-tabs'); await goMail(s, 'notices'); const n1 = await count(s, '.em-item, [data-act="people:mailweek"]'); await goMail(s, 'follow');
-  check(!/notices|Follow up/.test(tabs) && !n1 && !await count(s, '[data-act="people:mailfollow"]'), 'a Roster coordinator sees neither This week’s notices nor Follow up');
+  check(!/Notices|Follow up/.test(tabs) && !n1 && !await count(s, '[data-act="people:mailfollow"]'), 'a Roster coordinator sees neither This week’s notices nor Follow up');
   await finish(s);
 
   /* ---------- nobody else ---------- */

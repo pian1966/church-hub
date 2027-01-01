@@ -2,6 +2,7 @@
  * Set up, and the two printed sheets. */
 
 /* ---------- the coming services ---------- */
+.od-tabs { margin-bottom: var(--s4); }
 .od-cards { display: grid; gap: 12px; margin-bottom: 12px; }
 .panel.od-card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 14px 16px; text-decoration: none; color: inherit; }
 .od-when { display: flex; flex-direction: column; flex: 1 1 180px; min-width: 0; }
@@ -11,27 +12,27 @@
 .tag.od-off { --c: #C0392B; }
 
 /* ---------- one service ---------- */
-.od-back { margin: 0 0 8px; }
-.od-back a { text-decoration: none; font-weight: 600; display: inline-block; padding: 6px 0; }
+.od-back { margin: 0 0 var(--s2); }
+.od-back a { text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; min-height: 36px; }
 .od-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 16px; color: var(--muted); }
 .od-log { margin-bottom: 16px; }
 .od-log h2 { margin: 0 0 8px; font-size: 16px; }
 .od-log ul, .od-changes { margin: 0; padding-left: 20px; }
 .od-items { list-style: none; margin: 0 0 12px; padding: 0; }
-.od-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; padding: 10px 8px; border-bottom: 1px solid var(--line-2); border-radius: 10px; }
+.od-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--line-2); border-radius: 10px; }
 .od-item:last-child { border-bottom: 0; }
 .od-item.mine { background: var(--accent-soft); }
 .od-item.dragging { opacity: .4; }
 .od-grip { flex: 0 0 28px; min-height: 36px; border: 0; background: transparent; padding: 0; color: var(--muted); cursor: grab; touch-action: none; display: grid; place-items: center; }
-.od-at { flex: 0 0 44px; padding-top: 1px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.od-at { flex: 0 0 44px; padding-top: 9px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 .od-at:empty { display: none; }
-.od-main { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.od-main { flex: 1 1 120px; min-width: 0; padding: var(--s2) 0; overflow-wrap: anywhere; }
 .od-main .tag { margin-top: 4px; white-space: normal; }
 .od-who { font-size: 14px; }
 .od-note { margin: 4px 0 0; font-size: 13px; color: var(--muted); white-space: pre-line; }
 .od-ref { font-weight: 600; }
 .od-tick { margin: 6px 0 2px; }
-.od-acts { display: flex; margin-left: auto; }
+.od-acts { display: flex; align-items: center; margin-left: auto; }
 .od-acts .icon-btn { width: 38px; height: 38px; }
 .od-acts .icon-btn:disabled { opacity: .3; cursor: default; }
 .od-end { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
@@ -60,9 +61,9 @@
 .od-radio span { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; font-size: 14px; }
 .od-radio input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .od-radio input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.od-slot { border-top: 1px solid var(--line-2); padding: 10px 0; }
-.od-slot summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
-.od-set > .btn.primary { margin-top: 16px; }
+.od-slot { border-top: 1px solid var(--line-2); padding: var(--s1) 0; }
+.od-slot summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; min-height: 36px; padding: 7px 0; box-sizing: border-box; }
+.od-setsave { margin-top: var(--s4); }
 .od-planners .tag { margin: 0 4px 4px 0; }
 .od-find { margin-top: 12px; }
 

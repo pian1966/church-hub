@@ -47,7 +47,7 @@ you chose a setting that includes them. A person's care level (1 to 4) is how un
 For: Pastors, Coordinators
 Also asked: Put someone on the care list. Care level. Name a visitor.
 
-On **Pastoral care** choose **Add someone** (next to **Record a visit**), find the person and choose **How are they?**, then **Add to the care list**. Open their
+On **Pastoral care** tap ☰ (next to **Record a visit**), choose **Add someone**, find the person and choose **How are they?**, then **Add to the care list**. Open their
 card to say where they are (home, hospital, care home and so on), name up to four visitors, choose the Care Group that looks after them,
 and add the dates that make reminders (a planned operation, coming home from hospital, a death in the family). Tick each reminder off as
 it is done. If a visitor already has a lot of people on their list, Church & Trellis tells you, but it is up to you.
@@ -133,6 +133,9 @@ the Council chair or the safeguarding officer.
 For: Pastors, Coordinators
 Also asked: Someone is unwell messages. Where do the concerns go.
 
+**Pastoral care** has up to four tabs, and you see only the ones you may use. **Overview**, **Map**, **Reports** and **Team** are behind
+☰ at the top of the page; each opens as a page of its own, with **Pastoral care** above it to go back.
+
 The **Referrals** tab shows what members have told the church about someone who is unwell. Choose **Contact made** when you have
 spoken to them, or **Add to the care list**. If the person was taken off the list before, **Put back on the care list** opens first;
 if they are already on it, the referral is linked to their entry and their care level stays as it is. The **Concerns** tab shows concerns waiting for the people who may read them. Open one with **Read it**, then mark it dealt with.
@@ -158,7 +161,7 @@ For: Administrators, Pastors, Coordinators
 Also asked: Team page. Choose the visitors. Training. Safeguarding check. Take a break. Paper list.
 
 Choose who visits under **Settings → Pastoral care → Who does what**: tap **Choose** (or **Change**) beside **Pastoral visitors**. The pastors and
-the coordinator can also choose **Add a pastoral visitor** on **Pastoral care → Team**, where each visitor shows how many people they have and three dates: **Trained on**,
+the coordinator can also choose **Add a pastoral visitor** on **Pastoral care** → ☰ → **Team**, where each visitor shows how many people they have and three dates: **Trained on**,
 **Safeguarding check done** and **Check to be renewed by**. They save by themselves. A check past its renewal date is marked in words as well
 as colour. If the list has not arrived yet, a date you type changes only that date (and there is no **Undo**, because Church & Trellis cannot
 know what to put back). To bring in the list you keep on paper, choose **More → Add from the paper list**. The paper list is the church’s own written record of the people it looks after; you type it in once, when you start (the **i** at the top of the dialog says so). Each person leaves the list as
@@ -201,7 +204,7 @@ right: choose **This list is right**, or **Change the list** (while nobody is ch
 For: Pastors, Coordinators
 Also asked: Visited this month. Who has not been visited. Pastoral care overview. Follow-ups due.
 
-Open **Pastoral care** and choose **Overview**. Four cards show **Visited this month**, **Follow-ups due**, **Seriously ill** and
+Open **Pastoral care**, tap ☰ and choose **Overview**. Four cards show **Visited this month**, **Follow-ups due**, **Seriously ill** and
 **Not visited in a while**. Under them, plain graphs show visits month by month, how many households have been visited lately, and how
 the visits are shared between visitors. Each graph has its numbers written under **See the numbers**. How long counts as "a while" is set in Settings → Pastoral care.
 
@@ -209,7 +212,7 @@ the visits are shared between visitors. Each graph has its numbers written under
 For: Pastors, Coordinators
 Also asked: Map of visits. Who lives near me. Plan a round. Gaps on the map.
 
-Choose **Map** on **Pastoral care**. Each household with an address has a pin; its colour and icon say how recently it was visited. Filter by
+On **Pastoral care** tap ☰ and choose **Map**. Each household with an address has a pin; its colour and icon say how recently it was visited. Filter by
 Care Group or by who has been visited, switch on **Gaps** to light up the households not visited in a while, or use **Plan a round** to pick households and open the
 route in Google Maps or Apple Maps. The map is only loaded when you open it. The church chooses in Settings → Pastoral care whether it shows exact places, only
 the area, or no map at all. When it shows the area only, there is no route.
@@ -218,7 +221,7 @@ the area, or no map at all. When it shows the area only, there is no route.
 For: Pastors, Coordinators
 Also asked: Monthly summary. Print the pastoral care summary. Seven measures.
 
-Choose **Reports**, pick the month and tap **Prepare this month's summary**. It works out the seven measures, keeps the numbers for Council
+Tap ☰ on **Pastoral care**, choose **Reports**, pick the month and tap **Prepare this month's summary**. It works out the seven measures, keeps the numbers for Council
 (never names) and shows the summary. Names of people at care levels 1 and 2 appear only for the Rector, the ministers and the coordinator. Choose **Print** to print it.
 If the month's counts cannot be read, for example while you are offline, nothing is prepared: try again when you are online.
 
@@ -226,7 +229,7 @@ If the month's counts cannot be read, for example while you are offline, nothing
 For: Pastors, Coordinators
 Also asked: Yearly report. Report every six months. Download as PDF.
 
-On **Reports**, the **Council report** (every six months) and the **Yearly report** show totals only, each beside the period before, and never a name. In the Council report you can type what went well,
+On **Reports** (behind ☰ on **Pastoral care**), the **Council report** (every six months) and the **Yearly report** show totals only, each beside the period before, and never a name. In the Council report you can type what went well,
 what was hard and what you ask of Council, and the fuel figure. Choose **Print** or **Download as a PDF**. What you type saves by itself and is kept with that half-year; pastors and the
 coordinator can change it. Please leave out names.
 
@@ -234,7 +237,7 @@ coordinator can change it. Please leave out names.
 For: Pastors, Coordinators
 Also asked: Count again. Recount the visits. A visit recorded by mistake is still counted.
 
-Choose **Reports**, pick the month and tap **Count again**. Church & Trellis counts that month's visits afresh, leaves out the ones marked as a mistake, and shows the counts
+Tap ☰ on **Pastoral care**, choose **Reports**, pick the month and tap **Count again**. Church & Trellis counts that month's visits afresh, leaves out the ones marked as a mistake, and shows the counts
 before and now. Nothing changes until you tap **Use the new counts**, and then you can still tap **Undo**. If you had already prepared that month's summary, tap **Prepare this month's summary** again.
 
 ## What is the coordinator's weekly checklist?

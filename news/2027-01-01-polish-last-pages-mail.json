@@ -1,0 +1,21 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "admin",
+    "pastor",
+    "rosters"
+  ],
+  "app": "people",
+  "btn": [
+    "Email a group",
+    "Notices",
+    "Follow up"
+  ],
+  "text": {
+    "en": "In <b>Email a group</b>, the tabs now have short names, such as <b>Notices</b> and <b>Follow up</b>.",
+    "af": "In <b>E-pos ’n groep</b> het die oortjies nou kort name, soos <b>Aankondigings</b> en <b>Volg op</b>.",
+    "zu": "Ku-<b>Thumela iqembu i-imeyili</b>, amathebhu manje anamagama amafushane, njengokuthi <b>Izaziso</b> nokuthi <b>Landelela</b>.",
+    "xh": "Kwi<b>Thumela iqela i-imeyile</b>, iithebhu ngoku zinamagama amafutshane, njengo-<b>Izaziso</b> no-<b>Landela</b>.",
+    "st": "Ho <b>Romella sehlopha imeile</b>, ditebo jwale di na le mabitso a makgutshwane, jwalo ka <b>Ditsebiso</b> le <b>Latela</b>."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "admin",
+    "pastor",
+    "rosters"
+  ],
+  "app": "order",
+  "btn": [
+    "Service plan",
+    "Move up",
+    "Move down",
+    "Remove"
+  ],
+  "text": {
+    "en": "In <b>Service plan</b>, <b>Move up</b>, <b>Move down</b> and <b>Remove</b> are now under ☰ on each item’s line.",
+    "af": "In <b>Diensplan</b> is <b>Skuif op</b>, <b>Skuif af</b> en <b>Verwyder</b> nou onder ☰ op elke item se lyn.",
+    "zu": "Ku-<b>Uhlelo lwenkonzo</b>, okuthi <b>Hambisa phezulu</b>, <b>Hambisa phansi</b> kanye nokuthi <b>Susa</b> manje kungaphansi kuka-☰ emgqeni wento ngayinye.",
+    "xh": "Kwi<b>Isicwangciso senkonzo</b>, u-<b>Shenxisa phezulu</b>, u-<b>Shenxisa ezantsi</b> no-<b>Susa</b> ngoku baphantsi kuka-☰ kumgca wento nganye.",
+    "st": "Ho <b>Moralo wa tshebeletso</b>, <b>Isa hodimo</b>, <b>Isa tlase</b> le <b>Tlosa</b> jwale di tlasa ☰ moleng wa ntho ka nngwe."
+  }
+}

@@ -2,6 +2,9 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Drafted by Claude (AI); please have fluent speakers check them.
  * Keep every {…} part as it is. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["Plan", "Plan", "Uhlelo", "Isicwangciso"],   // Subscription's tabs
+    ["Churches", "Kerke", "Amasonto", "Iicawe"],
+    ["Prayer card", "Gebedskaart", "Ikhadi lomthandazo", "Ikhadi lomthandazo"],
     ["Share our prayer card with other churches", "Deel ons gebedskaart met ander kerke", "Yabelana namanye amasonto ngekhadi lethu lomthandazo", "Yabelana nezinye iicawe ngekhadi lethu lomthandazo"],
     ["Church & Trellis’s office keeps this card so other churches can pray for you. Andy at Church & Trellis looks at it before it goes out.", "Church & Trellis se kantoor bewaar hierdie kaart sodat ander kerke vir julle kan bid. Andy by Church & Trellis kyk daarna voordat dit uitgaan.", "Ihhovisi le-Church & Trellis ligcina leli khadi ukuze amanye amasonto akwazi ukunithandazela. U-Andy e-Church & Trellis uyalibheka ngaphambi kokuba liphume.", "I-ofisi ye-Church & Trellis igcina eli khadi ukuze ezinye iicawe zikwazi ukunithandazela. U-Andy we-Church & Trellis uyalijonga phambi kokuba liphume."],
     ["This is exactly what other churches will see.", "Dit is presies wat ander kerke sal sien.", "Yilokhu kanye amanye amasonto azokubona.", "Yile nto kanye ezinye iicawe ziza kuyibona."],

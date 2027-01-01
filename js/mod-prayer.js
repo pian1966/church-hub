@@ -35,12 +35,12 @@
     if (shown()) {
       body = '<div class="ow-web-widget" style="height: 800px;"></div>' +
         '<p class="hint pray-credit">' + T('Prayer content from {name}.', { name: '<a href="' + WEB + '" target="_blank" rel="noopener">Operation World</a>' }) + ' ' +
-        '<button class="btn small ghost" data-act="prayer:hide">' + T('Stop showing') + '</button></p>';
+        '<button class="btn small quiet" data-act="prayer:hide">' + T('Stop showing') + '</button></p>';
     } else {
       body = '<div class="pray-ask"><div class="pray-globe" aria-hidden="true">' + H.icon(GLOBE, 44) + '</div>' +
         '<h2>' + T('Today’s prayer for the nations') + '</h2>' +
         '<p>' + T('Operation World gives a country to pray for every day, with what to thank God for and what to ask Him for.') + '</p>' +
-        '<button class="btn primary" data-act="prayer:show">' + T('Show today’s prayer') + '</button>' +
+        '<button class="btn main" data-act="prayer:show">' + T('Show today’s prayer') + '</button>' +
         '<p class="hint">' + T('It is shown by Operation World’s own website, so they will see that your device opened it. Church & Trellis sends them nothing about you.') + '</p></div>';
     }
     return head + '<section class="panel pray-panel">' + body + '</section>';

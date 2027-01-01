@@ -439,6 +439,9 @@ I18n.add('st', {
     "Show the other {n}": "Bontsha tse ding tse {n}",
     "Couldn’t fetch your past cards just now. Close this and open it again to try.": "Ha rea kgona ho lata dikarete tsa lona tsa nakong e fetileng hona jwale. Kwalang sena, le se bule hape ho leka.",
     "Churches to pray for": "Dikereke tsa ho rapella",
+    "Plan": "Moralo",
+    "Churches": "Dikereke",
+    "Prayer card": "Karete ya thapelo",
     "This is what other churches in the circle see when they pray for you.": "Ke sena seo dikereke tse ding tse sedikadikweng di se bonang ha di le rapella.",
     "Change your prayer card": "Fetolang karete ya lona ya thapelo",
     "Other churches pray for you using this card: a photo and one or two things to pray for. It is the only thing about your church that is shared – never anything about your people.": "Dikereke tse ding di le rapella ka karete ena: setshwantsho le ntho e le nngwe kapa tse pedi tsa ho rapella. Ke yona feela ntho ka kereke ya lona e arolelanwang – ha ho mohla e ka ba letho ka batho ba lona.",
@@ -2191,6 +2194,7 @@ I18n.add('st', {
     "Look under Sent": "Sheba tlasa Tse rometsweng",   // needs a fluent speaker
     "This week’s notices": "Ditsebiso tsa beke ena",   // needs a fluent speaker
     "Follow up a message": "Latela molaetsa",   // needs a fluent speaker
+    "Follow up": "Latela",   // needs a fluent speaker
     "Notices were already sent today.": "Ditsebiso di se di romelletswe kajeno.",   // needs a fluent speaker
     "Change the title, headings or standing words": "Fetola sehlooho, dihloohwana kapa mantswe a dulang a le teng",   // needs a fluent speaker
     "{n} get them by email, {m} as a Message.": "{n} ba di fumana ka imeile, {m} e le Molaetsa.",   // needs a fluent speaker
@@ -2745,6 +2749,7 @@ I18n.add('st', {
     "Fold-out A4 brochures about Church & Trellis to print or save as PDF. They are kept up to date as new features are added.": "Dibukana tsa A4 tse mennwang ka Church & Trellis ho hatisa kapa ho boloka e le PDF. Di dula di ntjhafaditswe ha ho ekelwa dikarolo tse ntjha.",
     "For our members": "Bakeng sa ditho tsa rona",
     "For administrators": "Bakeng sa batsamaisi",
+    "Administrators": "Batsamaisi",   // needs a fluent speaker
     "How it is built, and what it takes to run it": "Hore e hahiloe joang, le hore ho hlokahala eng ho e tsamaisa",
     "How to start, and what members can do": "Ka moo o ka qalang, le seo ditho di ka se etsang",
     "For other churches": "Bakeng sa dikereke tse ding",
@@ -3349,6 +3354,8 @@ I18n.add('st', {
     "Being repaired": "E a lokiswa",
     "Items I have borrowed": "Dintho tseo ke di adimileng",
     "The groups you are in. The tabs show every group you may see.": "Dihlopha tseo o leng ho tsona. Dithebe di bontsha sehlopha se seng le se seng seo o ka se bonang.",
+    "All groups": "Dihlopha tsohle",
+    "The groups you are in.": "Dihlopha tseo o leng ho tsona.",
     "Lend": "Adima motho",
     "Library": "Laeborari",
     "The church’s books: add them, lend them and mark them as returned. Only librarians and the borrower see who has a book.": "Dibuka tsa kereke: di kenye, o di adime batho, o tshwaye ha di kgutlisitswe. Ke basebetsi ba laeborari le ya adimileng buka feela ba bonang hore na e ho mang.",
@@ -3563,6 +3570,7 @@ I18n.add('st', {
     "You’re not in a Midweek Group yet. Ask the church office or a group leader to add you.": "Ha o eso be sehlopheng sa bophelo. Kopa ofisi ya kereke kapa moetapele wa sehlopha hore a o kenye.",
     "People in your Midweek Group see your details only if you are in the church directory (under Consent).": "Batho ba sehlopheng sa hao sa bophelo ba bona dintlha tsa hao feela ha o le Bukaneng ya kereke (tlasa Tumello).",
     "Bible studies, life groups, Connect Groups and other Midweek Groups. A person can be in more than one. Members see each other’s photo, phone, email, address and birthday if they are in the church directory. Group leaders can name their group and add and remove members.": "Dithuto tsa Bibele, dihlopha tsa bophelo le dikopano tsa bohareng ba beke. Motho a ka ba ho tse fetang se le seng. Ditho di bona setshwantsho, mohala, imeile, aterese le letsatsi la tswalo la ba bang ha ba le Bukaneng ya kereke. Baetapele ba dihlopha ba ka rea sehlopha sa bona lebitso, ba kenya le ho ntsha ditho.",
+    "Bible studies, life groups, Connect Groups and other Midweek Groups.": "Dithuto tsa Bibele, dihlopha tsa bophelo le dikopano tsa bohareng ba beke.",
     "Bible studies, life groups, Connect Groups – their leaders name them": "Dithuto tsa Bibele, dihlopha tsa bophelo le dihlopha tsa bohareng ba beke – baetapele ba tsona ba di rea mabitso",
     "A Bible Study, Life Group or Connect Group (etc) that meets during the week for teaching and fellowship": "Thuto ya Bibele, sehlopha sa bophelo kapa Connect Group (jj.) se kopanang hara beke bakeng sa thuto le kopano",
     "Someone who leads a Midweek Group": "Motho ya etellang sehlopha sa bophelo pele",
@@ -3598,9 +3606,11 @@ I18n.add('st', {
     "The church shows you your carers here; they can see everyone in the group.": "Kereke e o bontsha bahlokomedi ba hao mona; bona ba bona bohle ba sehlopheng.",
     "See the Care Groups and who is in them": "Bona dihlopha tsa tlhokomelo le hore ke bomang ba leng ho tsona",
     "Who is in which Care Group, and who their carers are. Only Administrators and Pastors can change the groups.": "Ke mang ya leng sehlopheng sefe sa tlhokomelo, le hore bahlokomedi ba sona ke bomang. Ke Batsamaisi le Baruti feela ba ka fetolang dihlopha.",
+    "Who is in which Care Group, and who their carers are.": "Ke mang ya leng sehlopheng sefe sa tlhokomelo, le hore bahlokomedi ba sona ke bomang.",
     "Tick which Care Group(s) they are in (or untick Care Group member).": "Tshwaya hore ba sehlopheng (dihlopheng) sefe sa tlhokomelo (kapa o tlose letshwao ho Setho sa sehlopha sa tlhokomelo).",
     "Only Administrators and Pastors can set up Care Groups.": "Ke Batsamaisi le Baruti feela ba ka thehang dihlopha tsa tlhokomelo.",
     "Small groups that care for one another. A person can be in more than one group. Members see each other’s photo, phone, email, address and birthday – only if they agreed (consent “Care Group”). Carers can add and remove members of their own group.": "Dihlopha tse nyane tse hlokomelanang. Motho a ka ba dihlopheng tse fetang se le seng. Ditho di bona setshwantsho, mohala, imeile, aterese le letsatsi la tswalo la e mong le e mong – feela ha ba dumetse (tumello ya “Sehlopha sa tlhokomelo”). Bahlokomedi ba ka eketsa le ho tlosa ditho tsa sehlopha sa bona.",
+    "Small groups that care for one another.": "Dihlopha tse nyane tse hlokomelanang.",
     "Add a Care Group": "Eketsa sehlopha sa tlhokomelo",
     "e.g. Hilton Tuesday evening": "mohl. Hilton Labobedi mantsiboya",
     "Rename {name}": "Fetola lebitso la {name}",
@@ -4016,7 +4026,7 @@ I18n.add('st', {
     "Only pastors can see this": "Ke baruti feela ba ka bonang sena",
     "Edit volunteering": "Lokisa boithaopo",
     "There are no departments yet. Set them up under {link} first.": "Ha ho eso be le mafapha. A thehe pele tlasa {link}.",
-    "Rosters → People and positions": "Manane → Batho le maemo",
+    "Rosters → People": "Manane → Batho",
     "Departments and positions": "Mafapha le maemo",
     "How often (for new positions)": "Kgafetsa hakae (bakeng sa maemo a matjha)",
     "Volunteering: {name}": "Boithaopo: {name}",
@@ -4778,7 +4788,9 @@ I18n.add('st', {
     "The name in Elvanto matches more than one person in Church & Trellis, or no one exactly.": "Lebitso le ho Elvanto le tshwana le motho ya fetang a le mong ho Church & Trellis, kapa ha le tshwane hantle le motho.",
     "No one is unavailable in Elvanto from today on.": "Ha ho ya sa fumaneheng ho Elvanto ho tloha kajeno.",
     "Import from": "Kenya ho tswa ho",
-    "From Leave Manager": "Ho tswa ho Leave Manager",
+    "Elvanto": "Elvanto",
+    "Leave Manager": "Leave Manager",
+    "Unavailable dates": "Ho se fumanehe",
     "Import from Elvanto": "Kenya ho tswa Elvanto",
     "Bring your people and households (Elvanto’s “families”) across from Elvanto. Nothing is changed in Elvanto.": "Tlisa batho ba hao le malapa (“malapa” a Elvanto) ho tswa Elvanto. Ha ho letho le fetolwang ho Elvanto.",
     "Imported.": "Ho kentswe.",
@@ -5172,8 +5184,8 @@ I18n.add('st', {
     "New times or venues are added under Settings → Church Services.": "Dinako kapa dibaka tse ntjha di kenywa tlasa Disetting → Ditshebeletso tsa Kereke.",
     "Only this date changes. Nobody is sent a message, so please tell the people serving.": "Ho fetoha letsatsi lena feela. Ha ho motho ya romellwang molaetsa, kahoo ka kopo bolella ba sebeletsang.",
     "You can’t see who is serving, so no message goes from here. Please ask the church office to tell them.": "O ke ke wa bona hore ke mang ya sebeletsang, kahoo ha ho molaetsa o tswang mona. Ka kopo kopa ofisi ya kereke ho ba bolella.",
-    "Those you add can also set service dates (Rosters → Service dates).": "Bao o ba kenyang ba ka beha le matsatsi a ditshebeletso (Manane a tshebeletso → Matsatsi a ditshebeletso).",
-    "Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates.": "Disontaha le ditshebeletso tse ikgethang tse tlang di kenywa, di fetolwa mme di hlakolwa tlasa Manane a tshebeletso → Matsatsi a ditshebeletso.",
+    "Those you add can also set service dates (Rosters → Dates).": "Bao o ba kenyang ba ka beha le matsatsi a ditshebeletso (Manane a tshebeletso → Matsatsi).",
+    "Upcoming Sundays and special services are added, changed and cancelled under Rosters → Dates.": "Disontaha le ditshebeletso tse ikgethang tse tlang di kenywa, di fetolwa mme di hlakolwa tlasa Manane a tshebeletso → Matsatsi.",
     "A special service": "Tshebeletso e ikgethang",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Mohl. Labone le Halalelang, Labohlano le Molemo kapa Letsatsi la Keresemese. Kgetha e nngwe ya ditlhahiso (letsatsi le a tlatswa) kapa ngola ya hao.",
     "e.g. Good Friday": "mohl. Labohlano le Molemo",

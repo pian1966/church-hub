@@ -58,6 +58,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', seed(d => { d['rosterConfig/main'] = { draftsOn: true }; d['assignments/aSam'].state = 'published'; d['skills/p14_door'] = { personId: 'p14', positionId: 'door', frequency: 'monthly', times: [] }; d['assignments/aDraft'] = { serviceId: 'dBusy', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' }; }));
   await s.go('settings/services'); await s.page.waitForSelector('#st-dates');
   check(!!(await s.page.$('#sl-time')) && !(await s.page.$('#sv-slot')) && !(await s.page.$('#sp-name')), 'Settings → Church Services keeps the regular times; the dates have moved');
+  check((await s.text()).includes('changed and cancelled under Rosters → Dates.'), 'Settings says where the dates are now: Rosters → Dates');
   await s.page.click('#st-dates a'); await s.page.waitForSelector('.date-row');
   await press(s, 'dBusy', 'delsvc'); await s.page.waitForSelector('[data-act="rosters:delsvcgo"]'); await s.page.click('[data-act="rosters:delsvcgo"]'); await s.settle(); docs = await s.docsNow();
   check(!docs['services/dBusy'] && !docs['assignments/aSam'] && !docs['assignments/aDraft'], 'an Administrator can remove a date, with its roster, drafts too');

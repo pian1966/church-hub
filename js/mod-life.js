@@ -153,7 +153,7 @@
         '<label class="field">' + T('Address') + '<input id="lgd-addr" maxlength="200" value="' + esc(v.address || '') + '"><small>' + T('A map link is shown next to it, so people can find their way.') + '</small></label>' +
         '<p class="hint" id="lgd-warn" hidden>' + T('This address is shown to everyone who signs in. For a home, choose At the host’s home.') + '</p></div>' +
       (others.length ? '<fieldset class="field"><legend class="field-l">' + T('Co-leaders') + '</legend>' + others.map(function (id) { return '<label class="check"><input type="checkbox" class="lgd-co" value="' + esc(id) + '"' + (roleOf(g, id) === 'coleader' ? ' checked' : '') + '><span>' + esc(nm(id)) + '</span></label>'; }).join('') + '<small>' + T('They help the leaders. Only leaders can add and remove people.') + '</small></fieldset>' : '') +
-      '</div><div class="dlg-foot"><button class="btn primary save" data-act="life:savedetails" data-id="' + esc(g.id) + '">' + T('Done') + '</button></div>', T('When and where'));
+      '</div><div class="dlg-foot"><button class="btn main" data-act="life:savedetails" data-id="' + esc(g.id) + '">' + T('Done') + '</button></div>', T('When and where'));
     var warn = function () {   // under the address: it is shown to everyone who signs in, if the group is in Find a group
       var on = g.listed === true, other = (document.querySelector('input[name="lgd-where"]:checked') || {}).value === 'other';
       document.getElementById('lgd-warn').hidden = !(on && other && document.getElementById('lgd-addr').value.trim());
@@ -161,12 +161,16 @@
     document.getElementById('lgd-body').addEventListener('change', function (ev) { if (ev.target.name === 'lgd-where') document.getElementById('lgd-other').hidden = ev.target.value !== 'other'; warn(); });
     document.getElementById('lgd-addr').addEventListener('input', warn); warn();
   }
+  /** A group's own actions: up to three are icon buttons, four (an Administrator's or Pastor's) go behind ⋯. */
   function tools(g, canName, canDelete) {
-    return '<span class="cg-tools">' +
-      (canName ? '<button class="icon-btn ghost" data-act="life:rename" data-id="' + esc(g.id) + '" aria-label="' + esc(T('Rename {name}', { name: g.name })) + '" title="' + esc(T('Rename')) + '">' + H.icon(PEN, 16) + '</button>' +
-        '<button class="icon-btn ghost" data-act="life:details" data-id="' + esc(g.id) + '" aria-label="' + esc(T('When and where') + ': ' + g.name) + '" title="' + esc(T('When and where')) + '">' + H.icon('M12 21s-7-6.3-7-11a7 7 0 0 1 14 0c0 4.7-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', 16) + '</button>' : '') +
-      (window.Msg && (canName || canDelete) ? '<a class="icon-btn ghost" href="#/messages/send/life/' + esc(g.id) + '" aria-label="' + esc(T('Send the group a message')) + '" title="' + esc(T('Send the group a message')) + '">' + H.icon('M4 5h16v11H9l-5 4z', 16) + '</a>' : '') +
-      (canDelete ? '<button class="icon-btn ghost" data-act="life:delgroup" data-id="' + esc(g.id) + '" aria-label="' + esc(T('Delete {name}', { name: g.name })) + '" title="' + esc(T('Delete the group')) + '">' + H.icon(H.ICON.trash, 16) + '</button>' : '') + '</span>';
+    var id = ' data-id="' + esc(g.id) + '"', items = [];
+    if (canName) {
+      items.push('<button data-act="life:rename"' + id + ' aria-label="' + esc(T('Rename {name}', { name: g.name })) + '">' + H.icon(PEN, 16) + T('Rename') + '</button>');
+      items.push('<button data-act="life:details"' + id + ' aria-label="' + esc(T('When and where') + ': ' + g.name) + '">' + H.icon('M12 21s-7-6.3-7-11a7 7 0 0 1 14 0c0 4.7-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', 16) + T('When and where') + '</button>');
+    }
+    if (window.Msg && (canName || canDelete)) items.push('<a href="#/messages/send/life/' + esc(g.id) + '">' + H.icon('M4 5h16v11H9l-5 4z', 16) + T('Send the group a message') + '</a>');
+    if (canDelete) items.push('<button class="menu-danger" data-act="life:delgroup"' + id + ' aria-label="' + esc(T('Delete {name}', { name: g.name })) + '">' + H.icon(H.ICON.trash, 16) + T('Delete the group') + '</button>');
+    return '<span class="cg-tools">' + H.menu('⋯', items, 'row-menu', g.name) + '</span>';
   }
 
   /* ---------- this week's links: the meeting and the notes (js/studies.js; docs/COMMUNITY-PLAN.md part 4) ---------- */
@@ -176,7 +180,7 @@
   /** A link as a button: a known site shows its name; any other link shows its address and a gentle "check this link". */
   function linkBtn(url, label, icon, primary) {
     var a = Studies.about(url); if (!a.ok) return '';
-    return '<a class="btn' + (primary ? ' primary' : '') + ' small st-link" href="' + esc(a.url) + '" target="_blank" rel="noopener noreferrer">' + H.icon(icon, 16) + esc(label) + '</a>' +
+    return '<a class="btn' + (primary ? ' soft' : '') + ' small st-link" href="' + esc(a.url) + '" target="_blank" rel="noopener noreferrer">' + H.icon(icon, 16) + esc(label) + '</a>' +
       (a.site ? '' : '<small class="st-check muted">' + esc(a.host) + ' · ' + T('Check this link before you open it.') + '</small>');
   }
   /** "Wed 25 Nov · 19:00 · Romans 8" */
@@ -192,9 +196,9 @@
     if (!next && !past.length && !may) return '';
     var head = next ? '<div class="st-next"><b>' + T(Studies.state(next, now) === 'later' ? 'Next study' : 'Today') + '</b> <span class="muted small">' + studyWhen(next) + '</span>' +
         (next.open ? ' <span class="tag">' + T('Open to everyone') + '</span>' : '') + (next.showFrom && next.showFrom > now ? ' <span class="tag grey">' + esc(T('Goes out {when}', { when: H.fmt(LeaveCore.iso(new Date(next.showFrom))) + ' ' + new Date(next.showFrom).toTimeString().slice(0, 5) })) + '</span>' : '') +
-        studyLinks(next, now) + (may ? '<div class="btns"><button class="btn small ghost" data-act="life:post" data-g="' + esc(g.id) + '" data-id="' + esc(next.id) + '">' + H.icon(PEN, 14) + T('Change') + '</button></div>' : '') + '</div>'
+        studyLinks(next, now) + (may ? '<div class="btns"><button class="btn small quiet" data-act="life:post" data-g="' + esc(g.id) + '" data-id="' + esc(next.id) + '">' + H.icon(PEN, 14) + T('Change') + '</button></div>' : '') + '</div>'
       : may ? '<p class="muted small" style="margin:0 0 8px">' + T('Post the meeting link and the notes, and the group gets them in Messages.') + '</p>' : '';
-    var btn = may ? '<div class="btns"><button class="btn primary small" data-act="life:post" data-g="' + esc(g.id) + '">' + H.icon(VIDEO, 16) + T(next ? 'Post another week' : 'Post this week’s links') + '</button></div>' : '';
+    var btn = may ? '<div class="btns"><button class="btn soft small" data-act="life:post" data-g="' + esc(g.id) + '">' + H.icon(VIDEO, 16) + T(next ? 'Post another week' : 'Post this week’s links') + '</button></div>' : '';
     var old = past.length ? '<details class="st-past"><summary>' + esc(T('Past studies ({n})', { n: past.length })) + '</summary><div class="list">' + past.slice(0, 26).map(function (st) {
       return '<div class="item"><span class="grow"><b>' + esc(H.fmt(st.date, true)) + '</b><small>' + esc(st.topic || '') + '</small></span>' + (st.notes ? linkBtn(st.notes, T('Notes'), NOTES, false) : '') +
         (may ? '<button class="icon-btn ghost" data-act="life:delstudy" data-id="' + esc(st.id) + '" aria-label="' + esc(T('Delete')) + '" title="' + esc(T('Delete')) + '">' + H.icon(H.ICON.trash, 14) + '</button>' : '') + '</div>';
@@ -219,7 +223,7 @@
         '<label class="check"><input type="radio" name="st-when" value="day"><span>' + T('On the day, at') + ' <input id="st-at" type="time" value="' + sendAt + '" style="width:auto;display:inline-block;margin-left:6px"></span></label>' +
         '<small>' + T('The message waits in Messages until then. Everyone in the group gets it, with Join the meeting and Open the notes.') + '</small></fieldset>') +
       (waits ? '<p class="hint">' + T('The group gets the message on the day; your changes go with it.') + '</p>' : st ? '<p class="hint">' + T('The message the group already has shows the new links.') + '</p>' : '') +
-      '<p id="st-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="life:savepost" data-g="' + esc(g.id) + '"' + (st ? ' data-id="' + esc(st.id) + '"' : '') + '>' + T(st ? 'Save' : 'Send') + '</button></div>', T('Post this week’s links'));
+      '<p id="st-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="life:savepost" data-g="' + esc(g.id) + '"' + (st ? ' data-id="' + esc(st.id) + '"' : '') + '>' + T(st ? 'Save' : 'Send') + '</button></div>', T('Post this week’s links'));
     var body = document.getElementById('st-body'), show = function (id, base) {
       var e = document.getElementById(id), v = e.value.trim(), k = document.getElementById(id + '-k'), a = Studies.about(v);
       if (!v) { k.textContent = base; k.className = ''; return; }
@@ -303,7 +307,7 @@
       } else {
         if (a && a.status === 'notnow') state = '<p class="note info lf-answer" style="margin:8px 0 0">' + esc(a.reply || T(NOT_NOW)) + '</p>';
         if (kid) state += '<p class="muted small" style="margin:8px 0 0">' + T('Ask a parent, or the church office, about joining.') + '</p>';
-        else btn = '<button class="btn primary small" data-act="life:askjoin" data-g="' + esc(id) + '">' + T('Ask to join') + '</button>';
+        else btn = '<button class="btn soft small" data-act="life:askjoin" data-g="' + esc(id) + '">' + T('Ask to join') + '</button>';
       }
     }
     return '<div class="lf-card" data-g="' + esc(id) + '"><b data-own-words>' + esc(g.name || '') + '</b>' + (inIt ? ' <span class="tag ok">' + T('You’re in this group') + '</span>' : '') +
@@ -327,7 +331,7 @@
   function askRow(a, withGroup) {
     return '<div class="item lf-ask" data-id="' + esc(a.id) + '" style="align-items:flex-start;flex-wrap:wrap"><span class="grow"><b>' + esc(a.name || T('Someone')) + '</b>' +
       '<small>' + (withGroup ? '<span data-own-words>' + esc(groupName(a.groupId)) + '</span> · ' : '') + esc(askDate(a)) + '</small>' + (a.note ? '<small class="lf-note">“' + esc(a.note) + '”</small>' : '') + '</span>' +
-      (a.canAnswer ? '<span class="btns"><button class="btn primary small" data-act="life:askadd" data-id="' + esc(a.id) + '">' + T('Add to the group') + '</button><button class="btn small" data-act="life:asknotnow" data-id="' + esc(a.id) + '">' + T('Not now…') + '</button></span>' : '') + '</div>';
+      (a.canAnswer ? '<span class="btns"><button class="btn soft small" data-act="life:askadd" data-id="' + esc(a.id) + '">' + T('Add to the group') + '</button><button class="btn small" data-act="life:asknotnow" data-id="' + esc(a.id) + '">' + T('Not now…') + '</button></span>' : '') + '</div>';
   }
   /** On a group's panel: the people asking to join it (its leaders, Administrators and Pastors). */
   function asksBlock(g) {
@@ -355,14 +359,14 @@
   function askDialog(gid) {
     var g = S.lifeList()[gid]; if (!g || !me()) return;
     H.modal(H.dialogHead(T('Ask to join'), g.name) + '<div class="dlg-body"><label class="field">' + T('A short note for the group’s leaders') + '<textarea id="aj-note" rows="3" maxlength="300"></textarea><small>' + T('The group’s leaders and the church office will read this.') + '</small></label>' +
-      '<p id="aj-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="life:asksend" data-g="' + esc(gid) + '">' + T('Send') + '</button></div>', T('Ask to join'));
+      '<p id="aj-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="life:asksend" data-g="' + esc(gid) + '">' + T('Send') + '</button></div>', T('Ask to join'));
     var n = document.getElementById('aj-note'); if (n) n.focus();
   }
   /** Not now…: a kind sentence ready to change, then Send. */
   function notNowDialog(id) {
     var a = S.lifeAsks().filter(function (x) { return x.id === id; })[0]; if (!a || !a.canAnswer) return;
     H.modal(H.dialogHead(T('Not now'), a.name || '') + '<div class="dlg-body"><label class="field">' + T('Your reply') + '<textarea id="nn-reply" rows="4" maxlength="300">' + esc(T(NOT_NOW)) + '</textarea></label>' +
-      '<p id="nn-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="life:asknotnowsend" data-id="' + esc(id) + '">' + T('Send') + '</button></div>', T('Not now'));
+      '<p id="nn-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="life:asknotnowsend" data-id="' + esc(id) + '">' + T('Send') + '</button></div>', T('Not now'));
     var r = document.getElementById('nn-reply'); if (r) r.focus();
   }
   /** On Me: the answer to a request, as an answer to an offer to serve is shown – with OK to put it away. */
@@ -436,8 +440,8 @@
   function managerPage() {
     var gs = groups(), inAny = {}, finder = window.CareUI && CareUI.finder;
     gs.forEach(function (g) { (g.memberIds || []).forEach(function (m) { (inAny[m] = inAny[m] || []).push(g.name); }); });
-    return '<div class="page-head"><div><h1>' + T('Midweek Groups') + '</h1><p class="lead">' + T('Bible studies, life groups, Connect Groups and other Midweek Groups. A person can be in more than one. Members see each other’s photo, phone, email, address and birthday if they are in the church directory. Group leaders can name their group and add and remove members.') + '</p></div></div>' +
-      openPanel(me()) + officePanel() + findPanel(me()) + '<section class="panel"><h2>' + T('Add a Midweek Group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="lg-new" placeholder="' + esc(T('e.g. Tuesday Bible study')) + '"></label><button class="btn primary" data-act="life:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' +
+    return '<div class="page-head"><div><h1>' + T('Midweek Groups') + '</h1><p class="lead">' + T('Bible studies, life groups, Connect Groups and other Midweek Groups.') + '</p></div></div>' +
+      openPanel(me()) + officePanel() + (gs.length || findHasCards() ? findPanel(me()) : '') + '<section class="panel"><h2>' + T('Add a Midweek Group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="lg-new" placeholder="' + esc(T('e.g. Tuesday Bible study')) + '"></label><button class="btn soft" data-act="life:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' +
       (gs.length ? '<div class="grid2">' + gs.map(function (g) {
         var ms = (g.memberIds || []).map(function (id) { return S.get('people', id) || { id: id, firstName: (g.names || {})[id] || T('Someone'), lastName: '' }; }).sort(function (a, b) {
           var la = Care.isLeader(g, a.id) ? 0 : 1, lb = Care.isLeader(g, b.id) ? 0 : 1; return la - lb || H.name(a).localeCompare(H.name(b)); });
@@ -551,7 +555,7 @@
       rename: function (el) {
         var g = S.get('lifeGroups', el.dataset.id); if (!g || !(manager() || leaderOf(g.id))) return;
         H.modal(H.dialogHead(T('Rename {name}', { name: g.name })) + '<div class="dlg-body"><label class="field req">' + T('Name') + '<input id="lg-name" maxlength="80" value="' + esc(g.name) + '"></label></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="life:saverename" data-id="' + esc(g.id) + '">' + T('Save') + '</button></div>', T('Rename'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="life:saverename" data-id="' + esc(g.id) + '">' + T('Save') + '</button></div>', T('Rename'));
         var i = document.getElementById('lg-name'); if (i) { i.focus(); i.select(); }
       },
       saverename: function (el) {

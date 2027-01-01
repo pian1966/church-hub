@@ -10,7 +10,7 @@ module.exports = async function (ctx) {
 
   const s = await session('sipho.dlamini@example.com', seed);
   await s.page.setViewportSize({ width: 390, height: 844 });
-  await s.go('petty'); await s.page.click('.pc-acts [data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
+  await s.go('petty'); await s.page.click('.pc-head details.menu > summary'); await s.page.click('.pc-head [data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
   await s.page.click('[data-act="petty:tinform"][data-id="pt1"]'); await s.page.waitForSelector('#pt-name');
 
   // The required-boxes key, the form's own fields and their tips

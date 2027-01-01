@@ -654,10 +654,13 @@ html[data-mode=dark] .update-dot { color: #2A2112; }
 details.sub { margin: 12px 0 4px; border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; }
 details.sub > summary { cursor: pointer; font-weight: 600; color: var(--accent-ink); }
 details.sub[open] > summary { margin-bottom: 8px; }
+#about-speed { padding-top: var(--s1); padding-bottom: var(--s1); }
+#about-speed > summary { min-height: 36px; padding: 7px 0; box-sizing: border-box; }
 /* Care group cards: carers and members folded, so many groups fit on one page */
-details.cg-fold { margin: 8px 0 0; padding: 6px 12px; }
-details.cg-fold > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.cg-fold { margin: 8px 0 0; padding: 0 12px; }
+details.cg-fold > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 36px; }
 details.cg-fold[open] > summary { white-space: normal; }
+details.cg-fold[open] { padding-bottom: 8px; }
 .cg-names { font-weight: 400; }
 
 /* Care groups: type part of a name to find someone to add */
@@ -704,9 +707,9 @@ label.field:has(.find-sel), :has(> .find-sel) { position: relative; }
 .cg-head > .grow { min-width: 0; overflow-wrap: anywhere; }
 .cg-head > .grow .small { display: block; margin-top: 2px; }
 .cg-tools { display: flex; gap: 0; flex: 0 0 auto; margin: -4px -6px 0 0; }
-.cg-tools .icon-btn { width: 32px; height: 32px; border-radius: 8px; }
+.cg-tools .icon-btn { width: 36px; height: 36px; border-radius: var(--r-sm); }
 /* Care groups: the carer star beside each member – faint until hovered, filled for a carer */
-.icon-btn.cg-lead { width: 32px; height: 32px; border-radius: 8px; color: var(--muted); opacity: .4; transition: opacity .15s, color .15s; }
+.icon-btn.cg-lead { width: 36px; height: 36px; border-radius: var(--r-sm); color: var(--muted); opacity: .4; transition: opacity .15s, color .15s; }
 .item:hover .icon-btn.cg-lead, .icon-btn.cg-lead:focus-visible { opacity: 1; }
 .icon-btn.cg-lead:hover { color: var(--ok); }
 .icon-btn.cg-lead.on { color: var(--ok); opacity: 1; }
@@ -1132,9 +1135,9 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .bro-design { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
 .bro-design .bro-l { font-weight: 600; font-size: .9rem; color: var(--muted); }
 .bro-design select { max-width: 260px; }
-.bro-sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-strong); background: var(--c); cursor: pointer; padding: 0; }
+.bro-sw { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-strong); background: var(--c); cursor: pointer; padding: 0; }
 .bro-sw.on { box-shadow: 0 0 0 3px var(--ink); }
-.bro-pick input { width: 34px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: none; cursor: pointer; }
+.bro-pick input { width: 36px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: none; cursor: pointer; }
 .bro-design .bro-l + select, .bro-pick { margin-right: 6px; }
 /* The QR code for the partnership form (People → Partnership applications, and the Invite window) */
 .qr-box { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -1458,19 +1461,24 @@ details.unfold > :not(summary) { animation: unfold .26s var(--ease-out) both; }
 }
 
 /* Holy Communion: the chip under each date in the roster, the panel under Rosters → Services */
-.comm-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 9px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.comm-chip.on { border: 1px solid #C2414F; background: #FBE6E8; color: #8A1D2C; }
+/* 36px to tap, 23px to look at and to lay out: the pill is drawn inside (::before) and the margins give the rest back */
+.comm-chip { position: relative; z-index: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin: -.65px 0 -6.65px; padding: 2px 9px; border: 1px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.comm-chip::before { content: ""; position: absolute; inset: 5.65px -1px; z-index: -1; border: 1px dashed var(--line); border-radius: var(--r-full); }
+.comm-chip.on { color: #8A1D2C; }
+.comm-chip.on::before { border: 1px solid #C2414F; background: #FBE6E8; }
 .comm-chip[disabled] { cursor: default; }
-.comm-chip:not([disabled]):hover { border-color: #C2414F; }
+.comm-chip:not([disabled]):hover::before { border-color: #C2414F; }
+.matrix .row-menu .act-ic { width: 36px; height: 36px; min-height: 36px; margin: -1px; }
 .comm-panel h2 { display: flex; align-items: center; gap: 8px; }
 .comm-next { margin: 12px 0 0; font-weight: 600; color: var(--svc-ink, var(--ink)); }
 .comm-roles { margin-top: 10px; }
 .comm-roles summary { min-height: 40px; padding: 10px 0; box-sizing: border-box; cursor: pointer; color: var(--muted); font-size: 13.5px; }
 .comm-mark { display: inline-flex; color: #C2414F; margin-left: 2px; }
-html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border-color: #C2414F; }
+html[data-mode=dark] .comm-chip.on { color: #F4B9C0; }
+html[data-mode=dark] .comm-chip.on::before { background: #4A1F26; border-color: #C2414F; }
 
 /* ---------- Subscription: a coffee a month, and the prayer circle (js/mod-support.js) ---------- */
-.sp-tabs { margin-bottom: 20px; }
+.sp-tabs { margin-bottom: var(--s4); }
 .sp-hero { display: grid; grid-template-columns: 170px 1fr; gap: 26px; align-items: center; padding: 26px 30px; margin-bottom: 26px; border-radius: 22px; color: #3B2414;
   background: radial-gradient(120% 140% at 0% 0%, #FFF8EE 0%, #F6E6D2 55%, #EBCFAE 100%); border: 1px solid #EAD6BD; box-shadow: var(--shadow); position: relative; overflow: hidden; }
 .sp-hero::after { content: ''; position: absolute; right: -60px; bottom: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55), transparent 70%); pointer-events: none; }
@@ -1498,7 +1506,7 @@ html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border
 .sp-cup.on .cup-art { transform: rotate(-14deg) scale(1.06); }
 .sp-cup b { font-size: 14.5px; } .sp-cup small { color: var(--muted); font-size: 12px; line-height: 1.3; min-height: 2.6em; }
 .sp-price { margin-top: 4px; font-weight: 700; font-size: 16px; color: var(--accent-ink); }
-.sp-world { margin-top: 12px; } .sp-world summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--accent-ink); }
+.sp-world { margin-top: 12px; } .sp-world summary { min-height: 36px; padding: var(--s2) 0; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--accent-ink); }
 .sp-table-wrap { overflow-x: auto; margin-top: 10px; }
 .sp-table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border-radius: 12px; overflow: hidden; }
 .sp-table th, .sp-table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line-2); } .sp-table th { font-size: 12.5px; color: var(--muted); }
@@ -1558,7 +1566,7 @@ html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border
 .sp-month { margin-bottom: 22px; } .sp-month-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 14px; } .sp-month-foot p { margin: 0; color: var(--muted); max-width: 60ch; }
 p.sp-amen { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ok); font-weight: 600; }   /* the small line after "We've prayed for them" (p, so that .sp-month-foot p does not grey it); the thank-you panel is "sp-amen-panel" */
 .sp-office { margin-bottom: 18px; } .sp-office .pcard { max-width: 420px; } .sp-reg { margin: 0 0 14px; padding-left: 20px; overflow-wrap: anywhere; }
-.sp-pray-grid { margin-bottom: 18px; } .sp-all summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
+.sp-pray-grid { margin-bottom: 18px; } .sp-all summary { min-height: 36px; padding: var(--s2) 0; cursor: pointer; font-weight: 600; margin-bottom: var(--s1); }
 .sp-home .sp-home-h { display: flex; align-items: center; gap: 8px; color: #6D3FC0; margin-bottom: 10px; } .sp-home .sp-home-h h2 { margin: 0; color: var(--ink); }
 .sp-home .pcard { box-shadow: none; } .sp-home .pcard .pc-pic { aspect-ratio: 21 / 9; } .sp-home .btns { margin-top: 12px; }
 .sp-nudge { border-left: 4px solid #F5B53B; margin-bottom: 18px; } .sp-nudge .sp-home-h { display: flex; align-items: center; gap: 8px; color: #6D3FC0; margin-bottom: 6px; } .sp-nudge .sp-home-h h2 { margin: 0; color: var(--ink); } .sp-nudge p { margin: 0 0 12px; max-width: 64ch; } .sp-onoff .hint { margin: 8px 0 0; }
@@ -1570,7 +1578,7 @@ p.sp-amen { display: inline-flex; align-items: center; gap: 6px; margin: 0; colo
 .sp-photo p { margin: 2px 0 8px; } .sp-photo .pc-ph svg { width: 40px; height: 40px; }
 /* our past prayer cards: folded; a warm line of earlier cards, each marked with a small flame */
 .sp-past { margin-top: 22px; }
-.sp-past > summary { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; list-style: none; color: #B9770E; }
+.sp-past > summary { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; list-style: none; color: #B9770E; }
 .sp-past > summary::-webkit-details-marker { display: none; }
 .sp-past > summary h2 { margin: 0; flex: 1; font-size: 17px; color: var(--ink); }
 .sp-past > summary::after { content: ''; width: 8px; height: 8px; margin-right: 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -1750,11 +1758,11 @@ button.appcard.ar-folder { font: inherit; text-align: left; cursor: pointer; ali
 .st-next { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #3E7D5A 8%, var(--surface)); border: 1px solid color-mix(in srgb, #3E7D5A 18%, var(--line)); margin-bottom: 8px; }
 .st-next .btns { margin-top: 8px; }
 .st-links { flex-wrap: wrap; align-items: center; }
-.st-links .btn.primary { animation: st-glow 2s ease-in-out infinite; }
+.st-links .btn.soft { animation: st-glow 2s ease-in-out infinite; }
 @keyframes st-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, #3E7D5A 35%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
-@media (prefers-reduced-motion: reduce) { .st-links .btn.primary { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st-links .btn.soft { animation: none; } }
 .st-check { display: block; width: 100%; font-size: 12px; }
-.st-past summary { cursor: pointer; font-weight: 600; font-size: 14px; margin: 6px 0; }
+.st-past summary { cursor: pointer; font-weight: 600; font-size: 14px; line-height: 36px; }
 .st-home { background: linear-gradient(135deg, color-mix(in srgb, #3E7D5A 14%, var(--surface)), var(--surface) 70%); border-color: color-mix(in srgb, #3E7D5A 25%, var(--line)); }
 .st-home .btns { margin-top: 10px; }
 .st-open { margin: 6px 0 10px; }
@@ -2140,17 +2148,24 @@ details.menu > summary::-webkit-details-marker { display: none; }
 .rm-eg li { margin: 3px 0; }
 #sms-rec > summary { cursor: pointer; }
 
-/* ---------- Leave → Settings: every card has its own soft tint, an icon heading, and the same boxes, rows and buttons (js/mod-leave.js) ----------
+/* ---------- Leave → Settings: a row a section, one open at a time, each with its own soft tint, and the same boxes, rows and buttons (js/mod-leave.js) ----------
  * The tints are made from one hue per card mixed into the page's own surface, so they follow Light and Dark. Boxes sit on a lighter surface than the card. */
 .ls-card { --tone: var(--accent); --ls-card: color-mix(in srgb, var(--tone) 11%, var(--surface)); --ls-row: color-mix(in srgb, var(--tone) 5%, var(--surface)); --ls-field: var(--surface);
   --ls-ink: color-mix(in srgb, var(--tone) 45%, var(--ink));
-  background: var(--ls-card); border-color: color-mix(in srgb, var(--tone) 30%, var(--line)); padding: 16px; min-width: 0; }
+  background: var(--ls-card); border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line)); border-radius: var(--r-lg); min-width: 0; }
 .ls-general { --tone: #3F8F63; } .ls-terms { --tone: #3B78B8; } .ls-cats { --tone: #B9801F; } .ls-rules { --tone: #8352B5; } .ls-kinds { --tone: #BF4F6E; } .ls-hols { --tone: #2E8E8E; }
 html[data-mode=dark] .ls-card { --ls-card: color-mix(in srgb, var(--tone) 14%, var(--surface)); --ls-row: color-mix(in srgb, var(--tone) 8%, var(--surface)); --ls-field: color-mix(in srgb, var(--ls-card) 88%, #fff); --ls-ink: color-mix(in srgb, var(--tone) 50%, var(--ink)); }
-.grid2.ls-grid2 > .ls-card + .ls-card { margin-top: 0; } .ls-wide { grid-column: 1 / -1; }
-.ls-head { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; }
+.ls-list { display: flex; flex-direction: column; gap: var(--s2); max-width: 860px; }
+.ls-sec > summary { display: flex; align-items: center; gap: var(--s3); min-height: 60px; padding: var(--s2) var(--s4); box-sizing: border-box; list-style: none; cursor: pointer; border-radius: var(--r-lg); }
+.ls-sec > summary::-webkit-details-marker { display: none; }
+.ls-sec > summary .grow { min-width: 0; overflow-wrap: anywhere; }
+.ls-sec > summary b { display: block; color: var(--ls-ink); font-size: var(--t-body); font-weight: 600; line-height: 1.3; }
+.ls-sec > summary small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--t-sm); }
+.ls-sec[open] > summary .setup-go { transform: rotate(90deg); }
+.ls-body { padding: var(--s2) var(--s4) var(--s4); }
+.ls-intro { display: flex; align-items: flex-start; gap: var(--s3); margin: 0 0 var(--s3); }
+.ls-intro .ls-lead { flex: 1; min-width: 0; margin: 0; }
 .ls-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--ls-ink); background: color-mix(in srgb, var(--tone) 20%, var(--surface)); }
-.ls-ht { flex: 1; min-width: 0; } .ls-card .ls-ht h2 { margin: 0; color: var(--ls-ink); font-size: 18px; line-height: 1.25; }
 .ls-lead { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
 .icon-btn.ls-i { flex: none; width: 40px; height: 40px; color: var(--muted); }
 /* the same boxes everywhere: 44px high, one corner radius, one label style */
@@ -2210,7 +2225,14 @@ html[data-mode=dark] .ls-card { --ls-card: color-mix(in srgb, var(--tone) 14%, v
 .ls-review { margin: 0 0 12px; padding: 10px; border: 1px dashed color-mix(in srgb, var(--tone) 55%, var(--line-strong)); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ls-review .ls-calm { margin: 0; }
 html[data-mode=dark] .ls-card .field input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field select { background-color: var(--ls-field); }
-.ls-hols > .link { margin-top: 12px; }
+.ls-hols .ls-body > .link { min-height: 36px; margin-top: var(--s3); }
+.ls-hols .note .btn { max-width: 100%; white-space: normal; text-align: center; }   /* a long name in another language wraps */
+/* Leave: one person's page starts high enough on a phone */
+@media (max-width: 700px) { .page-head.lv-staff-head.slim > .row .av { --s: 36px !important; } }
+/* Leave: tabs, and the long buttons (a name in another language wraps instead of sticking out) */
+.lv-tabs { margin-bottom: var(--s4); }
+@media (max-width: 700px) { nav.seg.lv-tabs > a { padding-inline: var(--s1); font-size: var(--t-sm); } }   /* four tabs on one row of a phone */
+.lv-team-btns .btn, .ls-body .btn.ls-add { max-width: 100%; white-space: normal; text-align: center; }
 .ls-card .find-box .find-in { background: var(--ls-field); border-radius: 10px; }
 html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .date-typed input.date-text:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field .date-cal { background-color: var(--ls-field); }
 

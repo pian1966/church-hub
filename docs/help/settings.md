@@ -159,7 +159,7 @@ Go: settings
 - **Membership renewal letter**: the subject and the letter, with {firstName}, {year} and {church}.
 - **Weekly notices**: the title (with {date}), the words above and below, and the headings, one on each line.
 
-These are the words only. Send the renewal letter from **People → ☰ → Membership renewal**, and the notices from **People → ☰ → Email a group → This week's notices**.
+These are the words only. Send the renewal letter from **People → ☰ → Membership renewal**, and the notices from **People → ☰ → Email a group → Notices**.
 **Name badges** has **Badge layout**, and the birthday, anniversary and welcome emails are below the cards.
 
 ## How do I bring people across from my old church management system?
@@ -176,7 +176,7 @@ doubling them. If it went wrong, remove everyone brought in and import again. No
 For: Administrators
 Go: import
 
-**Import → From Leave Manager**: in the Google Sheet use **File → Download → Microsoft Excel (.xlsx)**, then choose that file.
+**Import → Leave Manager**: in the Google Sheet use **File → Download → Microsoft Excel (.xlsx)**, then choose that file.
 Match staff to people, check the balances in the preview, and import. Running it again updates rather than doubles, so you
 can trial it and import again at switch-over.
 

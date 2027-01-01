@@ -135,6 +135,7 @@ I18n.rows([
   ['This file can’t be sent. It may be bigger than 3 MB.', 'Hierdie lêer kan nie gestuur word nie. Dit is dalk groter as 3 MB.', 'Leli fayela alikwazi ukuthunyelwa. Kungenzeka likhulu kuno-3 MB.', 'Le fayile ayinakuthunyelwa. Isenokuba inkulu kune-3 MB.'],   // zu, xh: needs a fluent speaker
   ['This week’s notices', 'Hierdie week se kennisgewings', 'Izaziso zaleli sonto', 'Izaziso zale veki'],   // zu, xh: needs a fluent speaker
   ['Follow up a message', 'Volg ’n boodskap op', 'Landelela umlayezo', 'Landela umyalezo'],   // zu, xh: needs a fluent speaker
+  ['Follow up', 'Volg op', 'Landelela', 'Landela'],   // zu, xh: needs a fluent speaker
   ['Notices were already sent today.', 'Kennisgewings is reeds vandag gestuur.', 'Izaziso sezithunyelwe namuhla.', 'Izaziso sele zithunyelwe namhlanje.'],   // zu, xh: needs a fluent speaker
   ['Change the title, headings or standing words', 'Verander die titel, opskrifte of vaste woorde', 'Shintsha isihloko, izihlokwana noma amazwi ahlala njalo', 'Tshintsha isihloko, iintloko okanye amagama ahlala ehleli'],   // zu, xh: needs a fluent speaker
   ['{n} get them by email, {m} as a Message.', '{n} kry dit per e-pos, {m} as ’n Boodskap.', '{n} bazithola nge-imeyili, {m} njengoMlayezo.', '{n} bazifumana nge-imeyile, {m} njengoMyalezo.'],   // zu, xh: needs a fluent speaker

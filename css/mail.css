@@ -27,4 +27,4 @@
 .ar-notices h3 { margin: 0; }
 .ar-notices p.muted { margin: 2px 0 8px; }
 .ar-notices details { margin-top: 10px; }
-#em-page { margin-top: 12px; }
+#em-page { margin-top: var(--s4); }

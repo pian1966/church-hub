@@ -2191,6 +2191,7 @@ I18n.add('st', {
     "Look under Sent": "Sheba tlasa Tse rometsweng",   // needs a fluent speaker
     "This week’s notices": "Ditsebiso tsa beke ena",   // needs a fluent speaker
     "Follow up a message": "Latela molaetsa",   // needs a fluent speaker
+    "Follow up": "Latela",   // needs a fluent speaker
     "Notices were already sent today.": "Ditsebiso di se di romelletswe kajeno.",   // needs a fluent speaker
     "Change the title, headings or standing words": "Fetola sehlooho, dihloohwana kapa mantswe a dulang a le teng",   // needs a fluent speaker
     "{n} get them by email, {m} as a Message.": "{n} ba di fumana ka imeile, {m} e le Molaetsa.",   // needs a fluent speaker

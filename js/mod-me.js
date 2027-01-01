@@ -574,20 +574,23 @@
     var d = document.getElementById('mo-until');
     if (d) d.addEventListener('input', function () { rest.date = d.value; document.getElementById('mo-say').textContent = restSay(); });
   }
-  /** Once, after a break: the other positions they serve in that aren't on a break. */
-  function othersToRest(positionId) {
+  /** Once, after a break: the other positions they serve in that aren't on a break. After a break from one service (slot), only the positions
+   *  they serve in at that service. */
+  function othersToRest(positionId, slot) {
     var td = day(), seen = {};
     return mySkills().filter(function (k) {
       if (k.positionId === positionId || seen[k.positionId]) return false; seen[k.positionId] = true;
-      return !oldBreak(k) && !RosterCore.onBreak(k, pos(k.positionId), td);
+      if (oldBreak(k) || RosterCore.onBreak(k, pos(k.positionId), td)) return false;
+      return !slot || (Serving.choice(k, pos(k.positionId), S.settings(), td).served.indexOf(slot) >= 0 && RosterCore.freqAt(k, slot, td) !== 'break');
     }).map(function (k) { return k.positionId; });
   }
-  var also = null;   // { pids, until }
-  function alsoWindow(positionId, until) {
-    var pids = othersToRest(positionId); if (!pids.length) return;
-    also = { pids: pids, until: until };
-    var names = pids.map(function (id) { return pos(id).name; }).join(', '), title = T('Take a break from {other} too?', { other: names });
-    var n = pids.reduce(function (sum, id) { return sum + published(id, '', until); }, 0);
+  var also = null;   // { pids, slot ('' = all of each position), until }
+  function alsoWindow(positionId, slot, until) {
+    var pids = othersToRest(positionId, slot); if (!pids.length) return;
+    also = { pids: pids, slot: slot, until: until };
+    var names = pids.map(function (id) { return pos(id).name; }).join(', ');
+    var title = slot ? T('Take a break from {other} at the {service} service too?', { other: names, service: slotName(slot) }) : T('Take a break from all of {other} too?', { other: names });
+    var n = pids.reduce(function (sum, id) { return sum + published(id, slot, until); }, 0);
     H.modal(H.dialogHead(title) + '<div class="dlg-body sc-win"><p>' + esc((until ? T('The same break, until {date}.', { date: fmtDay(until) }) : T('The same break, until you say.')) + (n ? ' ' + staysLine(n) : '')) + '</p>' + ERR + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('No, thank you') + '</button><button class="btn main" data-act="me:restalso">' + T('Yes, take a break') + '</button></div>', title);
   }
@@ -674,14 +677,14 @@
       },
       restgo: function (el) {
         if (!rest || !record(rest.pid)) return;
-        var until = restUntil(), pid = rest.pid;
+        var until = restUntil(), pid = rest.pid, slot = rest.slot;
         if (rest.len === 'date' && (!until || until < day())) return problem(T('Please choose a day from today on.'));
-        run(el, S.takeBreak(pid, rest.slot, until), function (r) { if (r.how === 'saved') alsoWindow(pid, until); });
+        run(el, S.takeBreak(pid, slot, until), function (r) { if (r.how === 'saved') alsoWindow(pid, slot, until); });
       },
       restalso: function (el) {
         if (!also) return;
-        var list = also.pids, until = also.until;
-        run(el, list.reduce(function (before, id) { return before.then(function () { return S.takeBreak(id, '', until); }); }, Promise.resolve()).then(function () { return { how: 'saved' }; }));
+        var list = also.pids, slot = also.slot, until = also.until;
+        run(el, list.reduce(function (before, id) { return before.then(function () { return S.takeBreak(id, slot, until); }); }, Promise.resolve()).then(function () { return { how: 'saved' }; }));
       },
       stop: function (el) { stopWindow(el.dataset.p); },
       stopgo: function (el) { run(el, S.stopServing(el.dataset.p)); },
@@ -697,9 +700,13 @@
         list.forEach(function (a) { var c = JSON.parse(JSON.stringify(a)); c.status = 'accepted'; S.put('assignments', c, 'Accepted a serving turn'); });
         H.render(); H.toast(T('Thank you!'));
       },
-      withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render(); },
+      withdraw: function (el) {
+        var o = S.get('serveOffers', el.dataset.id), waiting = !!o && o.status === 'waiting';   // not the OK that closes a "Not now"
+        S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render();
+        if (waiting) H.toast(T('Your request is taken back.'));
+      },
       stillyes: function (el) { var b = S.get('blockouts', el.dataset.id); if (b) S.pref(stillKey(b), H.today()); H.render(); H.toast(T('Saved')); },
-      stillremove: function (el) { if (!H.confirmBtn(el, T('Click again to remove'))) return; S.remove('blockouts', el.dataset.id, 'Removed away dates'); H.render(); },
+      stillremove: function (el) { if (!H.confirmBtn(el, T('Tap again to remove'))) return; S.remove('blockouts', el.dataset.id, 'Removed away dates'); H.render(); },
       pushon: function (el) { PushUI.meActions.pushon(el); }, pushoff: function (el) { PushUI.meActions.pushoff(el); }, pushkind: function (el) { PushUI.meActions.pushkind(el); },
       remindemail: function (el) { remindSave({ email: el.dataset.v === 'on' }); },
       remindsms: function (el) { remindSave({ sms: el.dataset.v === 'on' }); }

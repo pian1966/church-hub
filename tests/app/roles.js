@@ -460,7 +460,8 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-k="slot"][data-v="10:00"]'); await s.page.click('#modal [data-k="len"][data-v="date"]'); await s.page.fill('#mo-until', until);
   await s.page.click('#modal [data-act="me:restgo"]'); await done();
   check(JSON.stringify(docs['skills/kp14prayer'].pause) === JSON.stringify({ '10:00': until }), 'a break from just one service, with a last day, starts at once');
-  check((await s.page.textContent('#modal h2')).startsWith('Take a break from') && /Guitar/.test(await s.page.textContent('#modal h2')), '…and they are asked once about their other positions');
+  const too = await s.page.textContent('#modal h2');
+  check(too.startsWith('Take a break from') && /Reading/.test(too) && !/Guitar/.test(too) && /at the 10am service too\?/.test(too), '…and they are asked once about their other positions at that service: Reading, not Guitar, which is at 5pm only');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   await s.go('me/serve');
   check(/Taking a break from 10am until /.test(await lineOf('prayer')), 'the break shows in plain words with its last day');

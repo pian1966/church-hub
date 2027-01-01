@@ -23,6 +23,17 @@ module.exports = async function (ctx) {
   check(Object.keys(docs).some(k => /^history\//.test(k) && docs[k].kind === 'restore' && docs[k].rid === 'p15'), '… and the history says it was put back');
   check(Object.keys(docs).some(k => /^audit\//.test(k) && /^Undid a change/.test(docs[k].action)), '… and it is in the audit log');
 
+  // The bar never lies over an open window's buttons: it waits until the window closes, and its time counts only while it can be tapped
+  await s.page.click('[data-act="people:edit"]'); await fillHome(s); await s.page.fill('#pf-first', 'Othername'); await s.page.click('[data-act="people:save"]'); await s.settle();
+  await s.page.waitForSelector('#undo-bar:not([hidden]) [data-undo]', { timeout: 6000 });
+  await s.page.click('[data-act="people:edit"]'); await s.page.waitForSelector('#modal .dialog');
+  check(await s.page.waitForSelector('#undo-bar', { state: 'hidden', timeout: 2000 }).then(() => true, () => false), 'with a window open, the Undo bar is out of the way');
+  await s.page.waitForTimeout(9000);   // longer than the bar's own time
+  await s.page.evaluate(() => Hub.closeModal());
+  check(await s.page.waitForSelector('#undo-bar:not([hidden]) [data-undo]', { timeout: 2000 }).then(() => true, () => false), '… and is back, with Undo, when the window closes');
+  await s.page.click('#undo-bar [data-undo]'); await s.settle();
+  check((await s.docsNow())['people/p15'].firstName === was, '… and Undo still works then');
+
   // Version history on the person's page: put one field back
   await s.page.click('[data-act="people:edit"]'); await fillHome(s);
   await s.page.fill('#pf-last', 'Mistake'); await s.page.click('[data-act="people:save"]'); await s.settle();

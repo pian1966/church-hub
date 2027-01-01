@@ -8,22 +8,47 @@
 (function () {
   'use strict';
   var H = Hub, S = Store, esc = H.esc, T = I18n.t, D = History;
-  var bar = null, timer = null, undoing = false, warned = false, pending = null;
+  var bar = null, undoing = false, warned = false, pending = null;
 
   function ready() { return typeof S.onVersion === 'function' && typeof S.versions === 'function'; }
   function what(c) { return T(D.COVER[c] || 'record'); }
 
+  /* ---------- a bar at the foot of the screen never lies over an open window's buttons ----------
+   * It waits, out of sight, while a window is open, and its time counts only while it can be tapped. Used by the Undo bar here and by the
+   * one for a whole team (js/teams-ui.js). done(): take the bar away, when its time is up. Returns { show(ms), stop() }. */
+  var keepers = [], watching = false;
+  function windowOpen() { var m = document.getElementById('modal'); return !!(m && m.firstChild); }
+  function keeper(el, done) {
+    var left = 0, since = 0, timer = null, on = false, held = false;
+    function run() { held = false; el().hidden = false; since = Date.now(); timer = setTimeout(done, left); }
+    function hold() { held = true; el().hidden = true; }
+    var k = {
+      show: function (ms) { clearTimeout(timer); on = true; left = ms; if (windowOpen()) hold(); else run(); },
+      stop: function () { clearTimeout(timer); on = held = false; },
+      look: function () {
+        if (!on) return;
+        if (windowOpen()) { if (!held) { clearTimeout(timer); left = Math.max(0, left - (Date.now() - since)); hold(); } }
+        else if (held) run();
+      }
+    };
+    keepers.push(k);
+    var m = document.getElementById('modal');
+    if (m && !watching) { watching = true; new MutationObserver(function () { keepers.forEach(function (x) { x.look(); }); }).observe(m, { childList: true }); }
+    return k;
+  }
+
   /* ---------- the Undo bar ---------- */
+  var keep = null;
   function barEl() {
     if (bar) return bar;
     bar = document.createElement('div'); bar.id = 'undo-bar'; bar.className = 'undo-bar'; bar.setAttribute('role', 'status'); bar.hidden = true;
     document.body.appendChild(bar); return bar;
   }
-  function hideBar() { clearTimeout(timer); if (bar) bar.hidden = true; warned = false; }
+  function hideBar() { if (keep) keep.stop(); if (bar) bar.hidden = true; warned = false; }
   function say(text, ms, withUndo) {
-    var b = barEl(); clearTimeout(timer);
+    var b = barEl(); keep = keep || keeper(barEl, hideBar);
     b.innerHTML = '<span>' + esc(text) + '</span>' + (withUndo ? '<button type="button" class="btn small" data-undo="1">' + T('Undo') + '</button>' : '') + '<button type="button" class="icon-btn ghost" data-undo-x="1" aria-label="' + T('Close') + '">×</button>';
-    b.hidden = false; timer = setTimeout(hideBar, ms || 8000);
+    keep.show(ms || 8000);
   }
   function line(e) {
     var w = what(e.c);
@@ -171,5 +196,5 @@
   function button(c, rid, title) {
     return ready() && D.covered(c) && S.historyCan() ? '<button class="btn" data-history="' + esc(c) + '" data-id="' + esc(rid) + '" data-title="' + esc(title || '') + '">' + H.icon('M12 8v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v5h5', 18) + T('Version history') + '</button>' : '';
   }
-  window.HistoryUI = { ready: ready, open: open, button: button, seen: seen, together: together, undo: undo };
+  window.HistoryUI = { ready: ready, open: open, button: button, seen: seen, together: together, undo: undo, keeper: keeper };
 })();

@@ -500,18 +500,18 @@
   }
 
   /* the bar with Undo (the same look as the Undo bar after a change; this one is for a whole team) */
-  var bar = null, barTimer = null, undoFn = null;
+  var bar = null, barKeep = null, undoFn = null;
   function barEl() {
     if (bar && document.body.contains(bar)) return bar;
     bar = document.createElement('div'); bar.id = 'tm-bar'; bar.className = 'undo-bar tm-bar'; bar.setAttribute('role', 'status'); bar.hidden = true;
     document.body.appendChild(bar); return bar;
   }
-  function barHide() { clearTimeout(barTimer); undoFn = null; if (bar) bar.hidden = true; }
+  function barHide() { if (barKeep) barKeep.stop(); undoFn = null; if (bar) bar.hidden = true; }
   function barSay(text, warn, undo, bad) {
-    var b = barEl(); clearTimeout(barTimer); undoFn = undo || null;
+    var b = barEl(); barKeep = barKeep || HistoryUI.keeper(barEl, barHide); undoFn = undo || null;   // out of sight while a window is open
     b.innerHTML = '<span class="tm-bar-t' + (bad ? ' bad' : '') + '">' + esc(text) + (warn ? '<small class="tm-bar-w">⚠ ' + esc(warn) + '</small>' : '') + '</span>' +
       (undo ? '<button type="button" class="btn small" data-act="rosters:tmundo">' + T('Undo') + '</button>' : '') + '<button type="button" class="icon-btn ghost" data-act="rosters:tmbarx" aria-label="' + esc(T('Close')) + '">' + H.icon(H.ICON.x, 16) + '</button>';
-    b.hidden = false; barTimer = setTimeout(barHide, 14000);
+    barKeep.show(14000);
   }
 
   function offText(res) {

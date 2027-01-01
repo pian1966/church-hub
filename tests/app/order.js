@@ -260,7 +260,7 @@ module.exports = async function (ctx) {
   for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {   // with letters a little wider, as on GitHub's computers
     await s.page.evaluate(async v => { await I18n.set(v); document.body.style.letterSpacing = '0.03em'; }, lang);
     await s.go('home'); await s.go('order/' + ID); await s.page.waitForSelector('.od-slides'); await fits(lang + ' the link to the slides');
-    await s.go('order/setup'); await s.page.waitForSelector('.od-slidesset'); await s.page.locator('.od-slidesset .btn').scrollIntoViewIfNeeded(); await fits(lang + ' the slides under Set up');
+    await s.go('order/setup'); await s.page.waitForSelector('.od-slidesset'); await s.page.evaluate(() => { const b = document.querySelector('.od-slidesset .btn'); if (b) b.scrollIntoView({ block: 'center' }); });   // (a redraw as the language arrives can take the button away mid-scroll) await fits(lang + ' the slides under Set up');
   }
   await s.page.evaluate(() => { document.body.style.letterSpacing = ''; });
   await s.page.evaluate(() => I18n.set('en'));
@@ -394,6 +394,155 @@ module.exports = async function (ctx) {
   turn = (await s.docsNow())['assignments/kRead'];
   check(turn.practised === 'Luke 2:1-14 ~p14' && turn.updatedBy === 'p01', '…and a department’s leader their own, which leaves who made the roster as it was');
   await finish(s);
+  /* ---------- several people on one item ---------- */
+  s = await session('thandi.mokoena@example.com', JSON.parse(JSON.stringify(sent)));
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  await edit(s, 'Welcome');
+  check(!!(await s.page.$('#modal #od-pos')) && !(await s.page.$('#modal .od-leads')), 'one to lead: the window is as it was, with Add another under it');
+  await s.page.click('#modal .od-more');
+  check((await s.page.$$('#modal .od-leads li')).length === 1 && !(await s.page.$('#od-lead [data-v="none"]')) && /Add another/.test(await s.page.textContent('#od-whobox')), 'Add another: the one chosen is listed, with the same choices again');
+  await s.page.click('#od-lead [data-v="who"]'); await s.page.selectOption('#od-who', 'p02');
+  await s.page.waitForFunction(() => document.querySelectorAll('#modal .od-leads li').length === 2);
+  check(await s.page.inputValue('#od-who') === '', 'a person chosen is added at once, and the list is ready for the next');
+  await s.page.click('#od-lead [data-v="name"]'); await s.page.fill('#od-name', 'Bishop Joe'); await s.page.click('#od-whobox [data-act="order:another"]');
+  check((await s.page.$$('#modal .od-leads li')).length === 3, 'a visitor too');
+  await s.page.click('#modal .od-leads li:nth-child(2) [data-act="order:unlead"]');
+  check((await s.page.$$('#modal .od-leads li')).length === 2 && !/Thandi/.test(await s.page.textContent('#modal .od-leads')), 'each one chosen has an X');
+  await done(s);
+  check(/Bishop Joe/.test(await row(s, 'Welcome').locator('.od-who').textContent()), 'the plan names them all');
+  await act(s, 'save'); await s.page.waitForSelector('[data-act="order:tell"]');
+  check(/Bishop Joe was added to Welcome/.test(await s.page.textContent('#modal')), 'Save says who was added');
+  await act(s, 'tell'); await s.settle();
+  x = await svc(s);
+  let wel = x.order.find(i => i.k === 'welcome');
+  check(wel.pos === 'door' && JSON.stringify(wel.also) === '[{"name":"Bishop Joe"}]' && x.orderLog[0].c === 'joined', 'both are kept, and the change');
+  await edit(s, 'Welcome'); await s.page.click('#modal .od-leads li:nth-child(2) [data-act="order:unlead"]'); await done(s);
+  await act(s, 'save'); await s.page.waitForSelector('[data-act="order:tell"]');
+  check(/Bishop Joe was taken off Welcome/.test(await s.page.textContent('#modal')), '…and who was taken off');
+  await act(s, 'tell'); await s.settle();
+  x = await svc(s); wel = x.order.find(i => i.k === 'welcome');
+  check(wel.pos === 'door' && !wel.also && (await s.page.$$('.od-log li')).length === 1 && /was taken off/.test(await s.page.textContent('.od-log')), 'the log keeps the newest word on each');
+  await finish(s);
+
+  // Two readers, one of them a further one on the item: each ticks for themselves
+  const two = JSON.parse(JSON.stringify(sent)), reading = two['services/' + ID].order.find(i => i.k === 'reading');
+  reading.who = 'p02'; reading.also = [{ pos: 'read' }]; reading.ref = 'Luke 2:1-14';
+  two['assignments/kRead'] = { serviceId: ID, positionId: 'read', personId: 'p14', status: 'accepted', source: 'manual' };
+  two['assignments/kRead2'] = { serviceId: ID, positionId: 'read', personId: 'p17', status: 'accepted', source: 'manual' };
+  for (const [who, doc] of [['tim.jacobs@example.com', 'kRead'], ['megan.smith@example.com', 'kRead2']]) {
+    s = await session(who, JSON.parse(JSON.stringify(two)));
+    await s.go('order/' + ID); await s.page.waitForSelector('.od-tick');
+    check((await s.page.$$('.od-tick')).length === 1 && /Your part/.test(await row(s, 'Reading').textContent()), 'a second reader has the button too (' + doc + ')');
+    await s.page.click('.od-tick'); await s.settle();
+    const turn = (await s.docsNow())['assignments/' + doc];
+    check(/^Luke 2:1-14 ~/.test(turn.practised || ''), '…and it is ticked on their own place (' + doc + ')');
+    two['assignments/' + doc].practised = turn.practised;
+    await finish(s);
+  }
+  s = await session('thandi.mokoena@example.com', two);
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-done');
+  t = await s.page.textContent('.od-done');
+  check(/Practised: /.test(t) && /Tim/.test(t) && /Megan/.test(t), 'the planner sees that both have practised');
+  await finish(s);
+
+  /* ---------- from the roster: positions by themselves, how many are still needed, Also serving, and adding someone without losing work ---------- */
+  const ros = () => {
+    const d = switched(seedDocs()), read = d['positions/read'];
+    d['positions/read'] = Object.assign({}, read, { needed: 2, clash: [] });
+    d['positions/stew'] = Object.assign({}, read, { name: 'Collection stewards', needed: 4, clash: [], communion: false });
+    Object.keys(d).filter(k => /^assignments\//.test(k) && d[k].serviceId === ID && d[k].positionId !== 'door').forEach(k => delete d[k]);
+    d['assignments/rR'] = { serviceId: ID, positionId: 'read', personId: 'p17', status: 'accepted', state: 'published', source: 'manual' };
+    d['assignments/rP'] = { serviceId: ID, positionId: 'prayer', personId: 'p20', status: 'declined', state: 'published', source: 'manual' };
+    return d;
+  };
+  s = await session('linda.pillay@example.com', ros());
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  let rd = await row(s, 'Reading').textContent();
+  check(/Megan Smith/.test(rd) && /1 more needed/.test(rd), 'a new plan fills in the reading’s position: the name, and how many more are needed');
+  t = await row(s, 'Prayer').textContent();
+  check(/Prayer/.test(t) && /1 more needed/.test(t) && !/said no|declined/i.test(await page(s)), 'someone who said no is not named, and the place is still needed');
+  check(await s.page.$('details.od-also:not([open])') && /Door/.test(await s.page.textContent('.od-also')) && /Tim Jacobs/.test(await s.page.textContent('.od-also')), 'Also serving, folded: the other positions and their people');
+  await edit(s, 'Welcome'); await s.page.fill('#od-note', 'Not saved yet'); await done(s);
+  await row(s, 'Reading').locator('.row-menu > summary').click(); await row(s, 'Reading').locator('[data-act="order:rosteradd"]').click();
+  await s.page.waitForSelector('#modal [data-act="rosters:pick"]');
+  check(/Add someone/.test(await s.page.textContent('#modal')) && /Reading/.test(await s.page.textContent('#modal')), 'Add someone to the roster opens Rosters’ own window for that position');
+  const who = await s.page.getAttribute('#modal [data-act="rosters:pick"]:not([disabled]) >> nth=0', 'data-person');
+  const whoName = (await s.page.textContent('#modal [data-person="' + who + '"] b')).trim();
+  await s.page.click('#modal [data-act="rosters:pick"][data-person="' + who + '"]'); await s.settle();
+  await s.page.waitForSelector('#modal [data-act="rosters:pick"]', { state: 'detached' });
+  const added = Object.values(await s.docsNow()).filter(a => a && a.serviceId === ID && a.positionId === 'read' && a.personId === who);
+  rd = await row(s, 'Reading').textContent();
+  check(added.length === 1 && added[0].status === 'pending' && rd.indexOf(whoName) >= 0 && !/more needed/.test(rd), 'the roster has them, asked; the plan shows the name at once');
+  check(/Not saved yet/.test(await row(s, 'Welcome').textContent()) && !!(await s.page.$('.page-head [data-act="order:save"]')) && await s.page.evaluate(() => location.hash) === '#/order/' + ID && await writes(s) === 0, 'the unsaved work is still there');
+  await s.page.click('.od-also summary');
+  await s.page.click('.od-also [data-act="order:rosteradd"][data-p="door"]'); await s.page.waitForSelector('#modal [data-act="rosters:pick"]');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]:not(a)');
+  check(!!(await s.page.$('details.od-also[open]')), 'and beside each position under Also serving');
+  sheet = await printed(s, 'runsheet');
+  check(/Also serving/.test(sheet) && /Door/.test(sheet) && /Tim Jacobs/.test(sheet), 'the run sheet has Also serving');
+  sheet = await printed(s, 'print');
+  check(!/Also serving|Door/.test(sheet), 'the congregation’s sheet does not');
+  await act(s, 'save'); await s.settle();
+  x = await svc(s);
+  check(x.order.find(i => i.k === 'reading').pos === 'read', 'saved: the item keeps the position, not the names');
+  await edit(s, 'Reading');
+  check(!/Ask the church office/.test(await s.page.locator('#modal .od-ros').isVisible() ? await s.page.textContent('#modal') : ''), 'someone who may add is not told to ask the office');
+  await s.page.click('#od-lead [data-v="name"]');
+  check(await s.page.locator('#modal .od-only').isVisible(), 'a visitor by name: only in the plan, said in one line');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await finish(s);
+
+  // A saved plan is never filled in by itself; ☰ fills only the items nobody leads
+  const savedPlan = ros();
+  savedPlan['services/' + ID] = Object.assign({}, savedPlan['services/' + ID], { order: [{ id: 'a1', k: 'reading', m: 5 }, { id: 'a2', k: 'prayer', m: 5, who: 'p02' }, { id: 'a3', k: 'notices', m: 5 }] });
+  s = await session('linda.pillay@example.com', savedPlan);
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  check(!/Megan/.test(await row(s, 'Reading').textContent()) && !(await s.page.$('.page-head [data-act="order:save"]')), 'a saved plan is left as it is');
+  await menu(s, 'fill');
+  check(/Megan Smith/.test(await row(s, 'Reading').textContent()) && /Thandi/.test(await row(s, 'Prayer').textContent()) && !/more needed.*more needed/.test(await row(s, 'Prayer').textContent()) && !!(await s.page.$('.page-head [data-act="order:save"]')), 'Fill in positions from the roster: only the empty items, to be saved');
+  await finish(s);
+
+  // A planner who may not change the roster
+  const noRoster = ros();
+  noRoster['settings/church'].keepers = Object.assign({}, noRoster['settings/church'].keepers, { order: ['p17'] });
+  s = await session('megan.smith@example.com', noRoster);
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  check(!(await s.page.$('[data-act="order:rosteradd"]')) && /1 more needed/.test(await row(s, 'Reading').textContent()), 'a service planner without roster rights: the counts, no button');
+  await edit(s, 'Reading');
+  check(await s.page.locator('#modal .od-ros').isVisible() && /People in a position come from the roster\. Ask the church office to add someone\./.test(await s.page.textContent('#modal')), '…and the window says who adds');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await finish(s);
+
+  // A draft month: no names, no counts
+  const draftMonth = ros(), nextMonth = (draftMonth['services/' + ID].date || '').slice(0, 7);
+  draftMonth['rosterPeriods/' + nextMonth] = { state: 'draft', teams: {} };
+  Object.keys(draftMonth).filter(k => /^assignments\//.test(k) && draftMonth[k].serviceId === ID).forEach(k => { draftMonth[k] = Object.assign({}, draftMonth[k], { state: 'draft', status: 'pending' }); });
+  s = await session('linda.pillay@example.com', draftMonth);
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  t = await page(s);
+  check(!/Megan Smith|Tim Jacobs|more needed/.test(t) && /This month’s roster is still a draft/.test(t), 'a draft roster: no names and no counts, and it says so');
+  await finish(s);
+
+  // A department’s leader who is not staff: the button for their own department’s positions only
+  const withLeader = ros();
+  withLeader['teams/word'] = Object.assign({}, withLeader['teams/word'], { leaderIds: ['p14'], rosteredBy: 'leaders' });
+  s = await session('linda.pillay@example.com', withLeader);
+  await s.go('rosters'); await s.page.waitForFunction(() => window.__fake.docs['teamPools/word']);   // the department’s list, as the church office’s app keeps it
+  const leadDocs = await carry(s), month = (leadDocs['services/' + ID].date || '').slice(0, 7);
+  await finish(s);
+  leadDocs['rosterConfig/leaders'] = { by: { word: 'p14' } };
+  leadDocs['rosterConfig/main'] = Object.assign({}, leadDocs['rosterConfig/main'], { draftsOn: true, allowLeaderPostPublishEdits: true });
+  leadDocs['rosterPeriods/' + month] = { state: 'published', teams: {} };
+  leadDocs['services/' + ID] = Object.assign({}, leadDocs['services/' + ID], { order: [{ id: 'a1', k: 'reading', m: 5, pos: 'read' }, { id: 'a2', k: 'welcome', m: 5, pos: 'door' }], orderOk: { at: Date.now(), by: 'p02' } });
+  s = await session('tim.jacobs@example.com', leadDocs);
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  check((await row(s, 'Reading').locator('[data-act="order:rosteradd"]').count()) === 1 && (await row(s, 'Welcome').locator('[data-act="order:rosteradd"]').count()) === 0, 'a department’s leader: Add someone for their own department only');
+  await row(s, 'Reading').locator('.row-menu > summary').click(); await row(s, 'Reading').locator('[data-act="order:rosteradd"]').click();
+  await s.page.waitForSelector('#modal [data-act="rosters:lpickgo"]');
+  await s.page.click('#modal [data-act="rosters:lpickgo"] >> nth=0'); await s.settle();
+  check(Object.values(await s.docsNow()).filter(a => a && a.serviceId === ID && a.positionId === 'read').length === 2, '…through their own window, and the person is asked');
+  await finish(s);
+
   /* ---------- where songs are kept (js/store.js songsOpen, songSave…; the screens come next): the reads, the device's copy, one song at a time ---------- */
   console.log('The song library’s data:');
   const DAY = 864e5, sec = back => ({ seconds: Math.floor((Date.now() - back) / 1000) });

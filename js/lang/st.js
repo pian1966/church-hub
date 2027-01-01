@@ -8058,6 +8058,29 @@ I18n.add('st', {
     "A position": "Boemo",   // needs a fluent speaker
     "A person": "Motho",   // needs a fluent speaker
     "A visitor": "Moeti",   // needs a fluent speaker
+    "Add this name": "Eketsa lebitso lena",   // needs a fluent speaker
+    "{name} was added to {item}": "{item}: ho ekeditswe {name}",   // needs a fluent speaker
+    "{name} was taken off {item}": "{item}: ho tlositswe {name}",   // needs a fluent speaker
+    "Someone was added to {item}": "{item}: ho ekeditswe motho e mong",   // needs a fluent speaker
+    "Someone was taken off {item}": "{item}: ho tlositswe motho e mong",   // needs a fluent speaker
+    "Also serving": "Ba bang ba sebeletsang",  // needs a fluent speaker
+    "Add someone to the roster": "Eketsa motho lenaneng",  // needs a fluent speaker
+    "Add someone to the roster: {position}": "Eketsa motho lenaneng: {position}",  // needs a fluent speaker
+    "This month’s roster is still a draft. Names from it show here once it is published.": "Lenane la kgwedi ena e sa le moralo. Mabitso a tswang ho lona a tla bonahala mona hang ha le phatlaladitswe.",  // needs a fluent speaker
+    "Fill in positions from the roster": "Tlatsa maemo ho tswa lenaneng",  // needs a fluent speaker
+    "People in a position come from the roster. Ask the church office to add someone.": "Batho ba maemong ba tswa lenaneng. Kopa ofisi ya kereke hore e eketse motho.",  // needs a fluent speaker
+    "A person or visitor added by name is only in the plan, not on the roster.": "Motho kapa moeti ya eketswang ka lebitso o morerong feela, eseng lenaneng.",  // needs a fluent speaker
+    "Nothing more to fill in: no position fits clearly.": "Ha ho se seng sa ho tlatswa: ha ho maemo a tsamaellanang ka ho hlaka.",  // needs a fluent speaker
+    "Filled in. Check them, then save.": "Ho tlatsitswe. Di hlahlobe, ebe o boloka.",  // needs a fluent speaker
+    "No song in the library matches that.": "Ha ho pina laeboraring e tsamaellanang le seo.",  // needs a fluent speaker
+    "Typed in earlier plans": "Di ngotsweng mererong ya pele",  // needs a fluent speaker
+    "Add “{song}” to the library": "Eketsa “{song}” laeboraring",  // needs a fluent speaker
+    "Added to the library": "E eketsitswe laeboraring",  // needs a fluent speaker
+    "Look for “{song}” on SongSelect": "Batla “{song}” ho SongSelect",  // needs a fluent speaker
+    "Opens SongSelect and copies the words: paste them into its search.": "E bula SongSelect mme e kopitsa mantswe: a mamarise lebokoseng la yona la ho batla.",  // needs a fluent speaker
+    "Download the ChordPro file there, then bring it in under Songs.": "Jarolla faele ya ChordPro moo, ebe o e kenya tlasa Dipina.",  // needs a fluent speaker
+    "Copied: paste it into SongSelect’s search.": "Ho kopitsitswe: ho mamarise patlong ya SongSelect.",  // needs a fluent speaker
+    "Our church has SongSelect": "Kereke ya rona e na le SongSelect",  // needs a fluent speaker
     "Everyone serving can read this. Nothing private here.": "Bohle ba sebeletsang ba ka bala sena. Ha ho letho la sephiri mona.",   // needs a fluent speaker
     "Item": "Ntho",   // needs a fluent speaker
     "See the plan": "Bona moralo",   // needs a fluent speaker

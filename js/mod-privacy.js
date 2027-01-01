@@ -185,8 +185,8 @@
       S.put('serveSwaps', x);
     });
     // A coming service's plan (js/order.js: who = a person's id) names nobody for what they were to lead; its planners choose again
-    S.find('services', function (v) { return v.date >= today && (v.order || []).some(function (x) { return x.who === id; }); }).forEach(function (v) {
-      v = copy(v); v.order.forEach(function (x) { if (x.who === id) delete x.who; }); S.put('services', v);
+    S.find('services', function (v) { return v.date >= today && (v.order || []).some(function (x) { return Order.leaders(x).some(function (l) { return l.who === id; }) || x.who === id; }); }).forEach(function (v) {
+      v = copy(v); v.order = Order.without(v.order, id); S.put('services', v);
     });
     // Who serves with whom, kept with each service for the people serving there
     S.find('crews', function (c) { return has(c.people, id); }).forEach(function (c) {

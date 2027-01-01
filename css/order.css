@@ -39,6 +39,13 @@
 .od-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .od-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .od-h { margin: 12px 0 4px; font-size: 14px; }
+.od-leads { list-style: none; margin: 0 0 8px; padding: 0; }
+.od-leads li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line-2); min-height: 44px; overflow-wrap: anywhere; }
+.od-leads .grow { min-width: 0; }
+.od-leads small { display: block; }
+.od-leads .icon-btn { width: 44px; height: 44px; flex: 0 0 auto; }
+.od-another { margin: 0 0 4px; font-weight: 600; }
+.od-more { margin-bottom: 8px; }
 .od-song[hidden], .od-reading[hidden] { display: none; }
 .od-froms { display: grid; gap: 8px; margin-top: 10px; }
 .od-froms .btn { white-space: normal; text-align: left; justify-content: flex-start; padding: 8px 14px; }
@@ -82,3 +89,10 @@
   #print-only.order tr { break-inside: avoid; page-break-inside: avoid; }
   #print-only.order thead { display: table-header-group; }
 }
+
+/* Also serving: the roster positions no item names, folded away */
+.od-need { white-space: nowrap; }
+.od-also ul { list-style: none; margin: 0; padding: 0; }
+.od-also li { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
+.od-also li .od-who { display: block; }
+.od-also summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }

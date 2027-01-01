@@ -239,6 +239,22 @@ console.log('Printing the roster: every Sunday is a column, only what each servi
   ok(!('cancelled' in back) && !('cancelReason' in back) && JSON.stringify(back) === JSON.stringify(d.services.find(s => s.id === 'b8')), 'put back = the service exactly as it was');
   ok(R.isCancelled(cx.services.find(s => s.id === 'b8')) && !R.isCancelled(d.services[0]) && !R.isCancelled(null), 'isCancelled');
   ok(R.setCancelled(d.services[0], true, 'x'.repeat(100)).cancelReason.length === 40 && !('cancelReason' in R.setCancelled(d.services[0], true, '  ')), 'the reason is kept short, and left out when empty');
+  // A changed time or venue: what the people serving last knew stays on the service until they are told (setPlace, untold, toldPlace)
+  {
+    const s0 = { id: 'x', date: '2031-01-05', time: '08:00', venue: 'Town', name: '08:00 service' }, at = '2031-01-01 10:00', later = '2031-01-02 10:00';
+    const one = R.setPlace(s0, '08:30', 'Town', at, true);
+    ok(one.time === '08:30' && one.venue === 'Town' && !s0.known && JSON.stringify(R.untold(one)) === JSON.stringify({ time: '08:00', venue: 'Town', at }), 'a new time: the old one is kept as what they last knew');
+    const two = R.setPlace(one, '09:00', '', later, true);
+    ok(JSON.stringify(R.untold(two)) === JSON.stringify({ time: '08:00', venue: 'Town', at }), 'changed again before anyone was told: still what they last knew, not the time in between');
+    ok(R.untold(R.setPlace(two, '08:00', 'Town', later, true)) === null && R.untold(s0) === null && R.untold(null) === null, 'put back as it was before anyone was told: nothing to tell');
+    ok(R.untold(R.setPlace(one, '09:00', 'Town', later, false)) === null && R.untold(R.setPlace(s0, '09:00', 'Town', at, false)) === null, 'nobody is serving (or only a draft): nothing to tell');
+    const told = R.toldPlace(two, true);
+    ok(R.untold(told) === null && R.toldOfPlace(told) && !R.toldOfPlace(two) && !R.toldOfPlace(s0), 'told: nothing more to tell');
+    ok(R.untold(R.setPlace(told, '08:00', 'Town', later, true)).time === '09:00', '…and the next change says what they were told');
+    ok(R.untold(Object.assign({}, told, { time: '10:00' })).time === '09:00', '…also when an older app changed it, which doesn’t keep this');
+    const some = R.toldPlace(two, false);
+    ok(R.untold(some).time === '' && R.untold(R.setPlace(some, '11:00', '', later, true)).time === '', 'only some could be told: what they last knew can’t be known, so only the new time is said');
+  }
   const day = [{ id: 'm', date: '2027-01-10', cancelled: true }, { id: 'n', date: '2027-01-10' }, { id: 'o', date: '2027-01-10' }, { id: 'q', date: '2027-01-17' }];
   ok(R.cancelTargets(day, 'n', false).map(x => x.id).join() === 'n' && R.cancelTargets(day, 'n', true).map(x => x.id).join() === 'n,o', 'cancelling a whole day takes every service that day not already cancelled');
   ok(R.cancelTargets(day, 'm', true, true).map(x => x.id).join() === 'm' && R.cancelTargets(day, 'zz', true).length === 0, '… and putting a whole day back takes the cancelled ones; an unknown service is nothing');

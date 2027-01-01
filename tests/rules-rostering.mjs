@@ -430,7 +430,8 @@ export default async function (x) {
     const on = (o) => turn(Object.assign({ serviceId: 'roff', state: 'published', personId: 'p54', periodId: '2027-05' }, o));
     const tell = (from, id, to, o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'The service is cancelled', fromId: from, fromName: 'A ' + from, to: [to], deliveredBy: [], readBy: [], roster: 'cancelled', turns: [id], createdAt: 'x', updatedAt: 'x' }, o);
     await seed({ 'services/roff': { date: '2027-05-02', time: '10:00', name: 'Morning', cancelled: true }, 'services/ron': { date: '2027-05-09', time: '10:00', name: 'Morning' },
-      'assignments/C1': on(), 'assignments/C2': on({ state: 'draft' }), 'assignments/C3': on({ status: 'declined' }), 'assignments/C4': on({ serviceId: 'ron' }), 'assignments/C5': on({ status: 'accepted' }) });
+      'assignments/C1': on(), 'assignments/C2': on({ state: 'draft' }), 'assignments/C3': on({ status: 'declined' }), 'assignments/C4': on({ serviceId: 'ron' }), 'assignments/C5': on({ status: 'accepted' }),
+      'assignments/C6': on({ serviceId: 'ron', status: 'accepted' }), 'assignments/C7': on({ serviceId: 'ron', status: 'declined' }), 'assignments/C8': on({ serviceId: 'ron', state: 'draft' }) });
     let n = 0;
     for (const [db, me] of [[pastor, 'p02'], [secretary, 'p58']]) {   // not desk (the secretary fourth on a shared sign-in): this message runs out of Firestore's 1000 steps there - on the roadmap
       const put = (id, to, o) => db.doc('messages/day' + (++n)).set(tell(me, id, to, o));
@@ -439,10 +440,17 @@ export default async function (x) {
       await cannot(put('C3', 'p54'));                                                      // they had said no
       await cannot(put('C1', 'p51')); await cannot(put('C1', 'p54', { to: ['p54', 'p51'] })); await cannot(put('C1', 'p54', { turns: ['C1', 'C2'] })); await cannot(put('C99', 'p54'));
       await cannot(put('C4', 'p54')); await cannot(put('C1', 'p54', { roster: 'back' }));   // it isn't cancelled; it isn't back
+      // A new time or venue (js/messages.js changeNote): the note 'back' that carries it, so to the same people only, and never about a cancelled service or a draft
+      const moved = { roster: 'back', aboutId: 'change:["10:30","School hall","10:00",""]', body: 'Time: 10:30 (it was 10:00)' };
+      await can(put('C4', 'p54', moved)); await can(put('C6', 'p54', moved));
+      for (const id of ['C1', 'C2', 'C7', 'C8', 'C99']) await cannot(put(id, 'p54', moved));
+      await cannot(put('C4', 'p51', moved)); await cannot(put('C4', 'p54', Object.assign({ }, moved, { turns: ['ron', 'C4'] })));   // the service's id in front: only the roster office's
       for (const k of ['ask', 'off', 'remind', 'awayask']) await cannot(put('C1', 'p54', { roster: k }));   // nothing else the roster team sends
     }
     for (const [db, me] of [[lead, 'p50'], [vol, 'p51'], [visitor, 'p53'], [helper, 'p59'], [carer, 'p60'], [kids, 'p04']]) await cannot(db.doc('messages/dayno').set(tell(me, 'C1', 'p54')));
     await can(rosters.doc('messages/dayros').set(tell('p05', 'C1', 'p54', { turns: ['C1', 'C5'] })));   // the roster team, as before
+    await can(rosters.doc('messages/daymoved').set(tell('p05', 'C4', 'p54', { roster: 'back', aboutId: 'change:["10:30","","10:00",""]', turns: ['ron', 'C4', 'C6'] })));   // a new time: the service first, then their places
+    for (const [db, me] of [[lead, 'p50'], [vol, 'p51'], [kids, 'p04']]) await cannot(db.doc('messages/daynom').set(tell(me, 'C4', 'p54', { roster: 'back', aboutId: 'change:["10:30",""]' })));
   });
 
   await t('rosters: the list of leaders says only what the teams say – nobody can be given sight of the drafts quietly', async () => {

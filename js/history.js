@@ -28,8 +28,9 @@ var History = (function () {
   /** Never copied into a version. */
   var SKIP = ['updatedAt', 'createdAt', 'medical', 'photo', 'idNumber', 'pin', 'pinHash'];
   /** Worked out on the phone from other records (the directory, the access list), not changed by anyone: never copied or compared.
-   *  leadSince: when a department's new leader was chosen, only for the message on their own phone (Store.setTeamLeaders). */
-  var NOISE = ['inDirectory', 'nameOnly', 'appRole', 'shareAddress', 'shareSpouse', 'birthDay', 'weddingDay', 'employed', 'leadSince'];   // employed: from the staff details (js/roster.js employed)
+   *  leadSince: when a department's new leader was chosen, only for the message on their own phone (Store.setTeamLeaders).
+   *  known: what the people serving at a service were told of its time and venue (js/roster.js setPlace): an Undo of the time doesn't change that. */
+  var NOISE = ['known', 'inDirectory', 'nameOnly', 'appRole', 'shareAddress', 'shareSpouse', 'birthDay', 'weddingDay', 'employed', 'leadSince'];   // employed: from the staff details (js/roster.js employed)
 
   function covered(c) { return Object.prototype.hasOwnProperty.call(COVER, c); }
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
@@ -165,12 +166,14 @@ var History = (function () {
   /** May this device take the change back? office: the signed-in person is an Administrator or a Pastor. A change to a person's record
    *  that names happy to cover (serveDouble) only for them: the person may take themselves off but never put themselves back on
    *  (firestore.rules people), so an Undo would only be refused (roster-conflicts-design.md 7.2). A Service plan (Save, Send, Tell the people serving):
-   *  nobody – an Undo would throw the plan away, or take back what the people serving were told; it is changed on its own page. `current`
+   *  nobody – an Undo would throw the plan away, or take back what the people serving were told; it is changed on its own page. A new time or venue
+   *  the people serving, or some of them, were told (known): nobody either – change it again, and they can be told again. `current`
    *  (optional) is the record as it is now: a service just added is not taken out again once it has a plan. The Council's list of certificates
    *  still to give: nobody – the app keeps it in step with the applications, and an Undo would put a name back. Every other change: yes. */
   function mayUndo(e, office, current) {
     if (!e || plans(e.c, e.fields)) return false;
     if (e.c === 'leaderBodies' && (e.fields || []).join() === 'certs') return false;   // js/people/apply.js syncCerts
+    if (e.c === 'services' && current && current.known && (current.known.told || !current.known.time) && /(^|,)(time|venue)(,|$)/.test((e.fields || []).join())) return false;
     if (e.c === 'services' && e.kind === 'add' && current && !empty(current.order)) return false;
     return !(e.c === 'people' && (e.fields || []).indexOf('serveDouble') >= 0 && !office);
   }

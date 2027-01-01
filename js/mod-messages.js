@@ -269,7 +269,8 @@
     // The card says which position and when, so the message's own last line (the same again) is left off above it; with no card the words stay whole
     if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(), card = sw && v && !sw.swap && RH.swapFor(sw) && (m.fromId === sw.fromId || sw.mode === 'next') ? RH.swapCard(sw) : ''; return card ? '<p class="msg-body">' + bodyHtml(String(m.body || '').replace(/\n\n[^\n]*$/, '')) + '</p><div class="list msg-turns">' + card + '</div>' : ''; }
     if (m.roster === 'covered') return SwapUI.covered(m);   // '' unless two people swapped dates
-    if (m.roster === 'cancelled' || m.roster === 'back') { var cw = RH && RH.cancelNote(m, me()); return cw ? '<p class="msg-body">' + esc(cw.body) + '</p>' : ''; }
+    var moved = Msg.isChange(m);   // a new time or venue: its words, then their places with the answer buttons
+    if (m.roster === 'cancelled' || m.roster === 'back') { var cw = RH && RH.cancelNote(m, me()); if (!cw || !moved) return cw ? '<p class="msg-body">' + esc(cw.body) + '</p>' : ''; }
     var u = me(), t = H.today(), team = m.roster === 'declined';
     var rows = (m.turns || []).map(function (id) {
       var a = S.get('assignments', id), sv = a && S.get('services', a.serviceId), po = a && S.get('positions', a.positionId);
@@ -282,6 +283,7 @@
       var act = (ask ? '' : '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + esc(T(a.status === 'accepted' ? 'Accepted' : a.status === 'declined' ? 'Said no' : 'Waiting')) + '</span>') + (btns ? '<span class="btns turn-ask">' + btns + '</span>' : '');
       return '<div class="item">' + line + act + '</div>';
     }).filter(Boolean);
+    if (moved) return '<p class="msg-body">' + esc(cw.body) + '</p>' + (rows.length ? '<div class="list msg-turns">' + rows.join('') + '</div>' : '');
     if (!rows.length) return '';
     var lead = team ? T('{name} can’t serve:', { name: sender(m) }) : m.roster === 'remind' ? T('You haven’t answered yet. Please answer Yes or I can’t make it:') : m.roster === 'soon' ? T('You are serving soon. Please say if you can:') : T('Please answer Yes or I can’t make it for each one:');
     var why = team && S.get('declineNotes', m.id);   // the reason, if they gave one: only the people the message went to can read it

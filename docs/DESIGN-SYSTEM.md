@@ -155,7 +155,7 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
 
 ## Forms
 
-- One column on a phone. `field` with its label above the box; `field req` shades what must be filled in (no red stars, never "(optional)").
+- One column on a phone. `field` with its label above the box; `field req` shades what must be filled in, with a solid edge on the left (no stars of any kind, never "(optional)"; a screen reader hears `aria-required`).
 - A hint is one short line under the label. Anything longer goes behind an "i".
 - A plain `<select>` everywhere (`findables()` turns it into a box you can type in). `class="findable"` for a list of names. One that stays plain
   (`data-plain`, a filter of a few words) gets the same arrow from `css/design.css`: in a rule of its own write `background-color`, never `background`.

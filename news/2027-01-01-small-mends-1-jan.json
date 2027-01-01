@@ -1,0 +1,11 @@
+{
+  "date": "2027-01-01",
+  "who": ["everyone"],
+  "text": {
+    "en": "Boxes that must be filled in are now shaded, without a star.",
+    "af": "Blokkies wat ingevul moet word, is nou net geskakeer, sonder ’n sterretjie.",
+    "zu": "Amabhokisi okufanele agcwaliswe manje anombala kuphela, awanayo inkanyezi.",
+    "xh": "Iibhokisi ekufuneka zigcwaliswe ngoku zinombala kuphela, azinankwenkwezi.",
+    "st": "Mabokose a tlamehang ho tlatswa jwale a na le moriti feela, ha a na naledi."
+  }
+}

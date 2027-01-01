@@ -87,7 +87,7 @@ their category**).
 For: Administrators
 Also asked: Change the leave allowance. Add a public holiday. Church closure. Leave year.
 
-Open **Leave**, tap ☰, then **Settings**. Each section is one line with what is set now; tap one to open it: the leave year, **Staff categories and allowances**, **Kinds of leave**, **Public holidays and church
+Open **Leave**, tap ☰, then **Settings**. It is a list like the app's own Settings: each section is one line with what is set now. Tap one to open it (**‹ Settings** goes back to the list): the leave year, **Staff categories and allowances**, **Kinds of leave**, **Public holidays and church
 closures**, **School terms**, and **Cover rules and blocked days** (e.g. *A pastor every Sunday*). Changes apply straight
 away to everyone's balances. Public holidays are South Africa's for now.
 

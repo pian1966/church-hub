@@ -23,6 +23,11 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => { const b = [...document.querySelectorAll('main .page-head .btns > *')]; return b.length === 2 && b[0].matches('.btn.main[data-act="leave:request"]') && b[1].matches('details.menu') && !!b[1].querySelector('a[href="#/leave/settings"]') && !!b[1].querySelector('a[href="#/leave/elvanto"]'); }), 'Book leave is the main button, with Settings and Elvanto behind ☰');
   await s.go('leave/staff/p04');
   check(await s.page.evaluate(() => { const m = document.querySelector('main .page-head details.menu'); return !!m && !!m.querySelector('[data-act="leave:print"]') && !!m.querySelector('[data-act="leave:staffcsv"]') && !!m.querySelector('a[href="#/people/p/p04"]'); }), 'one person’s leave: Print report, Download report and Profile are behind ☰');
+  await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('leave/staff/p02'); await s.page.waitForSelector('nav.seg a.on');
+  check(await s.page.$$eval('main .table-wrap, main table', l => l.every(e => e.scrollWidth <= e.clientWidth + 1)) && await s.page.evaluate(() => document.documentElement.scrollWidth <= 391), 'one person’s leave at 390px: nothing slides sideways');
+  check(await s.page.evaluate(() => { const c = document.querySelector('.lv-bal tbody td:nth-child(2)'); return !!c && getComputedStyle(c, '::before').content.includes('Allowance'); }), '…and each figure still says what it is');
+  await s.page.setViewportSize({ width: 1280, height: 900 });
+  check(await s.page.isVisible('.lv-bal thead'), '…while on a computer it is still a table');
   await s.go('leave/settings/rules');
   check(await s.page.isVisible('#ls-rules') && (await s.page.$$('.ls-rule')).length === 1, 'Leave → Settings shows the cover rules (the demo’s Sunday cover)');
   await s.page.click('[data-act="leave:addrule"][data-preset="christmas"]'); await s.settle();

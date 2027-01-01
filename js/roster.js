@@ -1141,6 +1141,28 @@ var RosterCore = (function () {
     if (on) { x.cancelled = true; var why = String(reason || '').trim().slice(0, 40); if (why) x.cancelReason = why; }
     return x;
   }
+  /* A service's own time or venue changed, and the people serving (step service-change-tell). What they last knew stays on the service as
+   * `known` = { time, venue, at, told } until they are told, so a second change still says the time they know. at: when they stopped knowing what is
+   * true ('yyyy-mm-dd hh:mm', as updatedAt); told: true – they know the time and venue the service has now; time '' – only some could be told, so what they know can't be known. */
+  function sameSpot(a, b) { return a.time === b.time && (a.venue || '') === (b.venue || ''); }
+  /** A copy of a service with this time and venue. serving: is anyone on it who has been told so? (Nobody, or only a draft: there is nothing to keep.) */
+  function setPlace(svc, time, venue, at, serving) {
+    var x = Object.assign({}, svc, { time: time, venue: venue }), k = svc.known;
+    delete x.known;
+    if (!serving || sameSpot(x, svc)) { if (serving && k) x.known = k; return x; }
+    var was = k && !(k.told && sameSpot(k, svc)) ? { time: k.time, venue: k.venue || '', at: k.at } : { time: svc.time, venue: svc.venue || '', at: at };
+    if (!sameSpot(was, x)) x.known = was;
+    return x;
+  }
+  /** What the people serving last knew, when that is no longer true: { time, venue, at }; null when there is nothing to tell. */
+  function untold(s) {
+    var k = s && s.known; if (!k || sameSpot(k, s)) return null;
+    return { time: k.time, venue: k.venue || '', at: k.at };
+  }
+  /** A copy of a service whose people were told its time and venue: all of them, or only some. */
+  function toldPlace(s, all) { return Object.assign({}, s, { known: all ? { time: s.time, venue: s.venue || '', at: s.known && s.known.at, told: true } : { time: '', venue: '', at: s.known && s.known.at } }); }
+  /** Do they know its time and venue because they were told? */
+  function toldOfPlace(s) { return !!(s && s.known && s.known.told && sameSpot(s.known, s)); }
   /** The services a cancel (or put back) applies to: just this one, or – wholeDay – every service that day that isn't already in that state. */
   function cancelTargets(services, id, wholeDay, putBack) {
     var s = (services || []).filter(function (x) { return x.id === id; })[0]; if (!s) return [];
@@ -1804,7 +1826,7 @@ var RosterCore = (function () {
 
   return { pageLine: pageLine, pageTurn: pageTurn, pagesWant: pagesWant, pagesDiff: pagesDiff, SWAP_DAYS: SWAP_DAYS, swapUntil: swapUntil, swapTo: swapTo, swapDates: swapDates, swapHalf: swapHalf, swapStands: swapStands, swapFree: swapFree, draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
-    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, overcommittedWhen: overcommittedWhen, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, askedName: askedName, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+    isCancelled: isCancelled, setPlace: setPlace, untold: untold, toldPlace: toldPlace, toldOfPlace: toldOfPlace, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, overcommittedWhen: overcommittedWhen, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, askedName: askedName, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, ymAdd: ymAdd, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, rosterOut: rosterOut, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, staleParts: staleParts, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,

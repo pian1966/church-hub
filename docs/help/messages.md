@@ -62,7 +62,7 @@ Sent → What the signs mean** explains them, and you can show them as ticks, en
 For: Everyone who serves
 
 When you're put on the roster, Church & Trellis sends you a message – tap **Yes** or **I can't make it** right in it. After a yes, **I can't make it** stays there until the service starts, in case something changes. You may
-also get a reminder if you haven't replied. If someone in your position can't make it and your department asks the next free person, you may get a message titled **Can you take [name]'s place?** – answer it on the card under **Me → Serving** with **Yes, I'll do it** or **Sorry, I can't**. If nobody could take their place, your department's leaders and the church office get a message titled **A place is needed**. See [rosters.md](rosters.md).
+also get a reminder if you haven't replied. If someone in your position can't make it and your department asks the next free person, you may get a message titled **Can you take [name]'s place?** – answer it on the card under **Me → Serving** with **Yes, I'll do it** or **Sorry, I can't**. If nobody could take their place, your department's leaders and the church office get a message titled **A place is needed**. When a service you're on is cancelled, or gets a new time or venue, the church office or a Pastor may let you know there too. Your answer stays; if the new time doesn't suit you, tap **I can't make it** in that message. See [rosters.md](rosters.md).
 
 ## How do I send a message?
 For: Administrators, Pastors, carers, group leaders

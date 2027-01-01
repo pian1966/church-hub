@@ -154,7 +154,12 @@
   /* ---------- serving: answering turns (the top of Me and of Me → Serving) ----------
    * One card for the next turn waiting for an answer, requests to take someone's place, the answer to an offer, and
    * "Are you away?". Volunteers never see drafts (upcomingTurns leaves them out). */
-  function chip(x) { return '<span class="svc-chip" style="' + RosterServices.themeStyle(Serving.themeOf(x)) + '">' + esc(Serving.slotLabel(x.id, S.settings())) + '</span>'; }
+  /** s: a service of its own, whose time or venue may not be the usual one (Rosters → Dates, Change time or venue): then it says its own. */
+  function chip(x, s) {
+    var label = Serving.slotLabel(x.id, S.settings()), usual = Serving.savedSlots(S.settings()).filter(function (y) { return y.id === x.id; })[0] || { time: x.id, venue: '' };
+    if (s && !s.special && s.time && (s.time !== usual.time || (s.venue || '') !== (usual.venue || ''))) label = s.time + (s.venue ? ' · ' + s.venue : usual.venue ? ' · ' + T('the church') : '');
+    return '<span class="svc-chip" style="' + RosterServices.themeStyle(Serving.themeOf(x)) + '">' + esc(label) + '</span>';
+  }
   function slotOfTurn(s) { var id = Serving.slotOf(s); return Serving.savedSlots(S.settings()).filter(function (x) { return x.id === id; })[0] || { id: id, label: s.time || id, time: s.time }; }
   /** Requests to take someone else's place that are for me. Once the place is mine it is in Coming up, like any other. */
   function asksMe() {
@@ -270,7 +275,7 @@
       (rest.length || passed.length ? '<div class="list">' + rest.map(function (a) {
         var s = service(a.serviceId), x = slotOfTurn(s), p = pos(a.positionId), d = LeaveCore.parse(s.date);
         return '<div class="item svc-tint turn me-turn" data-turn="' + esc(a.id) + '" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
-          '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + TeamsUI.withLine(a) + learnLine(a) + planLink(a) + '</span>' +
+          '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x, s) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + TeamsUI.withLine(a) + learnLine(a) + planLink(a) + '</span>' +
           (RosterCore.isCancelled(s) ? '<span class="tag grey" title="' + esc(s.cancelReason || T('The service is not taking place this Sunday')) + '">' + T('Cancelled') + '</span>' :
             a.status === 'pending' ? '<span class="btns turn-ask">' + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + SwapUI.button(a, 'btn small') + '</span>' :
             '<span class="sw-row"><span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>' + afterYes(a) + '</span>') +

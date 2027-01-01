@@ -95,6 +95,8 @@
     if (e.kind === 'edit') { clearTimeout(pending); pending = setTimeout(function () { say(line(e), 8000, true); }, 2500); }
     else say(line(e), 10000, true);
   }
+  /** The record of the latest change was changed in a way that leaves no version (the people serving were told its new time): is its Undo still offered? */
+  function look() { var e = D.undoPeek(); if (e && !e.set && !may(e)) { D.undoDrop(e.id); clearTimeout(pending); hideBar(); } }
   function undo() {
     var e = D.undoPeek(); if (!e) { hideBar(); return; }
     if (!may(e)) { D.undoDrop(e.id); hideBar(); return; }   // e.g. the service just added has a Service plan by now
@@ -196,5 +198,5 @@
   function button(c, rid, title) {
     return ready() && D.covered(c) && S.historyCan() ? '<button class="btn" data-history="' + esc(c) + '" data-id="' + esc(rid) + '" data-title="' + esc(title || '') + '">' + H.icon('M12 8v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v5h5', 18) + T('Version history') + '</button>' : '';
   }
-  window.HistoryUI = { ready: ready, open: open, button: button, seen: seen, together: together, undo: undo, keeper: keeper };
+  window.HistoryUI = { ready: ready, open: open, button: button, seen: seen, together: together, undo: undo, look: look, keeper: keeper };
 })();

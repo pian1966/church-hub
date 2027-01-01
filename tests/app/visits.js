@@ -11,7 +11,16 @@ module.exports = async function (ctx) {
   const said = await a.page.textContent('main');
   check(!/Record a visit in about thirty seconds/.test(said) && !(await a.page.$('main [data-act="visits:record"]')), 'is not told to record a visit, and is given no button for it');
   check(/care list, visits and needs/.test(said) && /pastoral visitors and Care Group leaders/.test(said) && /Settings → Pastoral care/.test(said), '…but is told what the page is, who it is for, and where they are chosen');
+  const tile = s => s.page.evaluate(() => { const c = document.querySelector('a.appcard[href="#/visits"]'); return c ? c.textContent : ''; });
+  check(!/You have no part in it/.test(said) && /record a visit from a person’s own page, under Care/.test(said), '…and that staff may record a visit from a person’s page');
+  await a.go('home'); await a.page.waitForSelector('a.appcard[href="#/visits"]', { state: 'attached' });
+  check(!/Record a visit/.test(await tile(a)) && /care list, visits/.test(await tile(a)), 'its tile on Home says what the page is, not Record a visit: ' + await tile(a));
+  await a.go('people/p/p19'); await a.page.waitForSelector('.v-care-panel'); check(!!(await a.page.$('.v-care-panel [data-act="visits:record"]')), '…and that button is there, as the page says');
   await a.close();
+  // A visitor has the button on the page, so their tile still says so
+  const seer = JSON.parse(JSON.stringify(bare)); seer['settings/church'].carers = { visits: ['p17'] };
+  const v = await session('megan.smith@example.com', seer); await v.go('home'); await v.page.waitForSelector('a.appcard[href="#/visits"]', { state: 'attached' });
+  check(/Record a visit/.test(await tile(v)), 'a pastoral visitor’s tile says Record a visit, as before'); await v.close();
 
   console.log('Pastoral care and visits (data layer):');
   const seed = seedDocs(), st = seed['settings/church'] || {};

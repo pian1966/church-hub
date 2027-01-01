@@ -581,10 +581,20 @@ with positions of its own, first add it under **Rosters → Set up → Services*
 
 ## How do I change the time or venue of one service?
 For: Roster coordinators, Pastors, Administrators, the church secretary
-Also asked: The service starts later this Sunday. We're meeting in the hall. Move a service.
+Also asked: The service starts later this Sunday. We're meeting in the hall. Move a service. Tell volunteers about a new time. Who was told that the time changed?
 
-Open **Rosters → Dates** and, beside the date, choose **Change time or venue**. Only that date changes. Nobody is
-sent a message, so tell the people serving yourself. To move a service to another day, cancel it and add a new one.
+Open **Rosters → Dates** and, beside the date, choose **Change time or venue**. Only that date changes. To move a service
+to another day, cancel it and add a new one.
+
+If the roster for that month is published and someone is serving, a window opens after **Save**. It shows who would be told
+and the exact words, with the new time or venue and the old one. Nothing has been sent yet:
+- **Let the people serving know** sends each of them that message in Church & Trellis, in their own language. The answers
+  they gave stay, and the message has **I can't make it** for anyone the new time doesn't suit.
+- **Don't tell them** sends nothing. If you change the time again later, you are asked again.
+
+Not on the list: anyone who said they can't make it, and anyone who is only on a draft or hasn't been asked yet. People who
+can't open the app yet are named, so you can tell them yourself. Once people were told there is no **Undo**: change the time
+again, and let them know again. If you can't see who is serving, ask the church office to tell them.
 
 ## Who can set service dates?
 For: Administrators

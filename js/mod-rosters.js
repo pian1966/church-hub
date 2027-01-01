@@ -447,8 +447,10 @@
     H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body cv-wait"><div class="quiet-load" role="status"><svg class="busy-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg>' +
       '<p>' + T('Loading…') + '</p></div></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button></div>', T('Can’t make it?'));
   }
-  /** Does this turn's team ask anybody else (the next free person, or everyone)? One that tells its leader never needs the list. */
-  function asksOthers(a) { return chainOn(a) || (!!a.teamId && R.onDecline(team(a.teamId)) === 'team'); }
+  /** Does this turn's team ask anybody else (the next free person, or everyone)? One that tells its leader never needs the list. Nor does a place where the
+   *  database would refuse the request (SwapUI.ordinary: taken over from someone else, say): there the leader is told, and nobody is said to be asked. */
+  function asksOthers(a) { return SwapUI.ordinary(a) && asks(a); }
+  function asks(a) { return chainOn(a) || (!!a.teamId && R.onDecline(team(a.teamId)) === 'team'); }
   /** "I can't make it" in a team that tells its leader (or asks the whole team): no list of who is free, and one optional line. A team that tells its
    *  leader gets one sentence, the line and Send. A team that asks the whole team gets two choices: everyone in this position, or just the leader.
    *  The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
@@ -974,7 +976,8 @@
   }
   /** What a 'cancelled' or 'back' message says, from the service it is about, for the person reading it (Messages); null when that service is gone. */
   function cancelNote(m, who) {
-    var a = S.get('assignments', (m.turns || [])[0]), s = a && S.get('services', a.serviceId);
+    var a = (m.turns || []).map(function (id) { return S.get('assignments', id); }).filter(Boolean)[0], s = a && S.get('services', a.serviceId);
+    if (Msg.isChange(m)) { var c = Msg.changeOf(m); return s && c ? placeWords(s, c) : null; }   // a new time or venue: also the note 'back', but not that it is back on
     return s ? cancelWords(s, m.roster, (who && S.get('people', who.id)) || who) : null;
   }
   /** Tell everyone on a service that it is cancelled (or back on). Returns { sent, missed } – missed: people who can't open Church & Trellis yet. */
@@ -1019,6 +1022,7 @@
     state.preview = null; H.closeModal(); H.render();
     H.toast((back ? TN('Service put back', '{n} services put back', targets.length) : TN('Service cancelled', '{n} services cancelled', targets.length)) +
       (told.sent ? ' · ' + TN('{n} person told', '{n} people told', told.sent) : '') + (told.missed ? ' · ' + TN('{n} can’t open Church & Trellis yet – tell them yourself', '{n} can’t open Church & Trellis yet – tell them yourself', told.missed) : ''));
+    if (back) placeNext(targets.filter(R.untold).map(function (t) { return t.id; }));   // its time or venue changed while it was off, and nobody was told
   }
 
   /* ---------- Service dates (Rosters → Service dates): which services happen, and when. Who: only Hub.can('rosters.dates') ---------- */
@@ -1087,7 +1091,7 @@
     H.modal(H.dialogHead(T('Change time or venue'), H.fmt(s.date, true) + ' · ' + s.name) + '<div class="dlg-body">' +
       '<label class="field req">' + T('Time') + '<input type="time" id="ed-time" value="' + esc(s.time || '') + '"></label>' +
       '<label class="field">' + T('Campus or venue') + '<input id="ed-venue" value="' + esc(s.venue || '') + '" placeholder="' + esc(T('Leave empty for the church itself')) + '"></label>' +
-      '<p class="hint">' + T('Only this date changes. Nobody is sent a message, so please tell the people serving.') + '</p></div>' +
+      '<p class="hint">' + placeHint(s) + '</p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:savedate" data-s="' + esc(s.id) + '">' + T('Save') + '</button></div>', T('Change time or venue'));
   }
   function clash(date, time, venue, but) { return S.find('services', function (s) { return s.id !== but && s.date === date && s.time === time && (s.venue || '') === venue; }).length > 0; }
@@ -1097,11 +1101,112 @@
     if (!time) { H.toast(T('Give the service a time'), true); return; }
     if (clash(s.date, time, venue, s.id)) { H.toast(T('There is already a service then'), true); return; }
     // slot stays as it was: an older service without one is known by its time, which is about to change
-    var x = Object.assign({}, s, { time: time, venue: venue, slot: Serving.slotOf(s) });
+    var x = Object.assign(R.setPlace(s, time, venue, new Date().toISOString().slice(0, 16).replace('T', ' '), placeServing(s)), { slot: Serving.slotOf(s) });
     var sl = Serving.slots(S.settings()).filter(function (y) { return y.id === x.slot; })[0];
     if (sl && !s.special && s.name === weeklyName(sl.label, s.venue)) x.name = weeklyName(sl.label, venue);
+    var changed = s.time !== time || (s.venue || '') !== venue;   // read before the save: s is the record itself
     S.put('services', x, 'Changed the ' + s.name + ' service on ' + s.date + ': ' + time + (venue ? ', ' + venue : ''));
-    state.preview = null; H.closeModal(); H.render(); H.toast(T('Saved'));
+    state.preview = null; H.closeModal(); H.render();
+    if (!changed || !placeDialog(id, { saved: true })) H.toast(T('Saved'));
+  }
+
+  /* ---------- a new time or venue: "Let the people serving know" (step service-change-tell) ----------
+   * After Save, a window says who would be told and the exact words; nothing is ever sent by itself. What the people serving last knew is on the service
+   * (RosterCore.setPlace, untold). The message is the note 'back' carrying the change (Msg.changeNote): who may send it, and to whom, is exactly
+   * as for a service that is back on (firestore.rules dayNote). */
+  var place = null, placeQueue = [];   // the window's: { id, time, venue, groups: [{ c, to: [{ id, turns }] }] }; the services after it
+  /** Can this phone know who is serving? (The church secretary on Basic access can't while "Who's serving with you" is off.) */
+  function seesCrew() { return knowsSignIns() || S.settings().crewView !== false; }
+  /** Who would be told: as for a cancelled service (crewByPerson), without oneself and without those put on since and not asked yet. */
+  function placeCrew(s) {
+    var me = H.user(), by = crewByPerson(s), out = {};
+    Object.keys(by).forEach(function (pid) {
+      var ids = by[pid].filter(function (id) { return (S.get('assignments', id) || {}).askedAt !== NOT_ASKED; });
+      if (ids.length && !(me && me.id === pid)) out[pid] = ids;
+    });
+    return out;
+  }
+  function placeServing(s) { return seesCrew() ? Object.keys(placeCrew(s)).length > 0 : R.periodState(periods(), R.monthOf(s.date)) === 'published'; }
+  function placeLive(s) { return !!s && !R.isCancelled(s) && R.serviceMs(s) > Date.now(); }
+  function placeHint(s) {
+    if (!placeLive(s) || !placeServing(s)) return T('Only this date changes.');
+    if (!H.isOn('messages')) return T('Only this date changes. Nobody is sent a message, so please tell the people serving.');
+    return seesCrew() ? T('Only this date changes. After you save, you can let the people serving know.')
+      : T('Only this date changes.') + ' ' + T('You can’t see who is serving, so no message goes from here. Please ask the church office to tell them.');
+  }
+  /** The message, in this device's language. c: Msg.changeOf – with what they last knew, only what is different; without it, the time and the venue as they are. */
+  function placeWords(s, c) {
+    var v = { service: s.name, date: H.fmt(s.date, true) }, at = function (x) { return x || T('the church'); }, w = c.was, lines = [];
+    if (!w) lines = [T('Time: {now}', { now: c.time }), T('Venue: {now}', { now: at(c.venue) })];
+    else {
+      if (w.time !== c.time) lines.push(T('Time: {now} (it was {was})', { now: c.time, was: w.time }));
+      if (w.venue !== c.venue) lines.push(T('Venue: {now} (it was {was})', { now: at(c.venue), was: at(w.venue) }));
+    }
+    return { title: T('The {service} on {date} has changed', v), body: T('Hello! Something has changed for the {service} on {date}:', v) + '\n\n' + lines.join('\n') + '\n\n' +
+      T('If you have already answered, your answer stays. If this doesn’t suit you, please tap “I can’t make it”. Thank you for serving! 🙏') };
+  }
+  /** One service's window after another (a whole day put back on). */
+  function placeNext(ids) { if (ids) placeQueue = ids.slice(); var id = placeQueue.shift(); if (id) placeDialog(id); }
+  /** True when the window comes (or is on its way). more: { k: what they last knew, only: the people whose message didn't go }, or { saved: true } straight after
+   *  Save, which then says so itself when there turns out to be nobody to tell. Who said no is asked for first: a phone that reads the roster from its small
+   *  pages doesn't hold that (Store.rosterAt; on the church office's own phones nothing is read). */
+  function placeDialog(id, more) {
+    var again = more && more.only ? more : null, me = H.user(), at = location.hash, seen = function () { return placeLive(S.get('services', id)) && (again || R.untold(S.get('services', id))) && H.isOn('messages') && seesCrew(); };
+    if (!me || !seen() || (S.preview && S.preview()) || !placeServing(S.get('services', id))) { placeNext(); return false; }
+    S.rosterAt(id).then(function (ok) {
+      if (!still(me) || location.hash !== at || document.querySelector('#modal .dialog') || !seen()) return;
+      if (!ok) { H.toast(T('Nobody was told, because we couldn’t see who is serving. Please tell them yourself.'), true); return; }
+      var s = S.get('services', id), k = again ? again.k : R.untold(s), by = placeCrew(s), known = { c: { time: s.time, venue: s.venue || '', was: { time: k.time, venue: k.venue } }, to: [] }, bare = { c: { time: s.time, venue: s.venue || '', was: null }, to: [] }, out = [];
+      Object.keys(by).filter(function (pid) { return !again || again.only.indexOf(pid) >= 0; }).forEach(function (pid) {
+        if (!signsIn(pid)) { out.push(pid); return; }
+        // Put on, or answered, since they last knew what is true: they may have seen a time in between
+        var since = !k.time || by[pid].some(function (x) { var a = S.get('assignments', x) || {}; return String(a.updatedAt || '') > String(k.at || ''); });
+        (since ? bare : known).to.push({ id: pid, turns: by[pid] });
+      });
+      place = { id: id, time: s.time, venue: s.venue || '', k: k, groups: [known, bare].filter(function (g) { return g.to.length; }) };
+      if (!place.groups.length && !out.length) { if (more && more.saved) H.toast(T('Saved')); return placeNext(); }
+      var send = place.groups.length > 0;
+      H.modal(H.dialogHead(T('Let the people serving know'), H.fmt(s.date, true) + ' · ' + s.time + ' · ' + s.name) + '<div class="dlg-body">' +
+        '<p' + (again ? ' class="pc-failed"' : '') + ' style="margin-top:0"><b>' + (again ? T('This message could not be sent. Try again, or tell them yourself.') : T(more && more.saved ? 'Saved. Nobody has been told yet.' : 'Nobody has been told about the new time or venue yet.')) + '</b></p>' +
+        place.groups.map(function (g) {
+          var w = placeWords(s, g.c);
+          return '<p class="pc-who">' + esc(TN('{n} person gets this message in Church & Trellis: {names}', '{n} people get this message in Church & Trellis: {names}', g.to.length, { names: placeNames(g.to.map(function (x) { return x.id; })) })) + '</p>' +
+            '<div class="note info"><b>' + esc(w.title) + '</b><p class="msg-body">' + esc(w.body) + '</p></div>';
+        }).join('') +
+        (out.length ? '<p class="note warn pc-out">' + esc(T('They can’t open Church & Trellis yet, so please tell them yourself: {names}', { names: placeNames(out) })) + '</p>' : '') + '</div>' +
+        '<div class="dlg-foot">' + (send ? '<button class="btn" data-act="rosters:placequiet">' + T('Don’t tell them') + '</button><button class="btn main" data-act="rosters:placetell">' + T('Let the people serving know') + '</button>'
+          : '<button class="btn main" data-act="rosters:placequiet">' + T('Close') + '</button>') + '</div>', T('Let the people serving know'));
+    });
+    return true;
+  }
+  function placeNames(ids) {
+    var names = ids.map(function (id) { var p = person(id); return p ? H.name(p) : ''; }).filter(Boolean).sort(function (a, b) { return a.localeCompare(b); }), n = ids.length - names.length;
+    return names.concat(n ? [TN('{n} person whose name you can’t see', '{n} people whose names you can’t see', n)] : []).join(', ');
+  }
+  function placeTell(el) {
+    var me = H.user(), q = place, s = q && S.get('services', q.id); if (!me || !q || el.disabled) return;
+    if (S.quotaView()) { H.toast(T(S.QUOTA_MSG, { time: S.quotaReset() })); return; }
+    if (S.offline()) { H.toast(T('You’re offline, so nothing was sent. Keep this window open and send it once you’re back online.'), true); return; }
+    place = null; el.disabled = true;
+    if (!placeLive(s) || s.time !== q.time || (s.venue || '') !== q.venue) { H.closeModal(); H.toast(T('This service has just changed again. Nobody was told.'), true); placeDialog(q.id); return; }   // somebody else, meanwhile
+    var told = 0, no = [], jobs = [];
+    q.groups.forEach(function (g) {
+      var w = placeWords(s, g.c);
+      g.to.forEach(function (x) {
+        // The church office names the service too; a Pastor or the secretary one scheduled position (firestore.rules dayNote)
+        var m = Msg.changeNote([x.id], manager() ? [s.id].concat(x.turns) : x.turns.slice(0, 1), me, w.title, w.body, g.c);
+        jobs.push((m.error ? Promise.resolve(false) : deliver(m, 'Told someone that the time or venue of their service has changed')).then(function (ok) { if (ok) told++; else no.push(x.id); }));
+      });
+    });
+    H.closeModal();
+    Promise.all(jobs).then(function () {
+      if (!still(me)) return;
+      var x = S.get('services', q.id);
+      if (told && x && x.time === q.time && (x.venue || '') === q.venue) { S.put('services', R.toldPlace(x, !no.length)); if (window.HistoryUI) HistoryUI.look(); }   // no Undo any more
+      H.render();
+      if (told) H.toast(TN('{n} person told', '{n} people told', told));
+      if (no.length) { if (!told) H.toast(T('Nobody was told'), true); placeDialog(q.id, { k: q.k, only: no }); } else placeNext();
+    });
   }
   /** The open roster's dates (GettingStarted.openRosters): what Rosters, Make a roster and Add services go by. */
   function datesData() { return { today: H.today(), draftsOn: draftsOn(), services: S.list('services'), rosterPeriods: periods(), blockOf: S.rosterBlock }; }
@@ -3458,7 +3563,7 @@
       var s = S.get('services', a.serviceId), po = pos(a.positionId);
       return '<div class="item svc-tint" data-turn="' + esc(a.id) + '" style="' + svcStyle(s) + '"><span class="grow"><b>' + esc(po.name + ' · ' + (team(po.teamId) || {}).name) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time + ' · ' + s.name) + '</small></span>' +
         (R.isCancelled(s) ? '<span class="tag grey">' + T('Cancelled') + '</span>' : a.status === 'pending' ? '<button class="btn small" data-act="rosters:reply" data-id="' + a.id + '" data-s="declined">' + T('I can’t make it') + '</button>' + SwapUI.button(a, 'btn small') + '<button class="btn small ok" data-act="rosters:reply" data-id="' + a.id + '" data-s="accepted">' + T('Yes') + '</button>' :
-          SwapUI.button(a, 'btn small') + '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + T(a.status === 'accepted' ? 'Accepted' : 'Said no') + '</span>') + '</div>';
+          SwapUI.takeBack(a, 'btn small') + SwapUI.button(a, 'btn small') + '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + T(a.status === 'accepted' ? 'Accepted' : 'Said no') + '</span>') + '</div>';
     }).join('') + '</div>' : '<p class="empty">' + T('You’re not on the roster in the coming weeks.') + '</p>';
     html += '<div class="grid2" style="margin-top:16px"><section class="panel"><h2>' + T('My departments') + '</h2>' + (sk.length ? sk.map(function (k) { var po = pos(k.positionId); if (!po) return ''; return '<p style="margin:6px 0">' + esc(po.name + ' · ' + (team(po.teamId) || {}).name) + ' <span class="svc-chips">' + Serving.skillSlots(k, po, S.settings()).map(svcChip).join('') + '<span class="svc-note">' + esc(T(Serving.freqShort(k.frequency))) + '</span></span></p>'; }).join('') : '<p class="muted">' + T('Not in a department yet – speak to the church office.') + '</p>') + '</section>' +
       '<section class="panel"><h2>' + T('Serve with family or friends') + '</h2><p class="muted" style="margin-top:0">' + T('Tell us who you’d like to serve with, and the roster will keep you together.') + '</p><a class="btn" href="#/rosters/together">' + T('Serving together') + '</a> <a class="btn" href="#/rosters/away">' + T('My away dates') + '</a></section></div>';
@@ -3897,6 +4002,8 @@
       addspecial: addSpecial,
       editdate: function (el) { editDateDialog(el.dataset.s); },
       savedate: function (el) { saveDate(el.dataset.s); },
+      placetell: placeTell,
+      placequiet: function () { var none = place && place.groups.length; place = null; H.closeModal(); if (none) H.toast(T('Nobody was told')); placeNext(); },
       alldates: function () { state.allDates = !state.allDates; H.render(); },
       delsvc: function (el) {   // the same worded window as "Stop holding a regular service", for this one service
         var s = S.get('services', el.dataset.s); if (!s || !mayRemove()) return;

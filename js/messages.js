@@ -242,6 +242,7 @@ var Msg = (function () {
    * A message about serving turns (kind 'roster'), ready to save; or { error }. note: 'ask' | 'remind' | 'declined' | 'off' (taken off a turn)
    * | 'awayask' (are you away? turns = [the awayAsks id]) | 'cover' (can you take my place? and the answer; turns = [the turn]) | 'covered' (to the roster team)
    * | 'cancelled' (the service you were on is cancelled) | 'back' (it is back on) – turns = the person's turns at that service, the words are made in the reader's language;
+   * 'back' also tells of a new time or venue (changeNote, below);
    * | to and from team leaders (firestore.rules leaderNote): 'lead' (to another team's leader or the roster team, about someone both want; turns = [the service or turn])
    * | 'offer' (the answer to an offer to serve; turns = [the offer]) | 'welcome' (to someone new on a team) and 'joined' (someone joined an open role; to its leaders) – turns = [the skill];
    * | 'needed' ("Ask the next free person" asked 3 people and nobody could: to the roster team and the team's leaders; turns = [the turn]);
@@ -256,6 +257,27 @@ var Msg = (function () {
     body = String(body || '').trim().slice(0, MAX_BODY); if (!body) return { error: 'empty' };
     return { kind: 'roster', groupId: '', audience: '', roster: note, turns: turns, title: String(title || '').trim().slice(0, MAX_TITLE), body: body,
       fromId: from.id, fromName: nameOf(from), to: to, deliveredBy: [from.id], readBy: [from.id] };
+  }
+
+  /* A service whose time or venue changed (step service-change-tell): the note 'back' – this service is on, and you are on it – that carries the change
+   * in aboutId, as 'change:' and the new time and venue, then the old ones when they are known. The same people may send it, to the same people, as
+   * firestore.rules dayNote already says; no kind of its own. The reader's phone makes the words from it, in the reader's language. turns[0]: the
+   * service itself, from the church office (an app from before this then shows the message's own words, and not that the service is back on). */
+  var CHANGE = 'change:';
+  /** c = { time, venue, was: { time, venue } or null (what they last knew can't be known) }. Ready to save, or { error }. */
+  function changeNote(to, turns, from, title, body, c) {
+    var m = rosterNote('back', to, turns, from, title, body);
+    if (!m.error) m.aboutId = CHANGE + JSON.stringify([c.time, c.venue || ''].concat(c.was ? [c.was.time, c.was.venue || ''] : []));
+    return m;
+  }
+  function isChange(m) { return !!m && m.roster === 'back' && String(m.aboutId || '').indexOf(CHANGE) === 0; }
+  /** The change a note carries; null when it carries none, or none that can be read (the message's own words are then shown). */
+  function changeOf(m) {
+    if (!isChange(m)) return null;
+    var l; try { l = JSON.parse(m.aboutId.slice(CHANGE.length)); } catch (e) { return null; }
+    var time = function (x) { return typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x); }, venue = function (x) { return typeof x === 'string' && x.length <= 200; };
+    if (!Array.isArray(l) || (l.length !== 2 && l.length !== 4) || !time(l[0]) || !venue(l[1]) || (l.length === 4 && (!time(l[2]) || !venue(l[3])))) return null;
+    return { time: l[0], venue: l[1], was: l.length === 4 ? { time: l[2], venue: l[3] } : null };
   }
 
   /**
@@ -379,7 +401,7 @@ var Msg = (function () {
   }
 
   return { old: old, KEEP_DAYS: KEEP_DAYS, QUIET_DAYS: QUIET_DAYS, arrived: arrived, selfNote: selfNote, officeNotice: officeNotice, ATTENDEE_CAN: ATTENDEE_CAN, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, attendeeCan: attendeeCan, partnerLevel: partnerLevel, mayWrite: mayWrite, mayReply: mayReply, reply: reply, isMinister: isMinister,
-    counts: counts, KINDS: KINDS, rosterNote: rosterNote, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, libraryData: libraryData, libraryTo: libraryTo, libraryWho: libraryWho, guardians: guardians, shared: shared, ledCopy: ledCopy, ledMessage: ledMessage, firstOf: firstOf, copyWho: copyWho, audiences: audiences, maySend: maySend, make: make,
+    counts: counts, KINDS: KINDS, rosterNote: rosterNote, changeNote: changeNote, isChange: isChange, changeOf: changeOf, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, libraryData: libraryData, libraryTo: libraryTo, libraryWho: libraryWho, guardians: guardians, shared: shared, ledCopy: ledCopy, ledMessage: ledMessage, firstOf: firstOf, copyWho: copyWho, audiences: audiences, maySend: maySend, make: make,
     inbox: inbox, sent: sent, isUnread: isUnread, unread: unread, status: status, MARK_STYLES: MARK_STYLES, markStyle: markStyle, seen: seen, readers: readers, inApp: inApp, mayDelete: mayDelete, nameOf: nameOf, placeIn: placeIn, takeOut: takeOut, leads: leads };
 })();
 if (typeof module !== 'undefined') module.exports = Msg;

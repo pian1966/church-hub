@@ -150,6 +150,14 @@ ok(M.readers(rm).read.join() === 'e' && M.readers(rm).unread.join() === 'd,f', '
   ok(!M.maySend({ id: 'a', manager: true }, 'roster', '', d) && !M.audiences({ id: 'a', manager: true }, d).some(x => x.kind === 'roster'), 'roster messages are never written by hand on the Write page');
   const r = M.rosterNote('declined', ['a', 'b'], ['x1'], people[3], 'Can’t make it', 'Reading');
   ok(M.mayReply(Object.assign({ id: 'm1' }, r), { id: 'a', manager: true }, d), 'the roster coordinator can reply privately to someone who can’t make it');
+  // A service's time or venue changed: the note 'back' (the service is on) that carries the change, so the words can be made in the reader's language
+  const c = { time: '08:30', venue: '', was: { time: '08:00', venue: 'Town | “Hall”' } }, ch = M.changeNote(['d'], ['sv1', 'x1'], people[0], 'Changed', 'Time: 08:30', c);
+  ok(ch.roster === 'back' && ch.to.join() === 'd' && ch.turns.join() === 'sv1,x1' && M.isChange(ch) && JSON.stringify(M.changeOf(ch)) === JSON.stringify(c), 'a changed time or venue: the note carries the new and the old');
+  const un = M.changeNote(['d'], ['x1'], people[0], 'Changed', 'Time: 08:30', { time: '08:30', venue: 'Town', was: null });
+  ok(M.changeOf(un).was === null && M.changeOf(un).venue === 'Town', '…or only the new one');
+  ok(M.changeOf(M.rosterNote('back', ['d'], ['x1'], people[0], 'Back on', 'Good news')) === null && !M.isChange(ask) && M.changeOf(null) === null, 'a service that is back on, or any other note, is not a change');
+  ['change:', 'change:{', 'change:5', 'change:[1,2]', 'change:["25:00",""]', 'change:["08:30","' + 'x'.repeat(500) + '"]'].forEach(x => ok(M.isChange(Object.assign({}, ch, { aboutId: x })) && M.changeOf(Object.assign({}, ch, { aboutId: x })) === null, 'a change that can’t be read is never shown as “back on”: ' + x.slice(0, 24)));
+  ok(M.changeNote([], ['x1'], people[0], 'x', 'y', c).error === 'nobody', 'nobody to tell: no note');
 }
 
 // To the librarians (kind library): the list in the settings, read when the message is sent – never kept by hand

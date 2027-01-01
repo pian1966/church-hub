@@ -467,6 +467,10 @@ nobody connects a Google account, and what is in the meeting or the document sta
   - **What the message holds:** the record number of the scheduled position and which of the three groups also got it, so that the database can check both; no reason and no age. The log has one line: that a leader wrote,
     never to whom or what.
   - What stays as it was: the set notes about the roster (below) still go to the one person, also under 18, and an answer to one of those is private.
+- **A service cancelled, put back on, or with a new time or venue** (kind `roster`, notes `cancelled` and `back`; the new time or venue from 1 Jan 2027): whoever may set service dates can let the people serving there
+  know, one message each. Nothing goes by itself: for a new time or venue they first see who would be told (names they already see on the roster) and the exact words. Only people with a published place who haven't said no;
+  never about a draft. The message holds the record number of their scheduled position, the service, its date and the old and new time and venue – nothing about anyone else. The service itself keeps the time and
+  venue the people serving were last told of (`known`; about the service, never who was told). Purpose and basis: as for the roster messages below.
 - Roster messages (kind `roster`): a person put on the roster, or reminded to reply, gets a message about their own turns
   (record numbers of the turns, plus the service, position and date in the text) from a Roster coordinator or Administrator,
   who already see the roster. When they say they can't make it, a message goes to the roster team only
@@ -1262,6 +1266,8 @@ Email from the church to a group of its people. Switched on on 29 Dec 2026, afte
 - **Lawful basis.** *Messages in the app and email*: the church's legitimate interest in organising volunteers who offered to serve (the same basis as the
   roster itself); anyone can switch email off on their Me page, or ask the office to. *SMS*: the person's **consent**, because it goes to their phone number
   and the church pays for it – only for someone with **no email address**, and only after they agreed.
+- **Someone under 18 who serves** may agree to SMS reminders for themselves, as the app does today: this is the church's own decision (1 January 2027), and before SMS is switched on the church should check it
+  against section 35 of POPIA (children's information).
 - **What is kept.**
   - *Their choices* (`remindPrefs/{person}`): email on or off; whether they agreed to SMS, **when** (the server's time), **who recorded it** (a record number)
     and **how** – on their own Me page (then the record names the person themselves, even on a shared sign-in), told a team leader (then also which

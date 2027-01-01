@@ -1086,10 +1086,9 @@ var Store = (function () {
   }
   /** Since when someone new leads this department (leadSince: { person id: time }), so their own phone can tell them once (js/notes.js newLeader):
    *  part of the write that appoints them, and gone when they lead it no more, or at the next change of its leaders after 30 days. Never for
-   *  who led it already (nobody can tell since when), nor for quiet: a duplicate's other record, which leads on. A Pastor without the roster
-   *  tick may not write it (firestore.rules teams), so whoever they appoint gets no message. */
+   *  who led it already (nobody can tell since when), nor for quiet: a duplicate's other record, which leads on. By whoever appoints them, a Pastor
+   *  without the roster tick too (firestore.rules teams); while the database still has the rules from before that, Live.putTeam saves without it. */
   function leadStamp(t, were, quiet) {
-    if (!rosterOffice()) return;
     var had = t.leadSince || {}, since = {}, at = now();
     t.leaderIds.forEach(function (id) {
       if (were.indexOf(id) < 0) { if (id !== quiet) since[id] = at; }
@@ -1098,10 +1097,10 @@ var Store = (function () {
     if (Object.keys(since).length) t.leadSince = since; else delete t.leadSince;
   }
   /** Someone left, died or was deleted: they lead no team any more. keepId: a duplicate's other record, which leads instead.
-   *  Also a department they lead no more that still says since when they did (leadStamp: a Pastor without the roster tick couldn't take it out). */
+   *  Also a department they lead no more that still says since when they did (from before a Pastor without the roster tick could take it out). */
   function dropTeamLeader(personId, keepId) {
     all('teams').slice().forEach(function (t) {
-      if ((t.leaderIds || []).indexOf(personId) < 0 && !(rosterOffice() && (t.leadSince || {})[personId])) return;
+      if ((t.leaderIds || []).indexOf(personId) < 0 && !(t.leadSince || {})[personId]) return;
       setTeamLeaders(t.id, (t.leaderIds || []).map(function (x) { return x === personId ? keepId || '' : x; }), '', keepId);
     });
   }
@@ -4223,17 +4222,25 @@ var Store = (function () {
       return doc('rosterPeriods/' + ym).set({ teams: t, lastTeam: teamId, updatedAt: now() }, { merge: true }).catch(function (e) { err(e, 'mark the team'); throw e; });
     }
     /** A team whose leaders change (or a led team that goes) is saved together with rosterConfig/leaders – the rules insist on it.
-     *  Only this team's line there is touched. null: nothing about its leaders changes, so it is saved as any other record. */
+     *  Only this team's line there is touched. null: nothing about its leaders changes, so it is saved as any other record.
+     *  plain: what a Pastor without the roster tick saves if the database refuses since when someone leads (leadSince; the rules from before it was
+     *  theirs to write – the app is published some minutes before its rules, in a church's own copy perhaps longer): the same choice with that left
+     *  as it was. The person is told nothing unless that is refused too. */
     function putTeam(id, team) {
       var path = 'teams/' + id, was = known(path), before = ((was || {}).leaderIds || []), after = ((team || {}).leaderIds || []);
-      if (same(before, after)) return null;
+      var plain = null; if (team && was && !rosterer() && !same(was.leadSince, team.leadSince)) { plain = copy(team); if (was.leadSince) plain.leadSince = copy(was.leadSince); else delete plain.leadSince; }
+      if (same(before, after) && !plain) return null;
       var b = fs.batch(), by = {}; by[id] = after.length ? after.join(' ') : fb.firestore.FieldValue.delete();
       if (team) b.set(doc(path), stamped(path, clean(team))); else b.delete(doc(path));
       if (!team && stamps(path)) b.set(doc(GONE_TIER.teams + '/teams~' + id), { c: 'teams', id: id, _at: serverTime() });
-      b.set(rosterLeadersRef(), { by: by, lastTeam: id }, { merge: true });   // lastTeam: the one team this is about (firestore.rules okLeaders)
+      if (!same(before, after)) b.set(rosterLeadersRef(), { by: by, lastTeam: id }, { merge: true });   // lastTeam: the one team this is about (firestore.rules okLeaders)
       lastWrite = Date.now(); local[path] = team ? clean(team) : null;
       var out = team ? null : takeOut(path);
-      return b.commit().then(function () { if (out) out.done(); }, function (e) { delete local[path]; if (out) out.back(); err(e, 'save this'); });
+      return b.commit().then(function () { if (out) out.done(); }, function (e) {
+        delete local[path]; if (out) out.back();
+        if (plain && e && e.code === 'permission-denied') return putTeam(id, plain) || write(path, plain);
+        err(e, 'save this');
+      });
     }
     function rosterLeadersRef() { return doc('rosterConfig/leaders'); }
     /** A team and its department's names in one write (saveLineup, removeLineup, answerLineupAsk): g – the team to save (or null);

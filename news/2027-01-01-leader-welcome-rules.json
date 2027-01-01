@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["pastor"],
+  "app": "rosters",
+  "btn": ["Messages"],
+  "text": {
+    "en": "When you choose a new department leader, they now get a message in <b>Messages</b> that says what a leader does.",
+    "af": "Wanneer jy ’n nuwe departementsleier kies, kry hulle nou ’n boodskap in <b>Boodskappe</b> wat sê wat ’n leier doen.",
+    "zu": "Uma ukhetha umholi omusha womnyango, manje uthola umlayezo ku-<b>Imilayezo</b> osho ukuthi umholi wenzani.",
+    "xh": "Xa ukhetha inkokeli entsha yesebe, ngoku ifumana umyalezo ku-<b>Imiyalezo</b> othi inkokeli yenza ntoni.",
+    "st": "Ha o kgetha moetapele e motjha wa lefapha, jwale o fumana molaetsa ho <b>Melaetsa</b> o bolelang hore moetapele o etsa eng."
+  }
+}

@@ -1162,9 +1162,9 @@ Email from the church to a group of its people. Switched on on 29 Dec 2026, afte
   themselves say, so nobody can be given sight of the drafts without showing as a team's leader (8 Dec 2026).
 - **Since when someone leads** (`teams.leadSince`: a record number and a time; 24 Dec 2026, step 13f): written with the choice, only for a new leader. Purpose: their own
   phone can tell them once ("You are now a leader of …", worked out there, never written). It is on the department's record, which everyone who signs in may read, like who
-  leads it; no screen shows it to anyone else. Not in Version history. It goes when they lead it no more, or at the church office's next change of that department's
-  leaders after 30 days. A Pastor without the roster tick can't write or remove it: whoever they choose gets no message, and the time stays with someone they remove until the
-  church office next changes that department's leaders, or an Administrator deletes that person's information (then it goes at once).
+  leads it; no screen shows it to anyone else. Not in Version history. It goes when they lead it no more, or at the next change of that department's
+  leaders after 30 days, and at once when an Administrator deletes that person's information. Written and removed by whoever may choose leaders: Administrators, Roster coordinators and
+  Pastors (since 1 Jan 2027 also a Pastor without the roster tick, who chose leaders before but could not write this).
 - **What a leader can't do** (decided 8 Dec 2026): put someone on their team who hasn't offered (they ask the roster team, in a message with the name they type
   and a short note), write to them more than the one welcome, or answer a turn for them – someone put on a turn is always asked.
 - **Who put someone on a turn** (`assignments.updatedBy`, a record number): the team leader or roster-team member who last set who serves on it. Purpose: a change

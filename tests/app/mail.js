@@ -8,7 +8,7 @@ module.exports = async function (ctx) {
   const OFFICE = 'linda.pillay@example.com', ROSTERS = 'sipho.dlamini@example.com', MEMBER = 'tim.jacobs@example.com', KIDS = 'grace.ndlovu@example.com', ATTENDER = 'jason.naidoo@example.com';
   const PHONE = { width: 390, height: 844 };
   const clone = o => JSON.parse(JSON.stringify(o));
-  const today = new Date().toISOString().slice(0, 10), now = new Date().toISOString();
+  const today = new Intl.DateTimeFormat('en-CA').format(new Date()), now = new Date().toISOString();   // the day on this computer, as the app's browser counts it: not the UTC date
   const consent = (d, id, person) => { d['consents/' + id] = { personId: person, purpose: 'Email', given: true, givenAt: today, method: 'form' }; };
 
   /** The made-up church, with an office address, a saved search, and a child and someone who did not agree among those who serve. */

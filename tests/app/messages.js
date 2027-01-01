@@ -74,7 +74,13 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="messages:send"]'); await s.page.waitForSelector('#modal .overlay'); await s.page.click('[data-act="messages:sendnow"]'); await s.settle(); docs = await s.docsNow();
   check(Object.values(docs).some(d => d.kind === 'people' && d.to.slice().sort().join() === 'p14,p15,p17' && d.body === 'Planning meeting?'), 'the message goes to the three people ticked');
   await s.go('messages/sent'); check((await s.text()).includes('To 3 people'), 'Sent says how many people it went to');
-  check((await s.page.$$eval('.me-tabs a', a => a.map(x => x.textContent.replace(/ \(\d+\)$/, '')).join())) === 'Inbox,Write,Sent,All messages,Message groups', 'Administrators: the tabs are Inbox, Write, Sent, All messages, Message groups');
+  check((await s.page.$$eval('.me-tabs a', a => a.map(x => x.textContent.replace(/ \(\d+\)$/, '')).join())) === 'Inbox,Sent,All messages', 'Administrators: the tabs are Inbox, Sent and All messages, Message groups');
+  await s.go('messages');
+  check(!!(await s.page.$('.page-head .btns > a.btn.main[href="#/messages/send"]')) && !!(await s.page.$('.page-head details.menu a[href="#/messages/groups"]')) && !(await s.page.isVisible('a[href="#/messages/groups"]')), 'Write is the main button in the heading, Message groups behind ☰');
+  for (const a of ['messages/send', 'messages/groups']) { await s.go(a); check(!!(await s.page.$('main a.msg-crumb[href="#/messages"]')) && !(await s.page.$('.me-tabs')), a + ': a page with the way back to Messages, and no tabs'); }
+  const wide = s.page.viewportSize(); await s.page.setViewportSize({ width: 1440, height: 900 }); await s.go('messages/all');
+  check(await s.page.$eval('main .msg-chat', e => e.getBoundingClientRect().width) <= 660, 'on a computer the messages keep a reading width');
+  await s.page.setViewportSize(wide);
   await s.go('messages/all'); check((await s.text()).includes('Every message sent in Church & Trellis') && !!(await s.page.$('.me-tabs a.on[href="#/messages/all"]')), 'All messages has its own tab');
   await finish(s);
 
@@ -230,6 +236,7 @@ module.exports = async function (ctx) {
   await finish(s);
   s = await session('jason.naidoo@example.com', rSeed); await s.go('messages'); await s.page.waitForTimeout(400);
   check(!(await s.page.$('a[href="#/messages/send"]')) && !(await s.page.$('[data-act="messages:reply"]')), 'an attendee the church lets only receive: no Write, no Reply');
+  check(!(await s.page.$('.me-tabs')), '… and with only an Inbox, no row of tabs');
   check(!(await s.page.$('nav a[href="#/people"]')), 'and no People page when they may not see names');
   await s.go('me'); await s.page.waitForTimeout(400); t = await s.text();
   check(t.includes('What becoming a Church Partner involves') && !!(await s.page.$('#me-apply a[href="https://example.com/doc"]')), 'Me shows what it takes to become a Church Partner, with the link');

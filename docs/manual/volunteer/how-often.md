@@ -54,7 +54,7 @@ Serving less, a break or stopping starts at once, and there is no Undo. When you
 
 Serving more often, or at one more service, also starts at once in a role anyone can join. In a role where someone looks first it goes to the church office as a request. The window says so before you tap. The role then says *Waiting for an answer* and when you sent it, and you serve as before until someone answers. Under *Anything you'd like to add?* you can leave a note with a request; only the church office sees it. If you change your mind, tap **Take back**.
 
-For particular days when you cannot serve, use **Days away** instead of a break. See [Days away](#/volunteer/days-away).
+For particular days when you cannot serve, add days away instead of a break. See [Days away](#/volunteer/days-away).
 
 ## More than one service on a day
 

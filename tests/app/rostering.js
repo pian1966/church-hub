@@ -2038,7 +2038,7 @@ module.exports = async function (ctx) {
   check(!(await s.page.textContent('.ro-month')).includes(officeLine) && /Marked ready/.test(await s.page.textContent('.ro-mine')) && !!(await s.page.$('[data-act="rosters:lunready"]')), '…then the line goes and Not ready after all is offered');
   await finish(s);
   // With no draft open the page opens on the month that can be started early; a month that is out says Published, once
-  const today13 = await (async () => { const x = await session('tim.jacobs@example.com', drafts()); const t = await x.page.evaluate(() => Hub.today()); await finish(x); return t; })();
+  const [today13, here13] = await (async () => { const x = await session('tim.jacobs@example.com', drafts()); const t = await x.page.evaluate(() => [RosterCore.churchDay(Date.now()), Hub.today()]); await finish(x); return t; })();   // the church's day (what may be opened early) and this computer's ("this month"): not the same month late on a month's last day in UTC
   const ym13 = n => { const k = +today13.slice(0, 4) * 12 + +today13.slice(5, 7) - 1 + n; return Math.floor(k / 12) + '-' + ('0' + (k % 12 + 1)).slice(-2); };
   const noDraft = more => drafts(d => { delete d['rosterPeriods/2031-01']; Object.keys(d).filter(k => k.startsWith('assignments/') && ((d['services/' + d[k].serviceId] || {}).date || '9').slice(0, 7) === ym13(1)).forEach(k => delete d[k]); if (more) more(d); });
   const cardText = async s => (await s.page.textContent('.ro-month')).replace(/\s+/g, ' ');
@@ -2048,7 +2048,7 @@ module.exports = async function (ctx) {
   check(/already out/.test(await cardText(s)) && /Published/.test(await cardText(s)) && !/Not open yet/.test(await cardText(s)), '…the month before is out: it says Published, never Not open yet beside already out');
   await finish(s);
   s = await session('tim.jacobs@example.com', noDraft(d => { d['teams/tech'].rosteredBy = 'office'; })); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
-  check((await s.page.getAttribute('.ro-month', 'data-m')) === ym13(0) && !/Not open yet/.test(await cardText(s)) && /Published/.test(await cardText(s)), 'nothing to work on and nothing to start early: the current month, Published');
+  check((await s.page.getAttribute('.ro-month', 'data-m')) === here13.slice(0, 7) && !/Not open yet/.test(await cardText(s)) && /Published/.test(await cardText(s)), 'nothing to work on and nothing to start early: the current month, Published');
   await finish(s);
   // The owner’s word is “church office”, on every screen a leader reads
   s = await session('tim.jacobs@example.com', noDraft()); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');

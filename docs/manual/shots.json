@@ -512,34 +512,20 @@
       "id": "days-away",
       "file": "days-away.png",
       "who": "volunteer",
-      "route": "me",
-      "steps": [
-        {
-          "click": {
-            "text": "Days away",
-            "exact": true
-          }
-        }
-      ],
+      "route": "me/serve",
       "ring": {
         "text": "Add days away"
       },
       "mustShow": [
-        "Days you can’t serve"
+        "When I can serve"
       ]
     },
     {
       "id": "days-away-window",
       "file": "days-away-window.png",
       "who": "volunteer",
-      "route": "me",
+      "route": "me/serve",
       "steps": [
-        {
-          "click": {
-            "text": "Days away",
-            "exact": true
-          }
-        },
         {
           "click": {
             "text": "Add days away"
@@ -558,14 +544,8 @@
       "id": "days-away-more",
       "file": "days-away-more.png",
       "who": "volunteer",
-      "route": "me",
+      "route": "me/serve",
       "steps": [
-        {
-          "click": {
-            "text": "Days away",
-            "exact": true
-          }
-        },
         {
           "click": {
             "text": "Add days away"
@@ -573,8 +553,7 @@
         },
         {
           "click": {
-            "text": "More options",
-            "exact": true
+            "css": "#modal summary"
           }
         },
         {
@@ -607,14 +586,8 @@
       "id": "days-away-saved",
       "file": "days-away-saved.png",
       "who": "volunteer",
-      "route": "me",
+      "route": "me/serve",
       "steps": [
-        {
-          "click": {
-            "text": "Days away",
-            "exact": true
-          }
-        },
         {
           "click": {
             "text": "Add days away"
@@ -630,6 +603,12 @@
             "text": "Save",
             "exact": true
           }
+        },
+        {
+          "click": {
+            "text": "See all",
+            "exact": true
+          }
         }
       ],
       "ring": {
@@ -643,14 +622,8 @@
       "id": "days-away-rostered",
       "file": "days-away-rostered.png",
       "who": "volunteer",
-      "route": "me",
+      "route": "me/serve",
       "steps": [
-        {
-          "click": {
-            "text": "Days away",
-            "exact": true
-          }
-        },
         {
           "click": {
             "text": "Add days away"

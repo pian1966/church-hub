@@ -13,7 +13,7 @@ Also asked: Turn on midweek groups / Bible studies. Hide Leave. Switch off care 
 For: Administrators
 
 **Settings → General**: **Church name** and **Country** (sets provinces/states, postcodes, phone numbers and the privacy law).
-The church's colour and page pictures are under **Settings → Appearance** (**Save the church's colour**) – everyone sees them until they choose their own under **Me → Appearance**.
+The church's colour and page pictures are under **Settings → Appearance** (**Save the church's colour**) – everyone sees them until they choose their own under **Me**, then ☰ and **Appearance**.
 
 ## How does Church & Trellis know which currency symbol to show?
 For: Administrators
@@ -44,7 +44,7 @@ For: Everyone
 Also asked: Plain pages. Page pictures. Remove the header pictures. Line art. My own colour. Themes. Appearance.
 
 Every page has a picture at the top, in the colours of that part of the app. On a phone it is a slim strip, and the small **i** beside
-the title shows what the page is for. To choose your own, open **Me → Appearance**
+the title shows what the page is for. To choose your own, open **Me**, tap ☰ and then **Appearance**
 and pick **Soft watercolour**, **Warm line art** or **Plain (original)**. Only you see your choice, on the device you chose it on.
 To go back to your church's choice, tap **Use the church's theme**. Administrators and the Rector choose what everyone sees
 until they pick their own, under **Settings → Appearance → Page pictures**.
@@ -55,7 +55,7 @@ Also asked: Season pictures. Church year. Advent candles. Lent. Palm Sunday. Goo
 
 On the church's special days and seasons, every page shows a picture for the season in place of its own: Advent, Christmas, Lent,
 Palm Sunday, Good Friday, Easter, Ascension, Pentecost, Trinity Sunday, Reformation Day and All Saints. The date on your device decides,
-so it also works with no signal. To switch it off for yourself, open **Me → Appearance** and switch off **Show them on this device**.
+so it also works with no signal. To switch it off for yourself, open **Me**, tap ☰ and then **Appearance** and switch off **Show them on this device**.
 Administrators can switch off any season for the whole church under **Settings → Appearance → Pictures for the church year**, which
 also shows the dates. With Advent switched off, Christmas starts on 1 December. If your pages are **Plain (original)**, you see no
 season pictures.
@@ -64,7 +64,7 @@ season pictures.
 For: Everyone
 Also asked: Change the colour. My colour. Buttons colour. Themes. Appearance.
 
-Open **Me → Appearance**, pick a colour (or any colour by its code) and tap **Save my colour**. Buttons, links and the menu
+Open **Me**, tap ☰, then **Appearance**, pick a colour (or any colour by its code) and tap **Save my colour**. Buttons, links and the menu
 change to it, for you only, on this device. Tap **Use the church's theme** to go back to your church's colour.
 Administrators and the Rector set the church's colour under **Settings → Appearance**.
 

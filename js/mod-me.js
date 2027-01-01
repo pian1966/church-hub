@@ -43,8 +43,9 @@
   function reasonText(r) { var m = /^(Away|On leave)(.*)$/.exec(r || ''); return m ? (m[1] === 'Away' ? T('Away') : T('On leave')) + m[2] : r; }
   function dates(a) { return RosterHelpers.awayWords(a) || H.fmt(a.from, a.to === a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : ''); }
 
+  // Three tabs (docs/DESIGN-SYSTEM.md "Me"). Days away is part of Serving; Appearance is behind the ☰ on My details.
   function tabs(active) {
-    var t = [['', T('My details')], ['consent', T('Consent')], ['away', T('Days away')], ['serve', T('Serving')], ['themes', T('Appearance')]];
+    var t = [['', T('My details')], ['serve', T('Serving')], ['consent', T('Consent')]];
     return '<nav class="seg me-tabs" aria-label="' + T('Me') + '">' + t.map(function (x) {
       var on = x[0] === active;
       return '<a href="#/me' + (x[0] ? '/' + x[0] : '') + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(x[1]) + '</a>';
@@ -63,7 +64,8 @@
       (mySkills().length ? '<a class="tag ok vol-chip" href="#/me/serve">' + T('Volunteer') + '</a>' : '') +
       (window.LibraryUI ? LibraryUI.chip() + LibraryUI.roleChip() : '');
     var html = '<div class="me-who">' + H.avatar(p, 56) + '<div><h1>' + esc(H.name(p)) + '</h1>' + (chips ? '<div class="row me-chips">' + chips + '</div>' : '') +
-      '<p class="lead">' + T('Keep your details up to date, so the church can reach you.') + '</p></div></div>' + tabs('') +
+      '<p class="lead">' + T('Keep your details up to date, so the church can reach you.') + '</p></div>' +
+      '<div class="btns">' + H.menu(T('More'), ['<a class="btn" href="#/me/themes">' + T('Appearance') + '</a>'], 'keep') + '</div></div>' + tabs('') +
       (window.CelebrateUI ? CelebrateUI.card(p) : '');
     var top = (window.LifeUI ? LifeUI.answers() : '') + (H.isOn('rosters') ? serveTop() + stillRight() + soon() : ''), answering = H.isOn('rosters') && pending().length;   // an answer to asking to join a Midweek Group comes first
     html += top + '<div class="grid2">';
@@ -73,7 +75,7 @@
       '<dt>' + T('Known as') + '</dt><dd>' + (p.preferredName ? esc(p.preferredName) : none()) + '</dd>' +
       (!child ? '<dt>' + T('Email') + '</dt><dd>' + (p.email ? esc(p.email) : none(p.emailUnknown)) + '</dd>' +
         '<dt>' + T('Mobile') + '</dt><dd>' + (p.mobile ? esc(p.mobile) : none(p.mobileUnknown)) + '</dd>' : '') +
-      '</dl><div class="btns" style="margin-top:12px"><button class="btn' + (answering ? '' : ' primary') + '" data-act="people:edit" data-id="' + esc(p.id) + '">' + T('Change my details') + '</button></div>' +
+      '</dl><div class="btns" style="margin-top:12px"><button class="btn' + (answering ? '' : ' soft') + '" data-act="people:edit" data-id="' + esc(p.id) + '">' + T('Change my details') + '</button></div>' +
       (Store.isLive() ? '<p class="hint">' + T('You sign in with your email address, so if you change it, sign in with the new one next time.') + '</p>' : '') + '</section>';
     // Kept by the church office: shown so people can check them, changed by the office
     var office = '';
@@ -110,8 +112,8 @@
     var u = me(), p = S.get('people', u.id) || u, child = p.familyRole === 'child', PP = window.PeopleParts;
     var cf = window.PeopleHelpers ? PeopleHelpers.consentFor : function () { return null; };
     var html = head(T('Consent'), esc(T('What you have agreed to, as {law} requires.', { law: PrivacyLaw.forChurch(S.settings()).short })),
-      '<button class="btn primary" data-act="people:consent" data-id="' + esc(p.id) + '">' + T('Change my choices') + '</button>' +
-      H.menu(T('More'), ['<button class="btn" data-act="hub:notice">' + T('Privacy notice') + '</button>']), 'consent');
+      '<button class="btn main" data-act="people:consent" data-id="' + esc(p.id) + '">' + T('Change my choices') + '</button>' +
+      H.menu(T('More'), ['<button class="btn" data-act="hub:notice">' + T('Privacy notice') + '</button>'], 'keep'), 'consent');
     var purposes = child ? ['Church records', 'Photos', 'Children’s medical notes'] : PURPOSES;
     html += '<div class="list">' + purposes.map(function (pur) {
       var c = cf(p.id, pur), no = c && !c.given, st = window.PeopleHelpers && PeopleHelpers.stoppedBy(p.id, pur);
@@ -133,10 +135,10 @@
       return a.status !== 'declined' && !RosterCore.isCancelled(s) && list.some(function (w) { return RosterCore.awayOn(w, s.date, Serving.slotOf(s)); });
     });
     var html = head(T('Days away'), T('Days you can’t serve. You won’t be put on the roster on them.'),
-      '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'away') + (H.isOn('rosters') ? SwapUI.lost() : '');
+      '<button class="btn main" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'serve') + (H.isOn('rosters') ? SwapUI.lost() : '');
     if (clashes.length) html += '<div class="note warn"><div class="grow"><b>' + TN('You’re on the roster on {n} day you’re away', 'You’re on the roster on {n} days you’re away', clashes.length) + '</b><div class="list" style="margin-top:8px">' + clashes.map(function (a) {
       var s = service(a.serviceId);
-      return '<div class="item"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button></div>';
+      return '<div class="item turn me-turn"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><span class="btns turn-ask">' + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + '</span></div>';
     }).join('') + '</div></div></div>';
     html += list.length ? '<div class="list">' + list.map(function (a) {
       var first = LeaveCore.parse(a.every ? RosterCore.awayNext(a, H.today()).from : a.from);   // a day that repeats: the next time
@@ -194,10 +196,10 @@
     var a = list[0], s = service(a.serviceId), p = pos(a.positionId), tm = p && team(p.teamId), month = H.mon()[LeaveCore.parse(s.date).getMonth()];
     return '<section class="panel answer-card svc-tint" style="' + RosterServices.svcStyle(s) + '"><h2>' + T('Can you serve?') + '</h2>' +
       '<p class="answer-what"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b>' + (tm ? ' <span class="muted">' + esc(tm.name) + '</span>' : '') + TeamsUI.withLine(a) + '<br>' + esc(turnWhen(a)) + '</p>' + learnLine(a) + planLink(a) +
-      '<div class="btns answer-btns">' + answerBtn(a, 'accepted', 'btn primary', T('Yes')) + answerBtn(a, 'declined', 'btn', T('I can’t make it')) + SwapUI.button(a, 'btn') + '</div>' + (window.RosterHelpers ? RosterHelpers.crewCard(a) : '') +
+      '<div class="btns answer-btns">' + answerBtn(a, 'accepted', 'btn ok', T('Yes')) + answerBtn(a, 'declined', 'btn', T('I can’t make it')) + SwapUI.button(a, 'btn') + '</div>' + (window.RosterHelpers ? RosterHelpers.crewCard(a) : '') +
       (list.length > 1 ? '<div class="answer-more"><p class="muted">' + T('Also waiting in {month}', { month: esc(month) }) + '</p>' + list.slice(1).map(function (b) {
-        return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + planLink(b) + '</span>' + answerBtn(b, 'declined', 'link', T('I can’t make it')) + SwapUI.button(b, 'link') + '</div>';
-      }).join('') + '<button class="btn" data-act="me:yesall">' + esc(T('Yes to all in {month}', { month: month })) + '</button><p class="hint">' + esc(T('Answers your requests in {month} only.', { month: month })) + '</p></div>' : '') + '</section>';
+        return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + planLink(b) + '</span><span class="btns">' + answerBtn(b, 'declined', 'btn small', T('I can’t make it')) + SwapUI.button(b, 'btn small') + '</span></div>';
+      }).join('') + '<button class="btn soft" data-act="me:yesall">' + esc(T('Yes to all in {month}', { month: month })) + '</button><p class="hint">' + esc(T('Answers your requests in {month} only.', { month: month })) + '</p></div>' : '') + '</section>';
   }
   /** One calm note when an offer was answered "Not now", with what they wrote. */
   function declinedCard() {
@@ -232,8 +234,8 @@
   /** Under Coming up on Me: all of my serving, days away, and somewhere new to help – each one tap away. */
   function soonLinks() {
     var mine = mySkills().length || upcomingTurns().length;
-    return '<p class="soon-all">' + (mine ? '<a href="#/me/serve">' + T('All my serving') + '</a><button class="link" data-act="rosters:addaway">' + T('Add days away') + '</button>' : '') +
-      (H.can('serve.view') ? '<a href="#/serve">' + T('See where you could help') + '</a>' : '') + '</p>';
+    return '<p class="soon-all">' + (mine ? '<a class="btn small quiet" href="#/me/serve">' + T('All my serving') + '</a><button class="btn small quiet" data-act="rosters:addaway">' + T('Add days away') + '</button>' : '') +
+      (H.can('serve.view') ? '<a class="btn small quiet" href="#/serve">' + T('See where you could help') + '</a>' : '') + '</p>';
   }
   /** On Me: the next few turns that aren't in the card, and the way to the rest. */
   function soon() {
@@ -253,7 +255,7 @@
   function renderServe() {
     var turns = upcomingTurns(), sk = mySkills(), skillPos = sk.map(function (k) { return k.positionId; }), st = S.settings();
     var print = window.RosterHelpers && RosterHelpers.canPrint() ? '<button class="btn" data-act="rosters:print">' + T('Print or download the roster') + '</button>' : '';
-    var html = head(T('Serving'), T('Your schedule, where you serve, and when you can serve.'), print, 'serve') + serveTop();
+    var html = head(T('Serving'), T('Your schedule, where you serve, and when you can serve.'), print ? H.menu(T('More'), [print], 'keep') : '', 'serve') + serveTop();
     var RH = window.RosterHelpers, u = me(), td = H.today();
     var inCard = cardTurns().concat(asksMe()).map(function (a) { return a.id; });
     var rest = turns.filter(function (a) { return inCard.indexOf(a.id) < 0; });
@@ -264,10 +266,10 @@
     if (rest.length || passed.length || !inCard.length) html += '<section class="block"><h2>' + T('Coming up') + '</h2>' +
       (rest.length || passed.length ? '<div class="list">' + rest.map(function (a) {
         var s = service(a.serviceId), x = slotOfTurn(s), p = pos(a.positionId), d = LeaveCore.parse(s.date);
-        return '<div class="item svc-tint turn" data-turn="' + esc(a.id) + '" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
+        return '<div class="item svc-tint turn me-turn" data-turn="' + esc(a.id) + '" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
           '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + TeamsUI.withLine(a) + learnLine(a) + planLink(a) + '</span>' +
           (RosterCore.isCancelled(s) ? '<span class="tag grey" title="' + esc(s.cancelReason || T('The service is not taking place this Sunday')) + '">' + T('Cancelled') + '</span>' :
-            a.status === 'pending' ? '<span class="btns">' + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + SwapUI.button(a, 'btn small') + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + '</span>' :
+            a.status === 'pending' ? '<span class="btns turn-ask">' + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + SwapUI.button(a, 'btn small') + '</span>' :
             '<span class="sw-row"><span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>' + SwapUI.button(a, 'btn small') + '</span>') +
           (RosterCore.isCancelled(s) ? (s.cancelReason ? '<small class="muted" style="flex-basis:100%">' + esc(s.cancelReason) + '</small>' : '') : swapBit(a) + (RH ? RH.crewCard(a) : '')) + '</div>';
       }).join('') + passed.map(function (x) {
@@ -372,7 +374,7 @@
       var line = RH.swapLine(sw), before = Math.max(0, (sw.asked || []).length - 1);
       // While someone is being asked: how many were asked before them, and that the place is still mine until someone says yes
       if (line && sw.status === 'asked') line += (before ? ' · ' + T('{n} asked before', { n: before }) : '') + ' · ' + T('This is still your place until someone says yes.');
-      return line ? '<span class="turn-more"><small class="me-offer">' + esc(line) + '</small>' + (sw.status === 'asked' ? ' <button class="link" data-act="rosters:chainstop" data-id="' + esc(a.id) + '">' + T('I can come after all') + '</button>' : '') + '</span>' : '';
+      return line ? '<span class="turn-more"><small class="me-offer">' + esc(line) + '</small>' + (sw.status === 'asked' ? ' <button class="btn small" data-act="rosters:chainstop" data-id="' + esc(a.id) + '">' + T('I can come after all') + '</button>' : '') + '</span>' : '';
     }   // "Ask the next free person": how it is going, and a way to stop it
     return '<span class="turn-more"><small class="me-offer">' + esc(RH.swapLine(sw)) + '</small></span>';
   }
@@ -510,7 +512,7 @@
       '<div id="mo-after" aria-live="polite">' + howAfter(plan) + '</div>' +
       '<label class="field" id="mo-note-f"' + (plan && plan.ask.length ? '' : ' hidden') + '>' + T('Anything you’d like to add?') + '<textarea id="mo-note" rows="2" maxlength="300" placeholder="' + esc(T('e.g. busy with exams until June')) + '">' + esc(how.note) + '</textarea>' +
       '<small>' + T('It goes with a request, and only the church office sees it.') + '</small></label>' + ERR + '</div>' +
-      foot('<button class="btn primary" id="mo-save" data-act="me:howsave">' + howButton(plan) + '</button>'), title);
+      foot('<button class="btn main" id="mo-save" data-act="me:howsave">' + howButton(plan) + '</button>'), title);
   }
   function howRedraw() {
     var plan = howPlan(), b = document.getElementById('mo-save');
@@ -528,7 +530,7 @@
     if (!openRole(how.pid) && plan.save) {
       var title = T('Serve less?');
       H.modal(H.dialogHead(title, posName(how.pid)) + '<div class="dlg-body sc-win"><p>' + T('Going back to more often will need a yes from the church office.') + '</p>' + planLines(plan) + ERR + '</div>' +
-        '<div class="dlg-foot"><button class="btn" data-act="me:howback">' + T('Back') + '</button><button class="btn primary" data-act="me:howgo">' + howButton(plan) + '</button></div>', title);
+        '<div class="dlg-foot"><button class="btn" data-act="me:howback">' + T('Back') + '</button><button class="btn main" data-act="me:howgo">' + howButton(plan) + '</button></div>', title);
       return;
     }
     howSend(button);
@@ -565,7 +567,7 @@
     rest = { pid: positionId, slot: '', len: 'say', date: '' };
     var title = T('Take a break');
     H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body sc-win"><div id="mo-rest">' + restBody() + '</div>' + ERR + '</div>' +
-      foot('<button class="btn primary" data-act="me:restgo">' + title + '</button>'), title);
+      foot('<button class="btn main" data-act="me:restgo">' + title + '</button>'), title);
   }
   function restDraw() {
     document.getElementById('mo-rest').innerHTML = restBody(); document.getElementById('mo-err').hidden = true;
@@ -587,7 +589,7 @@
     var names = pids.map(function (id) { return pos(id).name; }).join(', '), title = T('Take a break from {other} too?', { other: names });
     var n = pids.reduce(function (sum, id) { return sum + published(id, '', until); }, 0);
     H.modal(H.dialogHead(title) + '<div class="dlg-body sc-win"><p>' + esc((until ? T('The same break, until {date}.', { date: fmtDay(until) }) : T('The same break, until you say.')) + (n ? ' ' + staysLine(n) : '')) + '</p>' + ERR + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('No, thank you') + '</button><button class="btn primary" data-act="me:restalso">' + T('Yes, take a break') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('No, thank you') + '</button><button class="btn main" data-act="me:restalso">' + T('Yes, take a break') + '</button></div>', title);
   }
 
   /* ----- stopping ----- */
@@ -597,7 +599,7 @@
     H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body sc-win"><p>' +
       (n ? staysLine(n) + ' ' : '') + T('The church office is told.') + '</p><p class="hint">' +
       (openRole(positionId) ? T('You can join again whenever you like.') : T('To serve here again you would need to ask to join.')) + '</p>' + ERR + '</div>' +
-      foot('<button class="btn primary" data-act="me:stopgo" data-p="' + esc(positionId) + '">' + T('Stop serving here') + '</button>'), title);
+      foot('<button class="btn main" data-act="me:stopgo" data-p="' + esc(positionId) + '">' + T('Stop serving here') + '</button>'), title);
   }
 
   /* ----- "I'm back" for a record with the old word "break" ----- */
@@ -611,14 +613,14 @@
     var title = T('I’m back');
     H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body sc-win"><div id="mo-back">' + backBody() + '</div>' +
       (openRole(positionId) ? '' : '<p class="sc-next">' + T('The church office will be asked first. Until they answer, you stay on a break.') + '</p>') + ERR + '</div>' +
-      foot('<button class="btn primary" data-act="me:backgo">' + title + '</button>'), title);
+      foot('<button class="btn main" data-act="me:backgo">' + title + '</button>'), title);
   }
 
   /* ---------- module ---------- */
   /** Appearance: each person's own colour and page pictures, kept on this device (like Light / Dark). Until they choose, they see the church's. */
   function renderThemes() {
     var st = S.settings() || {}, TP = window.ThemePicker, own = H.myColor() || H.myLook() || S.pref('mySeasons');
-    return head(T('Appearance'), T('Choose your own colour and page pictures. Only you see them, on this device.'), '', 'themes') +
+    return '<a class="crumb me-crumb" href="#/me">' + H.icon(H.ICON.back, 16) + T('Me') + '</a><div class="page-head me-head"><div><h1>' + esc(T('Appearance')) + '</h1><p class="lead">' + T('Choose your own colour and page pictures. Only you see them, on this device.') + '</p></div></div>' +
       (TP ? TP.theme(st, true) + TP.look(st, true) : '') +
       '<section class="panel"><p class="hint" style="margin-top:0">' + (own ? T('You are using your own theme.') : T('You are using the church’s theme.')) + '</p>' +
       '<button class="btn" data-act="me:mytheme-reset"' + (own ? '' : ' disabled') + '>' + T('Use the church’s theme') + '</button></section>';

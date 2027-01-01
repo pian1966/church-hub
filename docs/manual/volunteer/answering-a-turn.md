@@ -42,7 +42,7 @@ If nobody can take your place, a line says so: *Nobody could take your place.* Y
 
 ## If you already said yes
 
-Open **Me → Days away** and add the day, as on [Days away](#/volunteer/days-away). After **Save**, a window lists it with **I can't make it**. Tap it.
+Open **Me → Serving**, tap **Add days away** and add the day, as on [Days away](#/volunteer/days-away). After **Save**, a window lists it with **I can't make it**. Tap it.
 
 ## Swap a date
 

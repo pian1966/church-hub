@@ -107,7 +107,7 @@ it only recently. A welcome to a department stays until an Administrator or a Pa
 ## How do I make a message group, like "Worship team leaders"?
 For: Administrators, Pastors
 
-Open **Messages → Message groups** and tap **Add a message group**. Name it, add people, and mark who leads it (**Leader**) – leaders
+Open **Messages**, tap ☰, then **Message groups**, and tap **Add a message group**. Name it, add people, and mark who leads it (**Leader**) – leaders
 can send messages to the group. You can **Rename** or **Delete the group** later.
 
 ## What are the roster reminders in my Messages?

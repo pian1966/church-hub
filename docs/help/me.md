@@ -1,6 +1,7 @@
 # The Me page – your details, days away and serving
 
-**Me** is everyone's own page: **My details**, **Consent**, **Days away** and **Serving**. On a phone, tap your own photo or
+**Me** is everyone's own page, with three tabs: **My details**, **Serving** and **Consent**. Your days away are on **Serving**, and
+**Appearance** is behind ☰ on **My details**. On a phone, tap your own photo or
 initials at the top right to open it from any page; for members it is also in the bar at the bottom. Your own details come first on the page and your groups (your Care Group, then your Midweek Groups) come last.
 A request waiting for your answer is at the top of **Me**. **Serving** is the one place for everything about your own serving:
 your schedule, your days away, and under **How I serve** each position with how often and at which services (8am, 10am, 5pm).
@@ -36,8 +37,8 @@ notices, prayer needs, missionary updates). To get the weekly notices as a Messa
 For: Everyone
 Also asked: Block out dates. I'm on holiday. Unavailable dates. Mark myself unavailable.
 
-Open **Me → Days away** and tap **Add days away**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
-(**Only the church office sees it**; a department's leader sees only that you are away, and for which service if it is one). You won't be put on the roster on those days. To take them off, use **Remove away
+Open **Me → Serving** and tap **Add days away**, under **When I can serve**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
+(**Only the church office sees it**; a department's leader sees only that you are away, and for which service if it is one). You won't be put on the roster on those days. To take them off, tap **See all** there and use **Remove away
 dates**. A day you are already on the roster for has the tag *on the roster*. Days away stop new requests; a place you already have stays until you answer. So after **Save**, a window says you are
 already on the roster: tap **I can't make it** for that scheduled position, or **I'll still come** to keep it.
 You can also tap **Add days away** under **Coming up** on **Me**.
@@ -80,7 +81,7 @@ office took you off. The entries are then in your calendar, which may copy them 
 For: Everyone
 Also asked: Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
 
-Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
+Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Serving**, tap **Add days away**
 and add the day: Church & Trellis shows a window that lists the scheduled position with **I can't make it**. What happens next depends on your department's setting, **When someone can't make it**.
 If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People who
 can do the same position and are free that day are then asked one at a time. While someone is being asked, **Me → Serving** shows how many were asked before them and says that this is still your place until someone says yes. If it is **Tell my leader**, the sheet says that your department leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone: add a line if you like, and tap **Send**. If it is **Ask everyone in this position**, you choose between **Ask everyone in this position** (the first to say yes takes your place) and **Just tell my leader** (**Just tell the church office** where the team has no leader), add a line if you like, and tap **Send**. You never see a list of who is free. Your department leader and the church office are
@@ -100,7 +101,7 @@ On **Me → Serving** (or on the request in **Messages**), tap **Swap** on your 
 
 Nothing changes until they say yes. Your request waits at the top of **Me** with **Take back**. They have three days to answer, or less when one of the two services is sooner. When they say yes, you serve on their date and they serve on yours, both already accepted, and your department leader and the church office are told. When they say no, you are told that they can't swap, with no reason, and your date stays yours. You may ask someone else.
 
-If your own plans change so that you could no longer take their date, for example you add that day to **Days away**, Church & Trellis takes your request back and tells you once.
+If your own plans change so that you could no longer take their date, for example you add that day to your days away, Church & Trellis takes your request back and tells you once.
 
 **No Swap button?** It shows only when someone could swap with you for that date. There is none for a date you got by swapping, a place as a learner, a team's date, a date you turned down, or when your church has switched swapping off. Use **I can't make it** instead.
 

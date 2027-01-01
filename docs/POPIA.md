@@ -1251,8 +1251,8 @@ Email from the church to a group of its people. Switched on on 29 Dec 2026, afte
     answer, change or add to an ask; they may delete their own team's. A leader of a team the office rosters is not prompted and can't read its asks.
   - *The roster team* (Administrators, Roster coordinators, Pastors with the rosters tick): every ask, as before; they ask for the teams the office rosters. (In a new church that tick is on from the start, since 0.162.0; an Administrator can untick it. A church that already had Pastors gains nothing by itself. A Pastor with it sees staff on approved leave as dates only, never why, and never the reason someone can't make it.)
   - *Everyone else*: nothing.
-- **The prompt** ("Ask your team for dates they are away", 10 days before the due date by default) is worked out on the person's own device from the rhythm and the
-  asks it already holds: nothing extra is read or stored for it.
+- **The prompt** ("Ask your team for dates they are away", 10 days before the due date by default) is worked out on the person's own device from the rhythm, the
+  asks, the months and the roster it already holds: nothing extra is read or stored for it. Never for a roster that is published.
 - **Nothing logged** about a person: the audit log notes only that an ask was sent (how many people, the dates) and a change to the rhythm. Asks are deleted with the
   person on erasure (their record number is taken out of every ask), and the roster team or the team's leader can delete one.
 

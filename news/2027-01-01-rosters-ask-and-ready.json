@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["deptlead"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "Is the roster for several months? Under <b>Rosters</b> you now mark them all ready for your department in one tap.",
+    "af": "Is die rooster vir ’n paar maande? Onder <b>Roosters</b> merk jy hulle nou almal met een tik as gereed vir jou departement.",
+    "zu": "Ingabe irosta ingeyezinyanga eziningana? Ngaphansi kuka-<b>Amarosta</b> manje uzimaka zonke ukuthi zilungile emnyangweni wakho ngokuthepha kanye.",
+    "xh": "Ingaba irosta yeyeenyanga eziliqela? Phantsi kuka-<b>Iirosta</b> ngoku uziphawula zonke njengezilungileyo kwisebe lakho ngokucofa kube kanye.",
+    "st": "Na lenane ke la dikgwedi tse mmalwa? Tlasa <b>Manane</b> jwale o tshwaya kaofela hore di loketse bakeng sa lefapha la hao ka ho tobetsa hanngwe."
+  }
+}

@@ -870,6 +870,8 @@ I18n.rows([
     ["Your department is marked ready", "Jou departement is as gereed gemerk", "Umnyango wakho umakiwe ulungile", "Isebe lakho liphawulwe lilungile"],
     ["{month} is now a draft. Nobody is told until you publish.", "{month} is nou ’n konsep. Niemand word ingelig voordat jy publiseer nie.", "I-{month} manje iyisikhala sokulungiswa. Akekho ozaziswayo kuze kube ushicilela.", "I-{month} ngoku luyilo. Akukho mntu uzaziswayo de upapashe."],
     ["{month} is marked ready", "{month} is as gereed gemerk", "I-{month} imakiwe ilungile", "I-{month} iphawulwe ilungile"],
+    ["Not marked ready: {months}. The other months are marked ready.", "Nie as gereed gemerk nie: {months}. Die ander maande is as gereed gemerk.", "Akumakiwe njengokulungile: {months}. Ezinye izinyanga zimakiwe ukuthi zilungile.", "Akuphawulwanga njengokulungile: {months}. Ezinye iinyanga ziphawulwe njengezilungileyo."],   // needs a fluent speaker
+    ["Not marked ready: {months}. Please try again.", "Nie as gereed gemerk nie: {months}. Probeer asseblief weer.", "Akumakiwe njengokulungile: {months}. Sicela uzame futhi.", "Akuphawulwanga njengokulungile: {months}. Nceda uzame kwakhona."],   // needs a fluent speaker
     ["{month} is published", "{month} is gepubliseer", "I-{month} isishicilelwe", "I-{month} ipapashiwe"],
     ["Nobody needed telling", "Niemand hoef ingelig te word nie", "Akekho owayedinga ukuzaziswa", "Akukho mntu wayefuna ukuzaziswa"],
     ["Nobody was told", "Niemand is ingelig nie", "Akekho ozisiwe", "Akukho mntu uzisiweyo"],

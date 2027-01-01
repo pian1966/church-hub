@@ -1418,6 +1418,18 @@ var RosterCore = (function () {
     (d.assignments || []).forEach(function (a) { has[monthOf(date[a.serviceId]) || a.periodId || ''] = true; });
     return (months || []).filter(function (m) { return !has[m]; });
   }
+  /**
+   * Is this roster out – every one of its months published? true, false, or null when this phone can't tell. A month with no record that holds
+   * scheduled positions is out (openable). data: { periods, assignments, services, held }; held: false when the phone does not hold every
+   * scheduled position and month (Store: a leader's come a moment after the rest) – then a month with no record is never judged.
+   */
+  function rosterOut(months, data) {
+    var d = data || {}, state = {}, list = months || []; if (!list.length) return false;
+    (d.periods || []).forEach(function (p) { state[p.id] = periodState([p], p.id); });
+    if (list.some(function (m) { return state[m] && state[m] !== 'published'; })) return false;
+    var none = list.filter(function (m) { return !state[m]; });
+    return !none.length ? true : d.held === false ? null : !openable(none, d).length;
+  }
   /** Who is asked to find out a team's days away: 'leaders' when the team's own leaders make its roster (and it has one), else 'office'. */
   function asksAway(team) { return team && team.rosteredBy === 'leaders' && (team.leaderIds || []).length ? 'leaders' : 'office'; }
   /** Does this "Are you away soon?" ask (awayAsks) cover that roster for that team ('' = the teams the office rosters)? */
@@ -1425,10 +1437,11 @@ var RosterCore = (function () {
   /**
    * The prompts this person sees now: [{ teamId ('' for the office's), due (askTime), ask (the awayAsks record that covers it, or null) }].
    * viewer: { ids (their person ids – several on a shared sign-in), office (Administrator, Roster coordinator, Pastor with the rosters tick) }.
-   * A team's leaders for a team they roster; the office once, for every team it rosters. Nothing when it isn't time.
+   * A team's leaders for a team they roster; the office once, for every team it rosters. Nothing when it isn't time, when that roster is out
+   * already, or while this phone can't tell (rosterOut; data: { teams, awayAsks } and what rosterOut takes).
    */
   function awayPrompts(data, viewer, cfg, today) {
-    var v = viewer || {}, due = askTime(cfg, today), out = []; if (!due) return out;
+    var v = viewer || {}, due = askTime(cfg, today), out = []; if (!due || rosterOut(due.months, data) !== false) return out;
     var asks = data.awayAsks || [], teams = data.teams || [], one = function (teamId) {
       var q = asks.filter(function (x) { return askCovers(x, teamId, due); }).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? 1 : -1; })[0];
       out.push({ teamId: teamId, due: due, ask: q || null });
@@ -1785,7 +1798,7 @@ var RosterCore = (function () {
   return { pageLine: pageLine, pageTurn: pageTurn, pagesWant: pagesWant, pagesDiff: pagesDiff, SWAP_DAYS: SWAP_DAYS, swapUntil: swapUntil, swapTo: swapTo, swapDates: swapDates, swapHalf: swapHalf, swapStands: swapStands, swapFree: swapFree, draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, askedName: askedName, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
-    DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, ymAdd: ymAdd, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
+    DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, ymAdd: ymAdd, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, rosterOut: rosterOut, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, staleParts: staleParts, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,
     lineupDue: lineupDue, lineupSeats: lineupSeats, placeLineup: placeLineup, lineupWithout: lineupWithout, lineupIssues: lineupIssues,

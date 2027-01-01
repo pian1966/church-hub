@@ -1,0 +1,19 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "admin",
+    "senior"
+  ],
+  "app": "leave",
+  "btn": [
+    "Leave",
+    "Settings"
+  ],
+  "text": {
+    "en": "<b>Leave</b> has fewer tabs. <b>Settings</b> is now behind ☰, and each of its sections opens by itself.",
+    "af": "<b>Verlof</b> het minder oortjies. <b>Instellings</b> is nou agter ☰, en elke afdeling daarvan maak op sy eie oop.",
+    "zu": "<b>Ikhefu</b> linamathebhu ambalwa. <b>Izilungiselelo</b> manje zingemuva kuka-☰, futhi isigaba ngasinye sazo sivuleka sodwa.",
+    "xh": "<b>Ikhefu</b> lineethebhu ezimbalwa. <b>Iisetingi</b> ngoku zingemva kuka-☰, kwaye icandelo ngalinye lazo livuleka lodwa.",
+    "st": "<b>Phomolo</b> e na le dithebo tse fokolang. <b>Disetting</b> jwale di ka mora ☰, mme karolo ka nngwe ya tsona e buleha e le nngwe."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Me",
+    "Serving",
+    "I can’t make it"
+  ],
+  "text": {
+    "en": "Said yes to a Sunday and now you can’t come? Open <b>Me → Serving</b> and tap <b>I can’t make it</b> beside that date.",
+    "af": "Het jy ja gesê vir ’n Sondag en nou kan jy nie kom nie? Maak <b>Ek → Dien</b> oop en tik <b>Ek kan nie</b> langs daardie datum.",
+    "zu": "Uvumile ngeSonto elithile kodwa manje awukwazi ukuza? Vula u-<b>Mina → Ukukhonza</b>, bese ucindezela u-<b>Angeke ngikwazi</b> eduze kwalolo suku.",
+    "xh": "Uvumile ngeCawa ethile kodwa ngoku awukwazi ukuza? Vula u-<b>Mna → Ukukhonza</b>, uze ucofe u-<b>Andizukwazi</b> ecaleni kwaloo mhla.",
+    "st": "O dumetse bakeng sa Sontaha se itseng empa jwale ha o kgone ho tla? Bula <b>Nna → Tshebeletso</b>, mme o tobetse <b>Nke ke ka kgona</b> pela letsatsi leo."
+  }
+}

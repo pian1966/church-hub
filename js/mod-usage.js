@@ -173,7 +173,7 @@
     var sendTo = pickedIds.filter(function (id) { return id !== mine; });
     return '<div class="u-vpanel" id="u-vpanel"><div class="u-vhead"><h3 class="u-sub">' + esc(title) + ' · ' + items.length + '</h3><button type="button" class="btn small" data-act="usage:vclose" title="' + esc(T('Close this list')) + '">' + esc(T('Close')) + '</button></div>' +
       '<p class="hint">' + esc(lead) + '</p><ul class="u-vlist">' + items.map(function (x) { return whoRow(x, by, combined); }).join('') + '</ul>' +
-      (combined ? '<p class="u-vsend">' + (sendTo.length ? '<a class="btn primary" id="u-vsend" href="#/messages/send/people/' + sendTo.map(esc).join(',') + '/update" title="' + esc(T('Open Messages with a ready-made note for the people ticked')) + '">' + esc(TN('Send a message to {n} person', 'Send a message to {n} people', sendTo.length)) + '</a>'
+      (combined ? '<p class="u-vsend">' + (sendTo.length ? '<a class="btn soft" id="u-vsend" href="#/messages/send/people/' + sendTo.map(esc).join(',') + '/update" title="' + esc(T('Open Messages with a ready-made note for the people ticked')) + '">' + esc(TN('Send a message to {n} person', 'Send a message to {n} people', sendTo.length)) + '</a>'
         : '<span class="hint">' + esc(T('Tick at least one person to send a message.')) + '</span>') + '</p>' : '') + '</div>';
   }
   function versionsCard(s, who) {
@@ -185,7 +185,7 @@
     return card(T('Which version people have'), T('The newest version is {v}. Tap a version to see who is on it.', { v: ChurchHubVersion.version }),
       '<ul class="u-bars u-vers">' + rows + '</ul>' +
       '<p class="hint">' + esc(old ? TN('{n} person is on an older version. Opening the app, or About → Check for updates, brings it up to date.', '{n} people are on an older version. Opening the app, or About → Check for updates, brings them up to date.', old) : T('Everyone is on the newest version.')) + '</p>' +
-      (old ? '<p><button type="button" class="btn' + (verView === '*old' ? ' primary' : '') + '" data-act="usage:vold" aria-pressed="' + (verView === '*old') + '" title="' + esc(T('One list of everyone on an older version, oldest first')) + '">' + H.icon(USERS, 16) + esc(T('Show everyone not on the latest version')) + '</button></p>' : '') +
+      (old ? '<p class="u-old"><button type="button" class="btn' + (verView === '*old' ? ' soft' : '') + '" data-act="usage:vold" aria-pressed="' + (verView === '*old') + '" title="' + esc(T('One list of everyone on an older version, oldest first')) + '">' + H.icon(USERS, 16) + esc(T('Show everyone not on the latest version')) + '</button></p>' : '') +
       whoPanel(who));
   }
   function platformCard(s) {
@@ -214,7 +214,7 @@
     return card(T('Church Partners not on the app yet'), T('Only Administrators and Pastors see these names.'),
       (list.length > 5 ? '<div class="row" style="margin-bottom:12px"><label class="search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search these names') + '</span><input id="u-notq" type="search" placeholder="' + esc(T('Type part of their name')) + '" value="' + esc(notQ) + '">' + (window.Voice ? Voice.button('#u-notq') : '') + '</label></div>' : '') +
       '<div id="u-notlist">' + notOnRows(list, by) + '</div>' +
-      '<p><a class="btn primary" href="#/people/welcome">' + T('Invite them') + '</a></p>');
+      '<p><a class="btn soft" href="#/people/welcome">' + T('Invite them') + '</a></p>');
   }
 
   /* ---------- how much each person uses it (Administrators and Pastors only) ---------- */

@@ -20,8 +20,9 @@
 .ev-empty { text-align: center; padding: 48px 20px; color: var(--muted); }
 .ev-empty svg { color: hsl(262 45% 60%); }
 .ev-empty b { color: var(--ink); font-size: 17px; }
-.ev-back { margin: 0 0 6px; font-size: 14px; }
-.ev-back a { text-decoration: none; font-weight: 600; }
+.ev-crumb { min-height: 36px; }
+/* Take someone off the list: big enough to tap */
+.ev-list .act-ic { width: 36px; height: 36px; min-height: 36px; }
 .ev-hero { --deep: hsl(var(--ev, 18) 55% 38%); display: flex; gap: 16px; background: linear-gradient(150deg, hsl(var(--ev, 18) 70% 95%), var(--surface) 70%); border-radius: 18px; }
 .ev-where { display: flex; align-items: center; gap: 6px; margin: 2px 0 10px; font-weight: 600; }
 .ev-about p { margin: 0 0 10px; line-height: 1.55; }
@@ -46,6 +47,7 @@
 .ev-list { list-style: none; margin: 0; padding: 0; }
 .ev-list li { display: flex; align-items: center; gap: 8px; padding: 9px 2px; border-top: 1px solid var(--line-2); }
 .ev-list .grow { flex: 1; min-width: 0; }
+.ev-list button.name-chip { cursor: pointer; font-family: inherit; }
 /* the windows */
 .ev-q { margin: 14px 0 8px; font-weight: 700; }
 .ev-pills { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -75,7 +77,7 @@
 .ev-home .ev-grid { margin-top: 6px; }
 @media (max-width: 520px) { .ev-hero { flex-direction: column; } .ev-hero .ev-date { align-self: flex-start; flex: 0 0 auto; width: 64px; } .ev-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .ev-card, .ev-knob::after, .ev-yes > svg { transition: none; animation: none; } }
-@media print { .ev-card, .ev-hero, .ev-mine, .ev-note, .ev-back, .page-head .btns, .row-menu, .ev-who-h .btns { display: none !important; } .ev-who { border: 0; box-shadow: none; } }
+@media print { .ev-card, .ev-hero, .ev-mine, .ev-note, .ev-crumb, .page-head .btns, .row-menu, .ev-who-h .btns { display: none !important; } .ev-who { border: 0; box-shadow: none; } .ev-list .name-chip { border: 0; padding: 0; min-height: 0; } }
 .ev-who-h .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; } .ev-who-h .btns .btn { margin-bottom: 0; }
 /* The sign-up report on paper (Events → More → Sign-up report): A4 portrait, one event after another, each on a new page */
 @media print {

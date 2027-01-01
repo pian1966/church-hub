@@ -1480,7 +1480,7 @@ details.unfold > :not(summary) { animation: unfold .26s var(--ease-out) both; }
 html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border-color: #C2414F; }
 
 /* ---------- Subscription: a coffee a month, and the prayer circle (js/mod-support.js) ---------- */
-.sp-tabs { margin-bottom: 20px; }
+.sp-tabs { margin-bottom: var(--s4); }
 .sp-hero { display: grid; grid-template-columns: 170px 1fr; gap: 26px; align-items: center; padding: 26px 30px; margin-bottom: 26px; border-radius: 22px; color: #3B2414;
   background: radial-gradient(120% 140% at 0% 0%, #FFF8EE 0%, #F6E6D2 55%, #EBCFAE 100%); border: 1px solid #EAD6BD; box-shadow: var(--shadow); position: relative; overflow: hidden; }
 .sp-hero::after { content: ''; position: absolute; right: -60px; bottom: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55), transparent 70%); pointer-events: none; }
@@ -1508,7 +1508,7 @@ html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border
 .sp-cup.on .cup-art { transform: rotate(-14deg) scale(1.06); }
 .sp-cup b { font-size: 14.5px; } .sp-cup small { color: var(--muted); font-size: 12px; line-height: 1.3; min-height: 2.6em; }
 .sp-price { margin-top: 4px; font-weight: 700; font-size: 16px; color: var(--accent-ink); }
-.sp-world { margin-top: 12px; } .sp-world summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--accent-ink); }
+.sp-world { margin-top: 12px; } .sp-world summary { min-height: 36px; padding: var(--s2) 0; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--accent-ink); }
 .sp-table-wrap { overflow-x: auto; margin-top: 10px; }
 .sp-table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border-radius: 12px; overflow: hidden; }
 .sp-table th, .sp-table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line-2); } .sp-table th { font-size: 12.5px; color: var(--muted); }
@@ -1568,7 +1568,7 @@ html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border
 .sp-month { margin-bottom: 22px; } .sp-month-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 14px; } .sp-month-foot p { margin: 0; color: var(--muted); max-width: 60ch; }
 p.sp-amen { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ok); font-weight: 600; }   /* the small line after "We've prayed for them" (p, so that .sp-month-foot p does not grey it); the thank-you panel is "sp-amen-panel" */
 .sp-office { margin-bottom: 18px; } .sp-office .pcard { max-width: 420px; } .sp-reg { margin: 0 0 14px; padding-left: 20px; overflow-wrap: anywhere; }
-.sp-pray-grid { margin-bottom: 18px; } .sp-all summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
+.sp-pray-grid { margin-bottom: 18px; } .sp-all summary { min-height: 36px; padding: var(--s2) 0; cursor: pointer; font-weight: 600; margin-bottom: var(--s1); }
 .sp-home .sp-home-h { display: flex; align-items: center; gap: 8px; color: #6D3FC0; margin-bottom: 10px; } .sp-home .sp-home-h h2 { margin: 0; color: var(--ink); }
 .sp-home .pcard { box-shadow: none; } .sp-home .pcard .pc-pic { aspect-ratio: 21 / 9; } .sp-home .btns { margin-top: 12px; }
 .sp-nudge { border-left: 4px solid #F5B53B; margin-bottom: 18px; } .sp-nudge .sp-home-h { display: flex; align-items: center; gap: 8px; color: #6D3FC0; margin-bottom: 6px; } .sp-nudge .sp-home-h h2 { margin: 0; color: var(--ink); } .sp-nudge p { margin: 0 0 12px; max-width: 64ch; } .sp-onoff .hint { margin: 8px 0 0; }
@@ -1580,7 +1580,7 @@ p.sp-amen { display: inline-flex; align-items: center; gap: 6px; margin: 0; colo
 .sp-photo p { margin: 2px 0 8px; } .sp-photo .pc-ph svg { width: 40px; height: 40px; }
 /* our past prayer cards: folded; a warm line of earlier cards, each marked with a small flame */
 .sp-past { margin-top: 22px; }
-.sp-past > summary { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; list-style: none; color: #B9770E; }
+.sp-past > summary { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; list-style: none; color: #B9770E; }
 .sp-past > summary::-webkit-details-marker { display: none; }
 .sp-past > summary h2 { margin: 0; flex: 1; font-size: 17px; color: var(--ink); }
 .sp-past > summary::after { content: ''; width: 8px; height: 8px; margin-right: 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }

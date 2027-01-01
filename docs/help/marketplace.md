@@ -28,7 +28,7 @@ For: Everyone
 Also asked: Buy something. Ask about a listing. I'm interested.
 
 Tap **I'm interested** on the listing. It goes privately to the person in **Messages** – you arrange the rest between yourselves.
-Use **Search the Marketplace** or the categories to find things; **My listings** shows what you've listed.
+To find things, choose from the box that says **Everything** (for sale, wanted or free), or open **Search and categories**; **My listings** shows what you've listed.
 
 ## It's sold (or given away, or found). How do I take it down?
 For: Everyone
@@ -56,5 +56,5 @@ Also asked: Approve a listing. Waiting for a keeper. What was changed? Is this l
 On **Marketplace**, listings **waiting for a keeper** are listed under **Waiting for approval**. Each says whether it is **New**,
 changed or going up again, and lists each thing that was changed – the price, for example – with what it said before (**Was**) and what it
 says now (**Now**). Tap **Approve**, or **Ask for a change** (write a short
-note – it goes to the person in **Messages**), or **Decline**. Administrators choose the keepers under **Keepers…** and can
+note – it goes to the person in **Messages**), or **Decline**. Administrators choose the keepers under ☰ → **Keepers…** and can
 write the rules everyone accepts under **Marketplace rules…**.

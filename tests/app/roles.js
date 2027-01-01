@@ -891,7 +891,7 @@ module.exports = async function (ctx) {
     await s.page.focus('main nav.seg a:first-child'); for (let i = 0; i < r.n + 1; i++) await s.page.keyboard.press('ArrowRight');
     check(await s.page.evaluate(k => { const n = document.querySelector('main nav.seg'); return document.activeElement === n.lastElementChild && document.activeElement.getBoundingClientRect().right <= n.getBoundingClientRect().right + 1 && location.hash === '#/' + k; }, lastTab), 'the arrow keys go along the tabs, in sight, and open nothing by themselves');
     await s.page.keyboard.press('Tab'); check(await s.page.evaluate(() => !document.activeElement.closest('nav.seg')), '…and Tab goes on to the page');
-    await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(() => { I18n.set('en'); Hub.render(); }); await s.go('leave'); await s.page.waitForTimeout(150); r = await row(); check(r.n === 4 && !r.slides && r.open, 'in English Leave’s four tabs all fit on a phone (' + JSON.stringify(r) + ')');
+    await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(() => { I18n.set('en'); Hub.render(); }); // (that they fit in English is measured by design.js, with the app’s own letters: here they are whatever the computer has)
     const seen = sel => s.page.$$eval(sel, l => l.filter(x => x.getBoundingClientRect().width).map(x => { const b = x.getBoundingClientRect(); return { t: x.textContent.trim() || x.getAttribute('aria-label') || x.title, y: Math.round(b.top / 8), x: b.left }; }));
     const sight = l => l.slice().sort((a, b) => a.y - b.y || a.x - b.x).map(x => x.t).join(' | ');
     await s.go('people'); let b = await seen('main .page-head .btns > .btn, main .page-head .btns summary');

@@ -70,10 +70,18 @@ export default async function (x) {
     await cannot(lead.doc('teams/rsound').update({ rosteredBy: 'office' })); await cannot(lead.doc('rosterConfig/leaders').set({ by: {}, lastTeam: 'rsound' }));
     await cannot(rosters.doc('teams/rsound').update({ rosteredBy: 'everyone' }));
     await can(rosters.doc('teams/rsound').update({ name: 'Sound' }));                              // an ordinary change needs nothing extra
-    // Since when a new leader leads (leadSince, step 13f): the roster team writes it with the choice; a Pastor without the rosters tick chooses without it; a leader never
+    // Since when a new leader leads (leadSince, step 13f): written with the choice by whoever may choose – the roster team, and since leader-welcome-rules a Pastor
+    // without the rosters tick too, who may also take it out; a department's leader, Children's ministry and a member never
     const since = (db, ids, map) => { const b = db.batch(); b.update(db.doc('teams/rtea'), { leaderIds: ids, leadSince: map }); b.set(db.doc('rosterConfig/leaders'), { by: { rtea: ids.join(' ') }, lastTeam: 'rtea' }, { merge: true }); return b.commit(); };
-    await cannot(since(pastor, ['p50', 'p52'], { p52: '2026-12-24 09:00' })); await can(since(rosters, ['p50', 'p52'], { p52: '2026-12-24 09:00' })); await can(appoint(pastor, 'rtea', ['p50']));
-    await cannot(lead.doc('teams/rtea').update({ leadSince: { p50: '2026-12-24 09:00' } })); await can(since(rosters, ['p50'], {}));
+    const p52 = { p52: '2026-12-24 09:00' };
+    await can(since(pastor, ['p50', 'p52'], p52)); await can(since(pastor, ['p50'], x.del()));
+    await can(since(rosters, ['p50', 'p52'], p52)); await can(appoint(pastor, 'rtea', ['p50']));
+    await can(pastor.doc('teams/rtea').update({ rosteredBy: 'leaders', leadSince: x.del() }));      // one that is over goes with any change they make there
+    await cannot(pastor.doc('teams/rtea').update({ leadSince: p52, name: 'Tea and coffee' }));       // …but still nothing else about a department
+    await cannot(pastor.doc('teams/rtea').update({ leaderIds: ['p50', 'p52'], leadSince: p52 }));    // …nor a leader without the list of leaders
+    for (const db of [lead, kids, vol]) { await cannot(since(db, ['p50', 'p52'], p52)); await cannot(db.doc('teams/rtea').update({ leadSince: { p50: '2026-12-24 09:00' } })); }
+    await cannot(lead.doc('teams/rtea').update({ onDecline: 'next', leadSince: p52 }));             // nor beside what a department's leader may change
+    await can(since(rosters, ['p50'], {}));
     await cannot(lead.doc('teams/rsound').update({ name: 'Sound and light', aka: ['Sound'] }));    // Rename…: a department's leader can't change its name
     await can(rosters.doc('teams/rsound').update({ name: 'Sound and light', aka: ['Sound'] })); await can(rosters.doc('teams/rsound').update({ name: 'Sound', aka: [] }));   // the office can, with the old name in aka, as the window saves it
     await cannot(rosters.doc('teams/rwel').delete());                                              // a led team goes with its line in the list

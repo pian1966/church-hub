@@ -9,7 +9,7 @@
   function dayNames(x) { var D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; return String(x).replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, function (d) { return I18n.dow()[D.indexOf(d)]; }); }
   function amt(t, n) { return C.fmtDays(n) + ' ' + T(C.unitName(t, n)); }
   var H = Hub, esc = H.esc, S = Store, S2 = Store, C = LeaveCore;
-  var state = { tab: '', away: 'wall', month: '', terms: {}, review: null };
+  var state = { tab: '', away: 'wall', month: '', terms: {}, review: null, sec: '', secAt: '' };
 
   /** Leave Manager's data shape, with staff taken from People. */
   function data() {
@@ -47,17 +47,28 @@
   function pill(st) { return '<span class="tag ' + ({ Approved: 'ok', Pending: 'warn', Declined: 'bad', Cancelled: 'grey' }[st] || 'grey') + '">' + esc(T(st === 'Pending' ? 'Waiting' : st)) + '</span>'; }
   function range(r) { return r.start === r.end ? H.fmt(r.start, true) + (r.half && r.half !== 'None' ? ' ' + T(r.half === 'AM' ? '(morning)' : '(afternoon)') : '') : H.fmt(r.start) + ' – ' + H.fmt(r.end, true); }
 
-  function tabs(d, active) {
+  /** The tabs (docs/DESIGN-SYSTEM.md "Leave"): each only for those who have it. Never more than four: someone who has all four and leave of
+   *  their own as well finds My leave behind ☰. */
+  function tabList(d) {
     var t = [];
     if (isLeaveAdmin()) t.push(['dashboard', T('Dashboard')]);
     if (takesLeave(d)) t.push(['', T('My leave')]);
     if (isLeaveAdmin() || amStandIn(d)) t.push(['approvals', T('Approvals')]);
-    if (seesAll()) t.push(['team', T('Team balances')]);
     if (seesAll() || amStandIn(d)) t.push(['away', T('Who’s away')]);
+    if (seesAll()) t.push(['team', T('Team balances')]);
+    return t.length > 4 ? t.filter(function (x) { return x[0] !== ''; }) : t;
+  }
+  function tabs(list, active) {
+    return list.length > 1 ? '<nav class="seg lv-tabs" aria-label="' + esc(T('Leave')) + '">' + list.map(function (x) { return '<a href="#/leave' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === active ? 'on' : '') + '">' + esc(x[1]) + '</a>'; }).join('') + '</nav>' : '';
+  }
+  /** What is behind ☰: the pages without a tab of their own, each only for those who have it. */
+  function moreItems(d, list) {
+    var m = [], add = function (at, label) { m.push('<a class="btn" href="#/leave' + (at ? '/' + at : '') + '">' + esc(label) + '</a>'); };
+    if (takesLeave(d) && !list.some(function (x) { return x[0] === ''; })) add('', T('My leave'));
     // The Leave Manager check: only while the robot has left a result (so it goes when the records are deleted at switch-over)
-    if (seesAll() && typeof LeaveCheck !== 'undefined' && S.get('leaveCheck', 'result')) t.push(['check', T('Leave Manager check')]);
-    if (isLeaveAdmin()) { t.push(['settings', T('Settings')]); t.push(['elvanto', 'Elvanto']); }
-    return t.length > 1 ? '<nav class="seg" aria-label="' + esc(T('Leave')) + '" style="margin-bottom:18px">' + t.map(function (x) { return '<a href="#/leave' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === active ? 'on' : '') + '">' + x[1] + '</a>'; }).join('') + '</nav>' : '';
+    if (seesAll() && typeof LeaveCheck !== 'undefined' && S.get('leaveCheck', 'result')) add('check', T('Leave Manager check'));
+    if (isLeaveAdmin()) { add('settings', T('Settings')); add('elvanto', 'Elvanto'); }
+    return m;
   }
 
   function renderMine(d) {
@@ -100,7 +111,7 @@
       (on ? '<p class="note info"><b>' + esc(H.name(p)) + '</b> · ' + esc(H.fmt(st.StandInFrom) + ' – ' + H.fmt(st.StandInTo, true)) + ' <button class="btn small" data-act="leave:standinoff">' + T('Remove') + '</button></p>' : '') +
       '<div class="two"><label class="field">' + T('Person') + '<select id="si-who"><option value="">' + T('Choose…') + '</option>' + choices.map(function (x) { return '<option value="' + x.id + '"' + (on && x.id === id ? ' selected' : '') + '>' + esc(H.name(x)) + '</option>'; }).join('') + '</select></label>' +
       '<div class="two"><label class="field">' + T('From') + '<input type="date" id="si-from" value="' + esc(on ? st.StandInFrom : today) + '"></label><label class="field">' + T('To') + '<input type="date" id="si-to" value="' + esc(on ? st.StandInTo : '') + '"></label></div></div>' +
-      '<button class="btn small primary" data-act="leave:standin">' + T('Set stand-in') + '</button></section>';
+      '<button class="btn small soft" data-act="leave:standin">' + T('Set stand-in') + '</button></section>';
   }
 
   /** The pictures on Team balances: how far through the leave year we are (a ring), what is waiting or about to be lost, a bar for
@@ -162,7 +173,7 @@
         var b = bal[s.id];
         return '<tr><td><a href="#/leave/staff/' + s.id + '"><b>' + esc(s.name) + '</b></a><br><span class="muted small">' + esc(s.level) + '</span></td>' + types.map(function (t) { var x = b[t.code]; return '<td class="lt">' + (x && x.entitled != null ? C.fmtDays(x.available) + pic.mini(x, t) : '<span class="muted">–</span>') + '</td>'; }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>' +
-      '<div class="btns" style="margin-top:12px"><button class="btn small" data-act="leave:printall">' + T('Print: all staff summary') + '</button><button class="btn small" data-act="leave:printall" data-full="1">' + T('Print: all staff in full') + '</button>' +
+      '<div class="btns lv-team-btns" style="margin-top:12px"><button class="btn small" data-act="leave:printall">' + T('Print: all staff summary') + '</button><button class="btn small" data-act="leave:printall" data-full="1">' + T('Print: all staff in full') + '</button>' +
       '<button class="btn small" data-act="leave:payroll">' + H.icon(H.ICON.download, 16) + T('Payroll: unpaid leave') + '</button><button class="btn small" data-act="leave:teamcsv">' + H.icon(H.ICON.download, 16) + T('Download team balances') + '</button></div>' +
       '<p class="hint">' + T('Click a name for that person’s leave in detail.') + '</p>' +
       (staff.some(function (s) { return !types.some(function (t) { var x = bal[s.id][t.code]; return x && x.entitled != null; }); }) ? '<p class="hint">' + T('A dash in every column means that person’s staff category has no allowances yet – set them under Leave → Settings.') + '</p>' : '') + '</section>';
@@ -281,11 +292,11 @@
     var years = {}; mine.forEach(function (r) { years[C.lyOf(r.start, S)] = 1; }); years[yearOf(d)] = 1; years[yearOf(d) + 1] = 1; years[y] = 1;
     var list = mine.filter(function (r) { return inYear(r, y, S); }).sort(function (a, b) { return a.start < b.start ? 1 : -1; });
     var adj = (d.adjustments || []).filter(function (a) { return a.staffId === id && Number(a.year) === y; });
-    var h = back + '<div class="page-head"><div class="row">' + H.avatar(p || { id: id, firstName: st.name }, 56) + '<div><h1>' + esc(st.name) + '</h1><p class="lead" style="margin-top:2px">' + esc(st.level) +
+    var h = back + '<div class="page-head lv-staff-head"><div class="row">' + H.avatar(p || { id: id, firstName: st.name }, 56) + '<div><h1>' + esc(st.name) + '</h1><p class="lead" style="margin-top:2px">' + esc(st.level) +
       (st.start ? ' · ' + esc(T('started {date}', { date: H.fmt(st.start, true) })) : '') + ' · ' + T('Working days') + ': ' + esc(C.daysLabel ? dayNames(C.daysLabel(ctx.swd[id] || ctx.open)) : (st.workDays || (lv && lv.workDays) || '')) + '</p></div></div>' +
-      '<div class="btns">' + (isLeaveAdmin() ? '<button class="btn primary" data-act="leave:request" data-who="' + id + '">' + H.icon(H.ICON.plus, 18) + T('Book leave') + '</button>' : '') +
-      '<button class="btn" data-act="leave:print" data-id="' + id + '" data-y="' + y + '">' + T('Print report') + '</button>' +
-      '<button class="btn" data-act="leave:staffcsv" data-id="' + id + '">' + H.icon(H.ICON.download, 18) + T('Download report') + '</button>' + (p ? '<a class="btn" href="#/people/p/' + id + '">' + T('Profile') + '</a>' : '') + '</div></div>';
+      '<div class="btns">' + (isLeaveAdmin() ? '<button class="btn main" data-act="leave:request" data-who="' + id + '">' + H.icon(H.ICON.plus, 18) + T('Book leave') + '</button>' : '') +
+      H.menu(T('More'), ['<button class="btn" data-act="leave:print" data-id="' + id + '" data-y="' + y + '">' + T('Print report') + '</button>',
+        '<button class="btn" data-act="leave:staffcsv" data-id="' + id + '">' + T('Download report') + '</button>'].concat(p ? ['<a class="btn" href="#/people/p/' + id + '">' + T('Profile') + '</a>'] : []), 'keep') + '</div></div>';
     h += '<nav class="seg" aria-label="' + esc(T('Leave year')) + '" style="margin-bottom:16px">' + Object.keys(years).map(Number).sort().map(function (x) {
       return '<a href="#/leave/staff/' + id + '/' + x + '" class="' + (x === y ? 'on' : '') + '">' + esc(C.lyLabel(x, S)) + '</a>';
     }).join('') + '</nav>';
@@ -339,35 +350,50 @@
     kinds: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
     info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8h.01M11 12h1v5h1'
   };
-  function lsHead(icon, title, lead, tip) {
-    return '<div class="ls-head"><span class="ls-ic" aria-hidden="true">' + H.icon(LSI[icon] || H.ICON[icon], 20) + '</span><div class="ls-ht"><h2>' + title + '</h2><p class="ls-lead">' + lead + '</p></div>' +
-      (tip ? '<button type="button" class="icon-btn ghost ls-i" data-act="leave:info" data-text="' + esc(tip) + '" title="' + esc(tip) + '" aria-label="' + esc(T('More about this')) + '">' + H.icon(LSI.info, 18) + '</button>' : '') + '</div>';
+  /** One section of Leave → Settings: a row with its name and what is set now, one open at a time (as Rosters → Set up).
+   *  #/leave/settings/<key> opens it. The part that opens is a <section>, so that saving as you go works inside it. */
+  function lsRow(key, icon, title, now, lead, tip, inner, id) {
+    return '<details class="ls-sec ls-card ls-' + key + '" id="lv-sec-' + key + '" data-sec="' + key + '"' + (state.sec === key ? ' open' : '') + '><summary><span class="ls-ic" aria-hidden="true">' + H.icon(LSI[icon] || H.ICON[icon], 20) + '</span>' +
+      '<span class="grow"><b>' + title + '</b><small>' + esc(now) + '</small></span><span class="setup-go" aria-hidden="true">›</span></summary>' +
+      '<section class="ls-body"' + (id ? ' id="' + id + '"' : '') + '><div class="ls-intro"><p class="ls-lead">' + lead + '</p>' +
+      (tip ? '<button type="button" class="icon-btn ghost ls-i" data-act="leave:info" data-text="' + esc(tip) + '" title="' + esc(tip) + '" aria-label="' + esc(T('More about this')) + '">' + H.icon(LSI.info, 18) + '</button>' : '') + '</div>' + inner + '</section></details>';
   }
+  document.addEventListener('toggle', function (e) {
+    var x = e.target; if (!x.classList || !x.classList.contains('ls-sec')) return;
+    if (x.open) { state.sec = x.dataset.sec; document.querySelectorAll('.ls-sec[open]').forEach(function (o) { if (o !== x) o.open = false; }); }
+    else if (state.sec === x.dataset.sec && x.isConnected) state.sec = '';
+  }, true);
 
-  function renderSettings(d) {
+  function renderSettings(d, at) {
+    // A link to a section opens it (once: closing it afterwards keeps it closed)
+    if (at && state.secAt !== at) { state.secAt = at; state.sec = at; setTimeout(function () { var row = document.getElementById('lv-sec-' + at); if (row) row.scrollIntoView({ block: 'start' }); }, 0); }
+    if (!at) state.secAt = '';
     var lv = S.leave(), st = lv.settings, ded = lv.types.filter(function (t) { return t.deducts; }), today = H.today();
     var staffCount = {}; d.staff.forEach(function (s) { staffCount[s.level] = (staffCount[s.level] || 0) + 1; });
     var y = new Date().getFullYear(), years = [y, y + 1];
-    var html = '<p class="muted">' + T('These work exactly like the tabs in the Leave Manager sheet. Changes apply straight away to everyone’s balances.') + '</p><div class="grid2 ls-grid2">';
+    var html = '<p class="muted">' + T('These work exactly like the tabs in the Leave Manager sheet. Changes apply straight away to everyone’s balances.') + '</p><div class="ls-list">';
 
     // General
-    html += '<section class="panel ls-card ls-general">' + lsHead('general', T('General'), T('When the leave year starts, which days the church is open and how new staff are treated.')) +
+    var openNow = C.daysLabel ? dayNames(C.daysLabel(C.ctx(d).open)) : String(st.OpenDays || '');
+    html += lsRow('general', 'general', T('General'), T('The leave year starts in') + ' ' + T(MONTHS[Number(st.LeaveYearStartMonth || 1) - 1]) + ' · ' + openNow, T('When the leave year starts, which days the church is open and how new staff are treated.'), '',
       '<label class="field"><span class="ls-lab">' + T('The leave year starts in') + '</span><select id="ls-start">' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (Number(st.LeaveYearStartMonth || 1) === i + 1 ? ' selected' : '') + '>' + T(m) + '</option>'; }).join('') + '</select></label>' +
       '<div class="field"><span class="ls-lab">' + T('Days the church is open') + '</span>' + dayBoxes('ls-open', st.OpenDays) + '<small>' + T('Used for anyone without their own working days.') + '</small></div>' +
       '<label class="check"><input type="checkbox" id="ls-prorata"' + (/^false$/i.test(String(st.ProRata)) ? '' : ' checked') + '><span>' + T('New staff get a share of the year’s allowance (pro-rata)') + '</span></label>' +
       '<label class="check"><input type="checkbox" id="ls-neg"' + (/^true$/i.test(String(st.AllowNegative)) ? ' checked' : '') + '><span>' + T('Staff may ask for more leave than they have left (Administrators can always approve it)') + '</span></label>' +
-      '<button class="btn small" data-autosave data-act="leave:savegeneral">' + T('Save') + '</button></section>';
+      '<button class="btn small" data-autosave data-act="leave:savegeneral">' + T('Save') + '</button>');
 
     // Terms
     var terms = lv.terms.slice().sort(function (a, b) { return a.start < b.start ? -1 : 1; });
     var next = terms.filter(function (t) { return termOk(t) && t.start > today; })[0];
-    html += '<section class="panel ls-card ls-terms">' + lsHead('terms', T('School terms'), T('Needed for leave types that are limited per term (e.g. one Weekend Off per term etc).')) +
-      (next ? '<p class="ls-next">' + TN('Next term starts in {n} day', 'Next term starts in {n} days', Math.round(dnum(next.start) - dnum(today))) + ' <span class="muted">· ' + esc(next.name) + '</span></p>' : '') +
+    var nowTerm = terms.filter(function (t) { return termOk(t) && t.start <= today && today <= t.end; })[0];
+    var until = next ? TN('Next term starts in {n} day', 'Next term starts in {n} days', Math.round(dnum(next.start) - dnum(today))) : '';
+    html += lsRow('terms', 'terms', T('School terms'), nowTerm ? T('Current term') + ': ' + nowTerm.name : until || TN('{n} term', '{n} terms', terms.length), T('Needed for leave types that are limited per term (e.g. one Weekend Off per term etc).'), '',
+      (next ? '<p class="ls-next">' + until + ' <span class="muted">· ' + esc(next.name) + '</span></p>' : '') +
       '<div id="ls-terms" class="ls-rows">' + termGroups(terms, today) + '</div><div id="ls-review">' + (state.review ? reviewHtml(state.review, today) : '') + '</div>' +
-      '<div class="ls-actions"><button class="btn small ls-add" data-act="leave:addterm">' + H.icon(H.ICON.plus, 16) + T('Add a term') + '</button><button class="btn small" data-autosave data-act="leave:saveterms">' + T('Save terms') + '</button></div></section>';
+      '<div class="ls-actions"><button class="btn small ls-add" data-act="leave:addterm">' + H.icon(H.ICON.plus, 16) + T('Add a term') + '</button><button class="btn small" data-autosave data-act="leave:saveterms">' + T('Save terms') + '</button></div>');
 
     // Categories and allowances
-    html += '<section class="panel ls-card ls-cats ls-wide">' + lsHead('people', T('Staff categories and allowances'), T('How many days of each kind of leave each kind of staff member gets.'), T('Days per leave year for each category. Leave a box empty if that category doesn’t get that kind of leave. The “Administrator” category manages leave but doesn’t take it here.')) +
+    html += lsRow('cats', 'people', T('Staff categories and allowances'), lv.levels.map(function (l) { return l.label || l.level; }).join(' · '), T('How many days of each kind of leave each kind of staff member gets.'), T('Days per leave year for each category. Leave a box empty if that category doesn’t get that kind of leave. The “Administrator” category manages leave but doesn’t take it here.'),
       '<div id="ls-levels" class="ls-rows">' +
       lv.levels.map(function (l, i) {
         return '<div class="ls-level ls-row" data-i="' + i + '"><div class="ls-row-head"><div class="ls-title"><b>' + esc(l.label || l.level) + '</b><span class="muted small">' + TN('{n} staff member', '{n} staff', staffCount[l.level] || 0) + '</span></div>' +
@@ -375,29 +401,30 @@
           '<div class="field"><span class="ls-lab">' + T('Working days') + '</span>' + dayBoxes('ls-wd', l.workDays) + '</div>' +
           '<div class="ls-grid ls-ents">' + ded.map(function (t) { var v = l.ent[t.code]; return '<label class="field"><span class="ls-lab">' + esc(t.name) + '</span><input class="ls-ent" data-code="' + t.code + '" type="number" min="0" step="0.5" value="' + (v == null ? '' : v) + '" aria-label="' + esc(T('{type} for {category}', { type: t.name, category: l.level })) + '"></label>'; }).join('') + '</div></div>';
       }).join('') + '</div>' +
-      '<div class="ls-actions"><button class="btn small ls-add" data-act="leave:addlevel">' + H.icon(H.ICON.plus, 16) + T('Add a category') + '</button><button class="btn small" data-autosave data-act="leave:savelevels">' + T('Save categories') + '</button></div></section>';
+      '<div class="ls-actions"><button class="btn small ls-add" data-act="leave:addlevel">' + H.icon(H.ICON.plus, 16) + T('Add a category') + '</button><button class="btn small" data-autosave data-act="leave:savelevels">' + T('Save categories') + '</button></div>');
 
     html += renderRules(lv);
 
     // Leave types
-    html += '<section class="panel ls-card ls-kinds">' + lsHead('kinds', T('Kinds of leave'), T('The kinds of leave staff can ask for, and whether each needs approval.')) + '<div class="ls-rows">' + lv.types.map(function (t, i) {
+    var inUse = lv.types.filter(function (t) { return t.active !== false; }).map(function (t) { return t.name; });
+    html += lsRow('kinds', 'kinds', T('Kinds of leave'), inUse.join(' · '), T('The kinds of leave staff can ask for, and whether each needs approval.'), '', '<div class="ls-rows">' + lv.types.map(function (t, i) {
       return '<div class="ls-kind ls-row"><div class="ls-row-head"><label class="field"><span class="ls-lab"><span class="dot" style="--c:' + esc(t.colour) + '"></span>' + T('Name') + '</span><input class="ls-tname" data-i="' + i + '" value="' + esc(t.name) + '" aria-label="' + esc(T('Name')) + '"></label></div>' +
         '<small class="ls-meta">' + esc(t.code) + ' · ' + T(t.deducts ? 'uses an allowance' : 'no allowance') + (t.perTerm ? ' · ' + T('{n} per term', { n: t.perTerm }) : '') + '</small>' +
         '<div class="ls-foot"><label class="check"><input type="checkbox" class="ls-tappr" data-i="' + i + '"' + (t.needsApproval === false ? '' : ' checked') + '><span>' + T('Needs approval') + '</span></label>' +
         '<label class="check"><input type="checkbox" class="ls-tuse" data-i="' + i + '"' + (t.active === false ? '' : ' checked') + '><span>' + T('In use') + '</span></label></div></div>';
-    }).join('') + '</div><div class="ls-actions"><button class="btn small ls-add" data-act="leave:addtype">' + H.icon(H.ICON.plus, 16) + T('Add a kind of leave') + '</button><button class="btn small" data-autosave data-act="leave:savetypes">' + T('Save') + '</button></div></section>';
+    }).join('') + '</div><div class="ls-actions"><button class="btn small ls-add" data-act="leave:addtype">' + H.icon(H.ICON.plus, 16) + T('Add a kind of leave') + '</button><button class="btn small" data-autosave data-act="leave:savetypes">' + T('Save') + '</button></div>');
 
     // Public holidays
     var hol = lv.holidays.filter(function (h) { return +h.date.slice(0, 4) >= y; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var missing = years.filter(function (yy) { return !lv.holidays.some(function (h) { return +h.date.slice(0, 4) === yy && !h.church; }); });
-    html += '<section class="panel ls-card ls-hols">' + lsHead('leave', T('Public holidays and church closures'), T('These days don’t use anyone’s leave.')) +
+    var coming = hol.filter(function (h) { return h.date >= today; })[0];
+    html += lsRow('hols', 'leave', T('Public holidays and church closures'), missing.length ? '⚠ ' + T('Add South African public holidays for {year}', { year: missing[0] }) : coming ? T('Next: {dates}', { dates: coming.name + ', ' + H.fmt(coming.date, true) }) : '', T('These days don’t use anyone’s leave.'), '',
       (missing.length ? '<p class="note warn">' + missing.map(function (yy) { return '<button class="btn small ls-add" data-act="leave:addsa" data-y="' + yy + '">' + H.icon(H.ICON.plus, 16) + T('Add South African public holidays for {year}', { year: yy }) + '</button>'; }).join(' ') + '</p>' : '') +
       '<div class="ls-rows ls-scroll">' + hol.map(function (h) {
         return '<div class="ls-hol ls-row"><div class="ls-row-head"><div class="ls-title"><b>' + esc(H.fmt(h.date, true)) + '</b><span>' + esc(h.name) + '</span></div>' + delBtn('leave:delhol', ' data-date="' + h.date + '"', T('Remove {name}', { name: h.name })) + '</div></div>';
       }).join('') + '</div><div class="ls-row ls-addrow"><div class="ls-grid"><label class="field req"><span class="ls-lab">' + T('Date') + '</span><input type="date" id="ls-hd"></label><label class="field req"><span class="ls-lab">' + T('Name') + '</span><input id="ls-hn" placeholder="' + esc(T('e.g. Office closed – Christmas week')) + '"></label></div>' +
       '<button class="btn small ls-add" data-act="leave:addhol">' + H.icon(H.ICON.plus, 16) + T('Add this day') + '</button></div>' +
-      (lv.holidays.some(function (h) { return +h.date.slice(0, 4) === y + 2 && !h.church; }) ? '' : '<button class="link" data-act="leave:addsa" data-y="' + (y + 2) + '">' + T('Add public holidays for {year}', { year: y + 2 }) + '</button>') +
-      '</section>';
+      (lv.holidays.some(function (h) { return +h.date.slice(0, 4) === y + 2 && !h.church; }) ? '' : '<button class="link" data-act="leave:addsa" data-y="' + (y + 2) + '">' + T('Add public holidays for {year}', { year: y + 2 }) + '</button>'));
     return html + '</div>';
   }
   /** Cover rules and blocked days (Leave Manager's Cover Rules tab): "Minimum on duty" (e.g. a pastor every Sunday) or
@@ -410,7 +437,8 @@
   };
   function renderRules(lv) {
     var today = H.today(), cats = lv.levels.map(function (l) { return l.level; });
-    return '<section class="panel ls-card ls-rules ls-wide" id="ls-rules">' + lsHead('privacy', T('Cover rules and blocked days'), T('Keep the church covered on the days that matter.'), T('Stop the church being left without the people it needs. “At least … on duty” checks how many are still working; “No leave” blocks days such as Christmas. Warn lets the request through with a warning; Block stops staff sending it. Administrators can always approve anyway.')) +
+    var on = (lv.rules || []).filter(function (r) { return r.active !== false && r.name; }).map(function (r) { return r.name; });
+    return lsRow('rules', 'privacy', T('Cover rules and blocked days'), on.join(' · ') || T('None'), T('Keep the church covered on the days that matter.'), T('Stop the church being left without the people it needs. “At least … on duty” checks how many are still working; “No leave” blocks days such as Christmas. Warn lets the request through with a warning; Block stops staff sending it. Administrators can always approve anyway.'),
       '<div class="ls-rows">' + (lv.rules || []).map(function (r, i) {
         var next = r.from ? C.nextOccurrence(r, today) : null, min = /min/i.test(String(r.kind));
         return '<div class="ls-rule ls-row" data-i="' + i + '"><div class="ls-row-head">' +
@@ -432,7 +460,7 @@
       '<button class="btn small ls-add" data-act="leave:addrule" data-preset="christmas">' + H.icon(H.ICON.plus, 16) + T('Christmas') + '</button>' +
       '<button class="btn small ls-add" data-act="leave:addrule" data-preset="easter">' + H.icon(H.ICON.plus, 16) + T('Easter') + '</button>' +
       '<button class="btn small ls-add" data-act="leave:addrule" data-preset="blank">' + H.icon(H.ICON.plus, 16) + T('Another rule') + '</button>' +
-      '<button class="btn small" data-autosave data-act="leave:saverules">' + T('Save') + '</button></div></section>';
+      '<button class="btn small" data-autosave data-act="leave:saverules">' + T('Save') + '</button></div>', 'ls-rules');
   }
 
   /** The rules as typed on the page (so adding or removing one keeps what was typed in the others). */
@@ -566,10 +594,10 @@
     d.staff.filter(function (s) { return s.active && C.tracksLeave(s); }).forEach(function (s) { var u = C.useItOrLoseIt(d, s.id, today); if (u.length) list.push({ s: s, u: u }); });
     return '<a class="crumb" href="#/leave/dashboard">' + H.icon(H.ICON.back, 16) + T('Dashboard') + '</a><div class="page-head"><div><h1>' + T('Use it or lose it') + '</h1><p class="lead">' + T('An email to each person with leave they’ll lose if they don’t take it. Open each, check it and send it.') + '</p></div></div>' +
       (list.length ? '<div class="list">' + list.map(function (x) {
-        return '<div class="item"><span class="grow"><b>' + esc(x.s.name) + '</b><small>' + esc(x.u.map(function (u) { return C.fmtDays(u.left) + ' ' + u.type.name + ' – ' + H.fmt(u.until, true); }).join(' · ')) + '</small></span>' +
+        return '<div class="item"><span class="grow"><b>' + esc(x.s.name) + '</b><small>' + esc(x.u.map(function (u) { return H.fmt(u.until, true) + ': ' + C.fmtDays(u.left) + ' ' + u.type.name; }).join(' · ')) + '</small></span>' +
           (personEmail(x.s.id) ? '<button class="btn small" data-act="leave:remind" data-id="' + esc(x.s.id) + '">' + T('Write the email') + '</button>' : '<span class="muted small">' + T('No email address') + '</span>') + '</div>';
       }).join('') + '</div>' : '<p class="empty">' + T('No one has leave about to be lost.') + '</p>') +
-      '<div class="btns" style="margin-top:14px"><button class="btn primary" data-act="leave:reminddone">' + T('Done – mark the reminders as sent') + '</button></div>';
+      '<div class="btns" style="margin-top:14px"><button class="btn main" data-act="leave:reminddone">' + T('Done – mark the reminders as sent') + '</button></div>';
   }
 
   /* ---------- emails about leave (opened ready to send, like the birthday emails; sent automatically later) ---------- */
@@ -636,7 +664,8 @@
       // Someone else's leave, a tab not theirs: only Administrators and the Rector see everyone's leave
       if (!seesAll() && (v === 'team' || v === 'staff' || (v === 'away' && !amStandIn(d)))) v = takesLeave(d) ? '' : 'approvals';
       if (v === 'staff') return renderStaff(d, p[1], p[2]);
-      if (v === 'weekly' && isLeaveAdmin()) {
+      var weekly = v === 'weekly' && isLeaveAdmin();
+      if (weekly) {
         setTimeout(function () {
           var to = d.staff.filter(function (s) { return s.active && C.tracksLeave(s); }).map(function (s) { return personEmail(s.id); }).filter(Boolean).join(', ');
           emailTo(to, T('Who’s away this week'), weeklyText(d), T('Then click “Mark as sent” on the Dashboard so it isn’t suggested again this week.'));
@@ -645,9 +674,20 @@
       }
       if (v === 'reminders' && isLeaveAdmin()) return renderReminders(d);
       if (v === 'dashboard' && isLeaveAdmin() && !auditedDash) { auditedDash = true; S2.audit('Opened the leave Dashboard (includes sick leave)', 'leave'); }
-      var body = v === 'check' && seesAll() ? renderCheck(d) : v === 'dashboard' && isLeaveAdmin() ? (weeklyDue(d) ? '<p class="note info">' + T('This week’s “who’s away” email hasn’t been sent yet.') + ' <a href="#/leave/weekly">' + T('Write it') + '</a> · <button class="link" data-act="leave:weeklydone">' + T('Mark as sent') + '</button></p>' : '') + LeaveReports.dashboard(d, { range: range }) : v === 'elvanto' && isLeaveAdmin() ? renderElvanto(d) : v === 'settings' && isLeaveAdmin() ? renderSettings(d) : v === 'approvals' && (isLeaveAdmin() || amStandIn(d)) ? renderApprovals(d) : v === 'team' && seesAll() ? renderTeam(d) : v === 'away' ? renderAway(d) : takesLeave(d) ? renderMine(d) : renderAway(d);
-      return '<div class="page-head"><div><h1>' + T('Leave') + '</h1><p class="lead">' + T('Staff leave with the same rules as Leave Manager: only working days count, public holidays are free, and approved leave keeps people off the roster.') + '</p></div>' +
-        (takesLeave(d) || isLeaveAdmin() ? '<button class="btn primary" data-act="leave:request">' + H.icon(H.ICON.plus, 18) + (takesLeave(d) ? T('Request leave') : T('Book leave')) + '</button>' : '') + '</div>' + tabs(d, v) + body;
+      // Which page this is: one of the tabs, a page from behind ☰, or (anything else) the page the person has
+      var page = v === 'check' && seesAll() ? 'check' : v === 'dashboard' && isLeaveAdmin() ? 'dashboard' : (v === 'elvanto' || v === 'settings') && isLeaveAdmin() ? v : v === 'approvals' && (isLeaveAdmin() || amStandIn(d)) ? 'approvals' : v === 'team' && seesAll() ? 'team' : v === 'away' ? 'away' : takesLeave(d) ? '' : 'away';
+      var body = page === 'check' ? renderCheck(d) : page === 'dashboard' ? (weeklyDue(d) ? '<p class="note info">' + T('This week’s “who’s away” email hasn’t been sent yet.') + ' <a href="#/leave/weekly">' + T('Write it') + '</a> · <button class="link" data-act="leave:weeklydone">' + T('Mark as sent') + '</button></p>' : '') + LeaveReports.dashboard(d, { range: range }) : page === 'elvanto' ? renderElvanto(d) : page === 'settings' ? renderSettings(d, p[1]) : page === 'approvals' ? renderApprovals(d) : page === 'team' ? renderTeam(d) : page === '' ? renderMine(d) : renderAway(d);
+      // A page without a tab of its own has a way back above its title, and no tabs
+      var list = tabList(d), tabbed = !weekly && list.some(function (x) { return x[0] === page; });
+      var back = tabbed || !list.length ? '' : '<a class="crumb" href="#/leave' + (list[0][0] ? '/' + list[0][0] : '') + '">' + H.icon(H.ICON.back, 16) + T('Leave') + '</a>';
+      var title = { settings: T('Settings'), elvanto: 'Elvanto', check: T('Leave Manager check') }[page];
+      if (title) return back + '<div class="page-head"><div><h1>' + esc(title) + '</h1></div></div>' + body;
+      if (page === '' && !tabbed) title = T('My leave');
+      var main = takesLeave(d) || isLeaveAdmin() ? '<button class="btn main" data-act="leave:request">' + H.icon(H.ICON.plus, 18) + (takesLeave(d) ? T('Request leave') : T('Book leave')) + '</button>' : '';
+      var more = moreItems(d, list).filter(function (x) { return !(page === '' && x.indexOf('href="#/leave"') >= 0); });
+      var btns = main + (more.length ? H.menu(T('More'), more, 'keep') : '');
+      return back + '<div class="page-head"><div><h1>' + esc(title || T('Leave')) + '</h1>' + (title ? '' : '<p class="lead">' + T('Staff leave with the same rules as Leave Manager: only working days count, public holidays are free, and approved leave keeps people off the roster.') + '</p>') + '</div>' +
+        (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>' + (tabbed ? tabs(list, page) : '') + body;
     },
     actions: {
       elsave: function () {

@@ -1496,7 +1496,7 @@ module.exports = async function (ctx) {
   check(!(await s.docsNow())['blockouts/bDue'] && !!(await s.docsNow())['blockouts/bNew'] && !(await s.page.$('.aw-still')), '…and then the whole pattern is gone');
   await finish(s);
 
-  // The church office: the Away dates page and the picker say "Away at 8am"; choosing another person redraws their services
+  // The church office: the Days away page and the picker say "Away at 8am"; choosing another person redraws their services
   const office9 = d => {
     d['services/svAway'] = { date: '2027-01-10', time: '08:00', name: 'Early service' };
     d['blockouts/bRun'] = { personId: 'p14', from: '2027-01-10', to: '2027-01-10', slot: '08:00', reason: 'Away: a run' };
@@ -1504,7 +1504,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', screen9(office9), { date: NOW9 });
   await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('rosters/away');
   const off9 = await rows9(s);
-  check(off9.some(t => /10 Jan · Away at 8am: a run/.test(t)) && off9.some(t => /7 Mar · Away: holiday/.test(t)), 'Away dates: one service says “Away at 8am”; a plain entry reads as before');
+  check(off9.some(t => /10 Jan · Away at 8am: a run/.test(t)) && off9.some(t => /7 Mar · Away: holiday/.test(t)), 'Days away: one service says “Away at 8am”; a plain entry reads as before');
   const why9 = await s.page.evaluate(() => { const k = Store.list('skills').find(x => x.personId === 'p14'); window.__pos = k.positionId; return k.positionId; });
   await s.go('rosters'); await s.page.waitForSelector('#ro-wrap');
   await s.page.evaluate(p => { const b = document.createElement('button'); b.dataset.act = 'rosters:assign'; b.dataset.s = 'svAway'; b.dataset.p = p; document.querySelector('main').appendChild(b); b.click(); }, why9);
@@ -1512,7 +1512,11 @@ module.exports = async function (ctx) {
   check(/Away at 8am: a run/.test(await s.page.textContent('#modal .item[data-person="p14"]')), 'the picker says “Away at 8am” for that service');
   await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
   await s.go('rosters/away'); await openAway9(s); await s.page.click('#aw-more > summary');
+  // walk-through 2, F10: the office's window for someone else never says "you"; for oneself it still does
+  const awHead9 = () => s.page.evaluate(() => [document.querySelector('#modal .dlg-h').textContent, (document.querySelector('#aw-once legend') || {}).textContent || ''].join(' '));
+  check(/Add days away/.test(await awHead9()) && /days you can’t serve/.test(await awHead9()), 'the office’s window, for oneself: Add days away, the days you can’t serve');
   await s.page.selectOption('#aw-p', 'p14');
+  check(!/you can’t|you won’t|You won’t/.test(await awHead9()) && /days they can’t serve/.test(await awHead9()) && /Days they can’t serve/.test(await awHead9()), '…for someone else: the days they can’t serve (' + await awHead9() + ')');
   const three9 = await s.page.$$eval('#aw-svcs .pchip', els => els.map(e => e.textContent));
   await s.page.click(chip9('slot', '08:00'));
   const nobody9 = await s.page.evaluate(() => Store.list('people').find(p => p.active !== false && p.familyRole !== 'child' && !Store.list('skills').some(k => k.personId === p.id)).id);
@@ -1851,8 +1855,8 @@ module.exports = async function (ctx) {
   const away = await s.page.evaluate(() => { const d = Store.list('services').filter(x => x.date >= Hub.today()).sort((a, b) => a.date < b.date ? -1 : 1)[0].date; Store.put('blockouts', { id: 'bTabs', personId: 'p15', from: d, to: d }); Hub.render(); return document.querySelector('.ro-away').textContent; });
   check(/Days away· [1-9]\d* (person|people)/.test(away), 'Roster: Days away says how many are away in the dates shown (' + away + ')');
   await s.page.click('.ro-away'); await s.page.waitForSelector('[data-act="rosters:addaway"]');
-  check(await h1(s) === 'Away dates' && await onTab(s) === '#/rosters', 'it opens Away dates, under the Roster tab');
-  for (const [where, title, tab] of [['rosters/teams', 'Volunteers and positions', '#/rosters/teams'], ['rosters/services', 'Services', '#/rosters/setup'], ['rosters/together', 'Serving together', '#/rosters/setup'], ['rosters/away', 'Away dates', '#/rosters'], ['rosters/dates', 'Service dates', '#/rosters/dates'], ['rosters/setup', 'Set up', '#/rosters/setup']]) {
+  check(await h1(s) === 'Days away' && await onTab(s) === '#/rosters', 'it opens Days away, under the Roster tab');
+  for (const [where, title, tab] of [['rosters/teams', 'Volunteers and positions', '#/rosters/teams'], ['rosters/services', 'Services', '#/rosters/setup'], ['rosters/together', 'Serving together', '#/rosters/setup'], ['rosters/away', 'Days away', '#/rosters'], ['rosters/dates', 'Service dates', '#/rosters/dates'], ['rosters/setup', 'Set up', '#/rosters/setup']]) {
     await s.go(where); check(await h1(s) === title && await onTab(s) === tab, '#/' + where + ' opens “' + title + '” under the right tab');
   }
   check(!!(await s.page.$('.setup a[href="#/rosters/services"]')) && !!(await s.page.$('.setup [data-act="rosters:rhythm"]')) && !!(await s.page.$('#setup-who')) && !!(await s.page.$('.setup a[href="#/rosters/together"]')) && !!(await s.page.$('.setup #cf-panel #cf-switch')) && !!(await s.page.$('.setup .rs-prep')),

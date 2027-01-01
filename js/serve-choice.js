@@ -86,13 +86,15 @@
       return chip(prefix, { k: 'svc', v: x.id }, !!st.on[x.id], label(x.id), theme(x));
     }).join('')) + '</div>';
   }
+  /** st.other: someone is choosing for other people (the church office's Add window), so never "my". */
+  function anyWords(st) { return st.other ? T('Any of their services') : T('Any of my services'); }
   /** How it is said in the line "You'll usually be asked about once a month". */
   function usualLine() { return T('You’ll usually be asked about once a month.'); }
   function howPart(st, prefix) {
     var ids = chosen(st), many = ids.length > 1, q = T('How often');
     if (!st.open) return '<p class="sc-part sc-usual">' + usualLine() + ' ' + link(prefix, 'open', T('Change')) + '</p>';
     if (!st.each) {
-      var title = many ? T('Any of my services') : q;
+      var title = many ? anyWords(st) : q;
       return '<div class="sc-part sc-how"><span class="fl">' + title + '</span>' + (many ? '<p class="hint sc-hint">' + T('One “how often” for all of them together, at whichever service suits.') + '</p>' : '') +
         freqRow(prefix, st.freq, '', title) + (many ? link(prefix, 'each', T('Different for each service')) : '') + '</div>';
     }
@@ -107,7 +109,7 @@
     var two = st.slots.filter(function (x) { return st.on[x.id]; }).concat(st.slots).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 2);
     return '<div class="sc-part sc-how"><span class="fl">' + q + '</span>' + rows +
       (two.length === 2 ? '<p class="hint">' + esc(T('Monthly at {a} and monthly at {b} can be two services a month. Monthly at either is one.', { a: label(two[0].id), b: label(two[1].id) })) + '</p>' : '') +
-      '<p class="sc-links">' + (rest.length > 1 ? link(prefix, 'each', T('Different for each service')) : '') + link(prefix, 'any', T('Any of my services')) + '</p></div>';
+      '<p class="sc-links">' + (rest.length > 1 ? link(prefix, 'each', T('Different for each service')) : '') + link(prefix, 'any', anyWords(st)) + '</p></div>';
   }
   /** folded (joining): "how often" first, then the services; otherwise the services, then how often. */
   function html(st, prefix, folded) {

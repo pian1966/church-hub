@@ -2633,6 +2633,8 @@ I18n.add('st', {
     "On leave": "O phomolong",
     "Tick the days you can’t serve. For a longer time away, such as a holiday, add the dates. You won’t be put on the roster on those days.": "Tshwaya matsatsi ao o ke keng wa kgona ho sebeletsa ho wona. Bakeng sa nako e telele o le siyo, jwaloka phomolo, kenya matsatsi. O ke ke wa kenngwa lenaneng matsatsing ao.",
     "Days you can’t serve": "Matsatsi ao o ke keng wa kgona ho sebeletsa ho wona",
+    "Tick the days they can’t serve. For a longer time away, such as a holiday, add the dates. They won’t be put on the roster on those days.": "Tshwaya matsatsi ao ba ke keng ba kgona ho sebeletsa ho wona. Bakeng sa nako e telele eo ba leng siyo, jwalo ka matsatsi a phomolo, kenya matsatsi. Ba ke ke ba kenngwa lenaneng ka matsatsi ao.",   // needs a fluent speaker
+    "Days they can’t serve": "Matsatsi ao ba ke keng ba kgona ho sebeletsa ho wona",   // needs a fluent speaker
     "Longer time away": "Nako e telele o le siyo",
     "(e.g. a holiday)": "(mohl. phomolo)",
     "Add dates": "Kenya matsatsi",
@@ -2819,7 +2821,7 @@ I18n.add('st', {
     "Approved leave is added here automatically.": "Phomolo e dumelletsweng e kenngwa mona ka bo yona.",
     "Your schedule on the roster, where you serve, and where you’d like to help.": "Lenane la hao, moo o sebeletsang teng le moo o ratang ho thusa teng.",
     "Coming up": "E tlang",
-    "Your calendar does not update by itself. Tap again after a new roster.": "Almanaka ya hao ha e intjhafatse ka boyona. Tobetsa hape ka mora roster e ntjha.",   // needs a fluent speaker
+    "Your calendar does not update by itself. Tap again after a new roster.": "Almanaka ya hao ha e intjhafatse ka boyona. Tobetsa hape ka mora lenane le letjha.",   // needs a fluent speaker
     "Where I serve": "Moo ke sebeletsang teng",
     "Withdraw": "Hula",
     "OK": "Ho lokile",
@@ -7697,6 +7699,7 @@ I18n.add('st', {
     "{name}: {what}": "{name}: {what}",   // needs a fluent speaker
     "You’ll usually be asked about once a month.": "Hangata o tla kopuwa hanngwe ka kgwedi.",   // needs a fluent speaker
     "Any of my services": "Efe kapa efe ya ditshebeletso tsa ka",   // needs a fluent speaker
+    "Any of their services": "Efe kapa efe ya ditshebeletso tsa bona",   // needs a fluent speaker
     "One “how often” for all of them together, at whichever service suits.": "“Hangata hakae” e le nngwe bakeng sa tsohle mmoho, tshebeletsong efe kapa efe e lokelang.",   // needs a fluent speaker
     "Different for each service": "E fapane bakeng sa tshebeletso ka nngwe",   // needs a fluent speaker
     "at whichever service suits": "tshebeletsong efe kapa efe e lokelang",   // needs a fluent speaker

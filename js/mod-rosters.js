@@ -1210,6 +1210,12 @@
       if (no.length) { if (!told) H.toast(T('Nobody was told'), true); placeDialog(q.id, { k: q.k, only: no }); } else placeNext();
     });
   }
+  /** What the days away window says about the days, for oneself or (the church office) for someone else. */
+  function awLead(other) {
+    return other ? T('Tick the days they can’t serve. For a longer time away, such as a holiday, add the dates. They won’t be put on the roster on those days.')
+      : T('Tick the days you can’t serve. For a longer time away, such as a holiday, add the dates. You won’t be put on the roster on those days.');
+  }
+  function awLegend(other) { return other ? T('Days they can’t serve') : T('Days you can’t serve'); }
   /** The open roster's dates (GettingStarted.openRosters): what Rosters, Make a roster and Add services go by. */
   function datesData() { return { today: H.today(), draftsOn: draftsOn(), services: S.list('services'), rosterPeriods: periods(), blockOf: S.rosterBlock, slots: Serving.slots(S.settings()).map(function (x) { return x.id; }) }; }
   /** The words for dates that stop before the roster does: naming the regular service, when only one has run out. */
@@ -2937,6 +2943,7 @@
     var people = active.filter(function (p) { return !have[p.id]; });
     var already = active.filter(function (p) { return have[p.id]; });   // shown only when a search finds them, so that nobody looks missing
     adding = { p: po.id, on: {}, st: ServeChoice.start({ pos: po, only: only }) };
+    adding.st.other = true;   // the church office choosing for others: "Any of their services"
     var title = T('Add to {position}', { position: po.name }), mic = window.Voice ? Voice.button('#am-find') : '';
     var who = function (p) { return esc(H.name(p)) + (p.familyRole === 'child' ? ' ' + esc(T('(child/teen)')) : ''); };
     var chips = people.map(function (p) {
@@ -3546,7 +3553,7 @@
   function renderAway() {
     var t = H.today(), me = H.user();
     var list = awayList().filter(function (a) { return (manager() || a.personId === me.id) && R.awayNext(a, t); }).sort(function (a, b) { return R.awayNext(a, t).from < R.awayNext(b, t).from ? -1 : 1; });
-    return head(T('Away dates'), T('Dates people can’t serve. Approved leave from the Leave app is included automatically.'), '<button class="btn main" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add away dates') + '</button>') + tabs('') +
+    return head(T('Days away'), T('Dates people can’t serve. Approved leave from the Leave app is included automatically.'), '<button class="btn main" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>') + tabs('') +
       (list.length ? '<div class="list">' + list.map(function (a) {
         var p = person(a.personId);
         var once = a.slot && !R.awayRepeats(a);   // one service only, and not a repeat: the dates, then "Away at 8am"
@@ -4224,10 +4231,10 @@
         // Upcoming service days in the next 3 months, one tick box per day (several services on one day = one box)
         var days = [], start = el && el.dataset && el.dataset.from || H.today(), end = el && el.dataset && el.dataset.to || LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(H.today()), 92));
         upcoming().forEach(function (sv) { if (sv.date >= start && sv.date <= end && days.indexOf(sv.date) < 0) days.push(sv.date); });
-        var awHead = manager() ? T('Add away dates') : T('Add days away');
-        H.modal(H.dialogHead(awHead, T('Tick the days you can’t serve. For a longer time away, such as a holiday, add the dates. You won’t be put on the roster on those days.')) + '<div class="dlg-body">' +
+        var awHead = T('Add days away');
+        H.modal(H.dialogHead(awHead, awLead(false)) + '<div class="dlg-body">' +
           (manager() ? '<label class="field req">' + T('Who') + '<select class="findable" id="aw-p">' + people.map(function (p) { return '<option value="' + p.id + '"' + (p.id === me.id ? ' selected' : '') + '>' + esc(H.name(p)) + '</option>'; }).join('') + '</select></label>' : '<input type="hidden" id="aw-p" value="' + me.id + '">') +
-          '<div id="aw-once">' + (days.length ? '<fieldset class="field" style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:6px">' + T('Days you can’t serve') + '</legend><div class="aw-days">' +
+          '<div id="aw-once">' + (days.length ? '<fieldset class="field" style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:6px">' + awLegend(false) + '</legend><div class="aw-days">' +
             days.map(function (d) { return '<label class="check aw-day"><input type="checkbox" class="aw-d" value="' + d + '"><span>' + esc(H.fmt(d, LeaveCore.parse(d).getFullYear() !== new Date().getFullYear())) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
           '<p style="margin:4px 0 6px"><b>' + T('Longer time away') + '</b> <small class="muted">' + T('(e.g. a holiday)') + '</small></p><div id="aw-ranges"></div>' +
           '<button class="btn small" type="button" data-act="rosters:awayrange">' + H.icon(H.ICON.plus, 16) + T('Add dates') + '</button></div>' +
@@ -4238,7 +4245,12 @@
         awSlotRow();
         markRostered();
         var body = document.querySelector('#aw-once').parentNode; body.addEventListener('input', awSay); body.addEventListener('change', awSay);
-        var whoBox = document.getElementById('aw-p'); if (whoBox.tagName === 'SELECT') whoBox.addEventListener('change', function () { awSlotRow(); markRostered(); awSay(); });
+        var whoBox = document.getElementById('aw-p'); if (whoBox.tagName === 'SELECT') whoBox.addEventListener('change', function () {
+          var other = whoBox.value !== me.id, lead = document.querySelector('#modal .dlg-h p'), legend = document.querySelector('#aw-once legend');   // never “you” about someone else
+          if (lead) lead.textContent = awLead(other);
+          if (legend) legend.textContent = awLegend(other);
+          awSlotRow(); markRostered(); awSay();
+        });
       },
       awopt: function (el) {
         var k = el.dataset.k;

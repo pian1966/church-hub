@@ -1,0 +1,15 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "everyone"
+  ],
+  "app": "messages",
+  "btn": [],
+  "text": {
+    "en": "Messages now show the time on your own phone's clock.",
+    "af": "Boodskappe wys nou die tyd volgens jou eie foon se horlosie.",
+    "zu": "Imiyalezo manje ibonisa isikhathi sewashi lefoni yakho.",
+    "xh": "Imiyalezo ngoku ibonisa ixesha lewotshi yefowuni yakho.",
+    "st": "Melaetsa e se e bontsha nako ya tshupanako ya founo ya hao."
+  }
+}

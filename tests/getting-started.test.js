@@ -91,5 +91,24 @@ ok(state(data({ teams: [led] }), 'who') === 'done' && state(data({ teams: [offic
 ok(G.done(G.steps(data(Object.assign({}, ready, { teams: [team, led] })))) === 4, 'half-way: services, departments, people and who rosters – 4 of 7');
 ok(G.steps(data({ teams: [led] })).map(s => s.id).join() === ids(data()), '…the same seven steps whoever rosters');
 
+console.log('Each regular service: one that runs out is spoken for (walk-through 2, F1)');
+{
+  const week = (first, last, slot, more) => { const out = []; for (let t = Date.parse(first + 'T00:00:00Z'); t <= Date.parse(last + 'T00:00:00Z'); t += 7 * 864e5) { const d = new Date(t).toISOString().slice(0, 10); out.push(Object.assign({ id: slot + d, date: d, time: slot, slot: slot }, more)); } return out; };
+  const march = (services, more) => data(Object.assign({ today: '2027-01-27', services: services, rosterPeriods: [{ id: '2027-03', state: 'draft' }], slots: ['10:00', '17:00'] }, more));
+  const both = week('2027-01-03', '2027-03-28', '10:00').concat(week('2027-01-03', '2027-02-21', '17:00'));
+  let short = G.datesShort(march(both));
+  ok(short && short.until === '2027-02-21' && short.slot === '17:00', 'the 17:00 services stop before March: ' + JSON.stringify(short));
+  ok(state(march(both), 'services') === 'todo', '…so the Services step is not ticked');
+  ok(G.datesShort(march(week('2027-01-03', '2027-03-28', '10:00').concat(week('2027-01-03', '2027-03-14', '17:00')))).until === '2027-03-14', '…also when they stop inside the open roster');
+  ok(G.datesShort(march(week('2027-01-03', '2027-03-28', '10:00').concat(week('2027-01-03', '2027-03-28', '17:00')))) === null, 'both to the end: nothing said');
+  ok(G.datesShort(march(both, { today: '2027-03-25' })) === null, 'not held in the last four weeks: nothing said');
+  ok(G.datesShort(march(both, { slots: ['10:00'] })) === null, 'no longer a regular service in Settings: nothing said');
+  const stopped = both.map(s => s.id === '17:002027-02-21' ? Object.assign({}, s, { ended: true }) : s);
+  ok(G.datesShort(march(stopped)) === null, 'Stop holding a regular service marked the last one: nothing said');
+  ok(G.datesShort(march(stopped.concat(week('2027-03-07', '2027-03-07', '17:00')))).slot === '17:00', '…and it is spoken for again once dates are added after it');
+  ok(G.datesShort(march(week('2027-01-03', '2027-03-28', '10:00').concat(week('2027-01-03', '2027-02-21', '17:00', { special: true })))) === null, 'a special service is not a regular one');
+  const all = G.datesShort(march(week('2027-01-03', '2027-02-21', '10:00').concat(week('2027-01-03', '2027-02-21', '17:00'))));
+  ok(all.until === '2027-02-21' && !all.slot, 'all of them stop together: one line, naming none');
+}
 if (fails) { console.log('\n' + fails + ' getting started test(s) FAILED'); process.exit(1); }
 console.log('\nAll getting started tests passed');

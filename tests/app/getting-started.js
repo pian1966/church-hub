@@ -103,4 +103,30 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-act="rosters:prepare"]'); await s.settle();
   check(await wait(s, () => Store.rosterConfig().draftsOn === true) && !(await home(s, '')), '…done there, from Home: the roster everyone can already see counts as published, so the card goes');
   await finish(s);
+
+  /* ---------- one regular service runs out before the other: the line names it, until it is stopped (walk-through 2, F1) ---------- */
+  const both = seedDocs();
+  keys(both, 'services/').forEach(k => delete both[k]); keys(both, 'assignments/').forEach(k => delete both[k]);
+  Object.assign(both, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2027-03': { state: 'draft', teams: {} } });
+  for (const [slot, last] of [['10:00', '2027-03-28'], ['17:00', '2027-02-21']]) {
+    for (let t = Date.parse('2027-01-03T00:00:00Z'); t <= Date.parse(last + 'T00:00:00Z'); t += 7 * 864e5) {
+      const d = new Date(t).toISOString().slice(0, 10); both['services/' + d + '-' + slot.slice(0, 2)] = { date: d, time: slot, slot: slot, name: 'Service' };
+    }
+  }
+  s = await session('linda.pillay@example.com', both, { date: '2027-01-27T08:00:00' });
+  await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
+  const noDates = () => s.page.evaluate(() => (document.querySelector('.ro-sum .ro-line[data-line="nodates"] b') || {}).textContent || '');
+  check(await noDates() === 'No Sunday 5pm services after Sun 21 Feb', 'the card names the service that stops short (' + await noDates() + ')');
+  await s.page.click('.ro-sum [data-act="rosters:adddates"]'); await s.page.waitForSelector('#sv-slot', { state: 'attached' });
+  check(await s.page.evaluate(() => document.getElementById('sv-slot').value === '17:00' && /5pm/.test(document.getElementById('sv-will').textContent)), '…and Add services opens with it chosen');
+  await s.page.evaluate(() => Hub.closeModal());
+  await s.go('rosters/make'); await s.page.waitForSelector('.mk-step');
+  check(/No Sunday 5pm services after/.test(await s.page.textContent('.mk-list')), '…and Make a roster’s Services step says the same');
+  await s.go('rosters/dates'); await s.page.click('#sv-stopper summary'); await s.page.selectOption('#sv-stop', '17:00');
+  await s.page.fill('#sv-stop-from', '2027-01-27'); await s.page.click('[data-act="rosters:stopsvc"]'); await s.page.click('[data-act="rosters:stopsvcgo"]'); await s.settle();
+  await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
+  check(await noDates() === '', 'Stop holding a regular service gets rid of the line (' + await noDates() + ')');
+  const docs = await s.docsNow();
+  check(docs['services/2027-01-24-17'].ended === true && !Object.keys(docs).some(k => k.startsWith('services/') && docs[k].time === '17:00' && docs[k].date > '2027-01-27'), 'its last service is marked as the last one');
+  await finish(s);
 };

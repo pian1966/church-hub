@@ -553,9 +553,9 @@ service, with their short names and jobs (no contact details), only to people se
 For: Roster coordinators, Administrators
 Also asked: Unavailable volunteers. Blockout dates.
 
-Open **Rosters** and tap **Days away** above the roster; the number beside it says how many people are away on the dates shown. The **Away dates** page lists the dates people can't serve. Approved staff leave is included automatically:
+Open **Rosters** and tap **Days away** above the roster; the number beside it says how many people are away on the dates shown. The **Days away** page lists the dates people can't serve. Approved staff leave is included automatically:
 Administrators and the Senior Pastor see it marked **From Leave**; everyone else who makes rosters sees only **Away**, never
-that it is leave or why. You can **Add away dates** for someone who told you in person; a day they are already on the roster for has the tag *on the roster*, and their place stays until it is changed. In the same window, **More options** has **Only one service**, **Every month** and **Every year**. Someone away from one service only shows as **Away at 8am** (or that service's time) on **Away dates**, when you choose who serves, and on a department leader's page; a leader never sees why. A repeating day away is listed in words, such as **The 3rd Sunday of every month**, and removing it removes every time. On **Rosters**, **Please check** names the date and time of each place where someone is away but rostered.
+that it is leave or why. You can **Add days away** for someone who told you in person; a day they are already on the roster for has the tag *on the roster*, and their place stays until it is changed. In the same window, **More options** has **Only one service**, **Every month** and **Every year**. Someone away from one service only shows as **Away at 8am** (or that service's time) on **Days away**, when you choose who serves, and on a department leader's page; a leader never sees why. A repeating day away is listed in words, such as **The 3rd Sunday of every month**, and removing it removes every time. On **Rosters**, **Please check** names the date and time of each place where someone is away but rostered.
 
 ## How do I change which positions run at each service?
 For: Roster coordinators, Administrators
@@ -575,7 +575,10 @@ Open **Rosters → Dates** and tap **Add services**. **Every week** adds a regul
 **8 weeks** or **13 weeks**, or **To the end of** the last month of the roster you are making (or of the next roster, when
 rosters cover more than a month). A line says what will be added before you tap **Add these services**; dates that are
 already there are skipped. When the roster being made has a week with no service at all, **Rosters** says **No services yet
-after** that date, with an **Add services** button. **A special service** takes a name, date and time: choose from the suggestions (the dates of Easter-based services
+after** that date, with an **Add services** button. When only one regular service runs out before the others, the line names
+it, such as **No Sunday 5pm services after** Sun 21 Feb, and **Add services** opens with that service chosen. If the church
+no longer holds it, use **Stop holding a regular service…** on the Dates page, or remove it under **Settings → Church
+Services**, and the line goes. **A special service** takes a name, date and time: choose from the suggestions (the dates of Easter-based services
 are worked out for you) or type your own. **Departments like** says which positions it needs. For a special service
 with positions of its own, first add it under **Rosters → Set up → Services** (**Add a special service**) and choose them there.
 

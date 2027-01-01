@@ -490,4 +490,18 @@ module.exports = async function (ctx) {
   s = await session('kavi.govender@example.com', talk((x, m) => { x['details/p20'].birthDate = '1990-01-01'; m('led1', 'p14', 'Tim Jacobs', ['p20'], 'Hello', '2026-11-01 09:00', { about: 'turn', aboutId: 'ledT', audience: 'Kavi G.' }); x['settings/church'].attendeeCan = ['names', 'write', 'reply']; })); await s.go('messages'); b = await bubble(s, 'led1');
   check(b && b.who === 'From Tim Jacobs · To you' && b.reply && !b.why, 'a leader’s message to an adult looks like any other'); r = await answer(s, 'led1', 'Fine');
   check(/Only Tim Jacobs will see your reply/.test(r.says) && r.m.to.join() === 'p14', '…and is answered privately'); await finish(s);
+
+  /* ---------- the time on a message is the phone's own (walk-through 2, F3) ---------- */
+  {
+    const d = seedDocs();
+    // Stamps are kept in UTC: 06:00 there is 08:00 in South Africa, and 22:30 the day before is half past midnight today
+    const m = (id, at) => { d['messages/' + id] = { kind: 'direct', groupId: '', audience: 'Tim Jacobs', title: id, body: 'Made-up words', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], deliveredBy: ['p01'], readBy: ['p01'], createdAt: at, updatedAt: at }; };
+    m('Morning', '2027-01-15 06:00'); m('Night', '2027-01-14 22:30');
+    const ses = await session('tim.jacobs@example.com', d, { date: '2027-01-15T09:00:00+02:00', timezone: 'Africa/Johannesburg' });
+    await ses.go('messages'); await ses.page.waitForSelector('.msg-time');
+    const at = title => ses.page.evaluate(t => [...document.querySelectorAll('.msg')].filter(x => x.querySelector('.msg-top b').textContent === t).map(x => x.querySelector('.msg-time').textContent.trim()).join(), title);
+    check(await at('Morning') === 'Today 08:00', 'a message made at 08:00 here reads Today 08:00 (' + await at('Morning') + ')');
+    check(await at('Night') === 'Today 00:30', '…and one made half an hour after midnight reads Today, not Yesterday 22:30 (' + await at('Night') + ')');
+    await finish(ses);
+  }
 };

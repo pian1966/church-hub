@@ -17,3 +17,5 @@
 .cf-me { margin-top: 12px; }
 .cand.red .tag.bad { margin-left: 6px; }
 @media (max-width: 480px) { .cf-add { max-width: none; } .cf-add .btn { width: 100%; } }
+/* Add someone (Rosters): each person's line is read whole, never cut (walk-through 2, F11) */
+.add-list .item small { white-space: normal; }

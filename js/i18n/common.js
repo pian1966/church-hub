@@ -853,6 +853,7 @@ I18n.rows([
     ["{name}: {what}", "{name}: {what}", "{name}: {what}", "{name}: {what}"],   // zu, xh: needs a fluent speaker
     ["You’ll usually be asked about once a month.", "Jy sal gewoonlik omtrent een keer per maand gevra word.", "Ngokuvamile uzocelwa cishe kanye ngenyanga.", "Ngokuqhelekileyo uya kucelwa malunga kanye ngenyanga."],   // zu, xh: needs a fluent speaker
     ["Any of my services", "Enige van my dienste", "Noma iyiphi yezinkonzo zami", "Nayiphi na kwiinkonzo zam"],   // zu, xh: needs a fluent speaker
+    ["Any of their services", "Enige van hul dienste", "Noma iyiphi yezinkonzo zabo", "Nayiphi na kwiinkonzo zabo"],   // zu, xh: needs a fluent speaker
     ["One “how often” for all of them together, at whichever service suits.", "Een “hoe gereeld” vir almal saam, by watter diens ook al pas.", "Okuthi “kangaki” okukodwa kuzo zonke ndawonye, kunoma iyiphi inkonzo efanelekayo.", "Enye “kangaphi” yazo zonke kunye, nakweyiphi inkonzo ekulungelayo."],   // zu, xh: needs a fluent speaker
     ["Different for each service", "Anders vir elke diens", "Kuhlukile enkonzweni ngayinye", "Yahluke kwinkonzo nganye"],   // zu, xh: needs a fluent speaker
     ["at whichever service suits", "by watter diens ook al pas", "kunoma iyiphi inkonzo efanelekayo", "nakweyiphi inkonzo ekulungelayo"],   // zu, xh: needs a fluent speaker

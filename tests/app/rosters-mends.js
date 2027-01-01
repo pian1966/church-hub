@@ -62,7 +62,54 @@ module.exports = async function (ctx) {
   check(/Tap again to remove/.test(await s.page.textContent('#modal')), 'taking someone off asks: Tap again to remove');
   await finish(s);
 
-  /* ---------- “church office”, not “coordinator”, for volunteers and department leaders ---------- */
+  /* ---------- walk-through 2, section 6: Start a draft for a month with no services yet – the card moves to that month ---------- */
+  {
+    const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('services/') || k.startsWith('assignments/') || k.startsWith('rosterPeriods/')).forEach(k => delete d[k]);
+    Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2027-01': { state: 'published', teams: {} }, 'services/svA': { date: '2027-01-17', time: '09:30', name: 'Morning service' } });
+    const ses = await session('linda.pillay@example.com', d, { date: '2027-01-05T09:00:00' }); await ses.go('rosters');
+    await ses.page.click('.ro-sum [data-act="rosters:startdraft"]'); await ses.settle(); await ses.page.waitForTimeout(200);
+    const head = (await ses.page.textContent('.ro-sum .ro-sum-title h2')).replace(/\s+/g, ' ').trim();
+    check(/February 2027 · Draft/.test(head) && !(await ses.page.$('.ro-sum [data-act="rosters:startdraft"]')), 'a draft started for a month with no services yet: the card is about that month (' + head + ')');
+    await finish(ses);
+  }
+
+  /* ---------- the card's “may be overcommitted” line: only a reason in the months the card names ---------- */
+  for (const [day, want] of [['2031-02-02', ''], ['2031-01-12', '1 person may be overcommitted']]) {
+    const ses = await session('linda.pillay@example.com', drafts(d => {
+      Object.keys(d).filter(k => k.startsWith('assignments/') && k !== 'assignments/dTim' || k.startsWith('services/') && k !== 'services/svJan').forEach(k => delete d[k]);
+      for (const [id, time, pos] of [['svA', '09:30', 'door'], ['svB', '17:00', 'tea']]) {
+        d['services/' + id] = { date: day, time, name: 'Service' };
+        d['assignments/x' + id] = { serviceId: id, positionId: pos, personId: 'p14', status: 'pending', state: day < '2031-02' ? 'draft' : 'published', teamId: 'welcome' };
+      }
+    })); await goJan(ses);
+    const got = await ses.page.evaluate(() => (document.querySelector('.ro-sum .ro-line[data-line="over"]') || {}).textContent || '');
+    check(got.replace(/[^\w ]/g, '').trim() === want, 'two services on ' + day + ', January’s card: ' + (want || 'nobody is counted') + ' (' + got + ')');
+    await finish(ses);
+  }
+
+  /* ---------- walk-through 2, F11: the window to add someone, on a phone ---------- */
+  s = await session('linda.pillay@example.com', drafts(d => {
+    Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('blockouts/') || k.startsWith('away/')).forEach(k => delete d[k]);
+    const door = Object.keys(d).filter(k => k.startsWith('skills/') && d[k].positionId === 'door' && d[k].personId !== 'p14').map(k => d[k].personId).filter(id => d['people/' + id] && d['people/' + id].active !== false);
+    d['groups/gLong'] = { name: 'Together', kind: 'together', strength: 'must', memberIds: [door[0], 'p01', 'p05'] };
+  }));
+  await s.page.setViewportSize({ width: 390, height: 844 }); await goJan(s);
+  await s.page.click('.chip.gap[data-act="rosters:assign"][data-s="svJan"][data-p="door"]'); await s.page.waitForSelector('#modal .list .item');
+  const rows = await s.page.$$eval('#modal .list .item', els => els.map(e => ({ text: e.textContent, cut: [...e.querySelectorAll('small')].some(x => x.scrollWidth > x.clientWidth) })));
+  check(rows.some(r => /Serves together with/.test(r.text)) && rows.every(r => !r.cut), 'Add someone on a phone: the whole “Serves together with …” line can be read');
+  check(rows.some(r => /Available/.test(r.text)) && rows.every(r => (r.text.match(/Available/g) || []).length <= 1), '…“Available” is said once in a row');
+  check(await s.page.$eval('#modal .dlg-foot a[href="#/rosters/teams"] svg path', p => p.getAttribute('d')) === 'M5 12h14M13 6l6 6-6 6', '…and Volunteers and positions has an arrow, not a cross');
+  await finish(s);
+
+  /* ---------- walk-through 2, section 6: a volunteer's To do names the page they have ---------- */
+  s = await session('tim.jacobs@example.com', drafts(d => { d['services/svReq'] = { date: '2031-02-02', time: '09:30', name: 'Morning service' };
+    d['assignments/xReq'] = { serviceId: 'svReq', positionId: 'door', personId: 'p14', status: 'pending', state: 'published', teamId: 'welcome' }; }));
+  await s.go('home'); await s.page.waitForSelector('#home-todo li a[href="#/me/serve"]');
+  const tags = await s.page.$$eval('#home-todo li a[href="#/me/serve"] .tag', t => t.map(x => x.textContent));
+  check(tags.length > 0 && tags.every(t => t === 'Me'), 'To do: a serving request is marked Me, the page it opens, not Rosters (' + tags.join() + ')');
+  await finish(s);
+
+  /* ---------- “church office”, not “coordinator", for volunteers and department leaders ---------- */
   s = await session('tim.jacobs@example.com', drafts(d => { Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p14').forEach(k => delete d[k]); delete d['teams/tech'].leaderIds; d['rosterConfig/leaders'] = { by: {} };
     d['settings/church'].modules = Object.assign({}, d['settings/church'].modules, { me: false }); })); await s.go('rosters/mine');   // with Me switched off, serving is on Rosters await s.page.waitForSelector('main h1');
   const mine = await s.text();
@@ -88,6 +135,15 @@ module.exports = async function (ctx) {
     const r = (el.closest('td, .ro-ppl') || el.parentNode).getBoundingClientRect();
     return { top: Math.round(r.top), left: Math.round(r.left), down: w ? Math.round(w.scrollTop) : Math.round(scrollY), across: w ? Math.round(w.scrollLeft) : 0, page: Math.round(scrollY) };
   }, sid);
+  // walk-through 2, F9: moved across, each department's band still shows its name
+  const names = s => s.page.evaluate(() => { const w = document.getElementById('ro-wrap'); w.scrollLeft = 200; const box = w.getBoundingClientRect(), pos = w.querySelector('tbody tr:not(.team-row) th').getBoundingClientRect().left;
+    return [...w.querySelectorAll('tr.team-row th')].map(th => { const r = document.createRange(); r.selectNodeContents(th); const t = r.getBoundingClientRect(); return { across: w.scrollLeft, name: th.textContent, seen: t.left >= box.left && t.right <= box.right && pos >= box.left - 1 }; }); });
+  {
+    const ses = await session('linda.pillay@example.com', many()); await ses.page.setViewportSize({ width: 390, height: 844 }); await goJan(ses);
+    const got = await names(ses);
+    check(got.length > 1 && got.every(x => x.across > 100 && x.seen), 'the grid moved 200px across: every department’s name is still on the screen (' + got.filter(x => !x.seen).map(x => x.name).join() + ')');
+    await finish(ses);
+  }
   const near = (a, b) => Math.abs(a.top - b.top) <= 2 && Math.abs(a.left - b.left) <= 2;
   s = await session('linda.pillay@example.com', many()); await s.page.setViewportSize({ width: 390, height: 844 }); await goJan(s);
   const gap = '.chip.gap[data-act="rosters:assign"][data-s="svJan2"][data-p="zz9"]';

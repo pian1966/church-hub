@@ -157,6 +157,12 @@ var Msg = (function () {
     }
     return m;
   }
+  /** A stamp ('YYYY-MM-DD HH:MM', UTC as the Store writes it) as it reads zoneMinutes east of UTC (+120 in South Africa). Only for
+   *  showing it: stamps are kept and compared as they are. Anything without a time is given back unchanged. */
+  function shownAt(stamp, zoneMinutes) {
+    var s = String(stamp || ''), ms = /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(s) ? Date.parse(s.slice(0, 10) + 'T' + s.slice(11, 16) + ':00Z') : NaN;
+    return isNaN(ms) ? s : new Date(ms + (zoneMinutes || 0) * 60000).toISOString().slice(0, 16).replace('T', ' ');
+  }
   /** The first message of the conversation an answer belongs to, as far as this phone holds it (get(id)); null when it is gone. */
   function firstOf(m, get) {
     for (var i = 0, x = m; x && i < 200; i++) { if (x.about === 'turn' || !x.replyTo) return x.about === 'turn' ? x : null; x = get(x.replyTo); }
@@ -401,7 +407,7 @@ var Msg = (function () {
   }
 
   return { old: old, KEEP_DAYS: KEEP_DAYS, QUIET_DAYS: QUIET_DAYS, arrived: arrived, selfNote: selfNote, officeNotice: officeNotice, ATTENDEE_CAN: ATTENDEE_CAN, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, attendeeCan: attendeeCan, partnerLevel: partnerLevel, mayWrite: mayWrite, mayReply: mayReply, reply: reply, isMinister: isMinister,
-    counts: counts, KINDS: KINDS, rosterNote: rosterNote, changeNote: changeNote, isChange: isChange, changeOf: changeOf, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, libraryData: libraryData, libraryTo: libraryTo, libraryWho: libraryWho, guardians: guardians, shared: shared, ledCopy: ledCopy, ledMessage: ledMessage, firstOf: firstOf, copyWho: copyWho, audiences: audiences, maySend: maySend, make: make,
+    counts: counts, KINDS: KINDS, rosterNote: rosterNote, changeNote: changeNote, isChange: isChange, changeOf: changeOf, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, libraryData: libraryData, libraryTo: libraryTo, libraryWho: libraryWho, guardians: guardians, shared: shared, ledCopy: ledCopy, ledMessage: ledMessage, shownAt: shownAt, firstOf: firstOf, copyWho: copyWho, audiences: audiences, maySend: maySend, make: make,
     inbox: inbox, sent: sent, isUnread: isUnread, unread: unread, status: status, MARK_STYLES: MARK_STYLES, markStyle: markStyle, seen: seen, readers: readers, inApp: inApp, mayDelete: mayDelete, nameOf: nameOf, placeIn: placeIn, takeOut: takeOut, leads: leads };
 })();
 if (typeof module !== 'undefined') module.exports = Msg;

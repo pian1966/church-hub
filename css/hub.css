@@ -281,6 +281,7 @@ html[data-mode=dark] .svc-chip, html[data-mode=dark] .ro-chip.svc.on, html[data-
 html[data-mode=dark] .team-filter .ro-chip.svc.on { background: color-mix(in srgb, var(--svc-line) 50%, #fff); border-color: var(--svc-line); color: var(--surface); }
 .matrix .team-row th { background: var(--surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 14px; }
 .matrix .team-row td.tm { background: var(--surface-2); padding: 0; }
+.matrix .team-row .team-name { position: sticky; left: 14px; }   /* the department's name stays in sight when the grid is moved across */
 /* Each team's rows get a faint tint of their own, so one team's rows don't run into the next (tb-0 … tb-5, set in mod-rosters.js) */
 .matrix tr.tb-0 > th, .matrix tr.tb-0 > td { background-color: color-mix(in srgb, #6aa88f 7%, var(--surface)); }
 .matrix tr.tb-1 > th, .matrix tr.tb-1 > td { background-color: color-mix(in srgb, #d9a25f 8%, var(--surface)); }

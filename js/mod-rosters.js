@@ -1079,7 +1079,9 @@
         }).join('') + '</div></details>';
     H.modal(H.dialogHead(T('Add services')) + '<div class="dlg-body"><div class="seg" role="group" style="margin-bottom:14px">' + tab('weekly', T('Every week')) + tab('special', T('A special service')) + '</div>' + body + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:' + (special ? 'addspecial' : 'addsvc') + '">' + (special ? T('Add special service') : T('Add these services')) + '</button></div>', T('Add services'));
-    var slot = document.getElementById('sv-slot'); if (slot) { slot.addEventListener('change', willAdd); willAdd(); }
+    // The regular service that ran out, when only one did, is chosen already
+    var slot = document.getElementById('sv-slot'), short = GettingStarted.datesShort(datesData());
+    if (slot) { if (short && short.slot) slot.value = short.slot; slot.addEventListener('change', willAdd); willAdd(); }
     var sn = document.getElementById('sp-name'), sd = document.getElementById('sp-date');
     if (sn && sd) sn.addEventListener('input', function () {
       var d = Serving.specialDate(sn.value.trim(), H.today()); if (d) sd.value = d;   // a suggestion fills in its date
@@ -1208,8 +1210,19 @@
       if (no.length) { if (!told) H.toast(T('Nobody was told'), true); placeDialog(q.id, { k: q.k, only: no }); } else placeNext();
     });
   }
+  /** What the days away window says about the days, for oneself or (the church office) for someone else. */
+  function awLead(other) {
+    return other ? T('Tick the days they can’t serve. For a longer time away, such as a holiday, add the dates. They won’t be put on the roster on those days.')
+      : T('Tick the days you can’t serve. For a longer time away, such as a holiday, add the dates. You won’t be put on the roster on those days.');
+  }
+  function awLegend(other) { return other ? T('Days they can’t serve') : T('Days you can’t serve'); }
   /** The open roster's dates (GettingStarted.openRosters): what Rosters, Make a roster and Add services go by. */
-  function datesData() { return { today: H.today(), draftsOn: draftsOn(), services: S.list('services'), rosterPeriods: periods(), blockOf: S.rosterBlock }; }
+  function datesData() { return { today: H.today(), draftsOn: draftsOn(), services: S.list('services'), rosterPeriods: periods(), blockOf: S.rosterBlock, slots: Serving.slots(S.settings()).map(function (x) { return x.id; }) }; }
+  /** The words for dates that stop before the roster does: naming the regular service, when only one has run out. */
+  function shortWords(short) {
+    var x = short.slot && Serving.slots(S.settings()).filter(function (y) { return y.id === short.slot; })[0];
+    return x ? T('No {service} services after {date}', { service: slotText(x), date: H.fmt(short.until) }) : '';
+  }
   /** The last day "To the end of …" reaches: of the open roster that still wants dates (else the last open one), or of the next roster
    *  when that is longer than a month; '' when there is neither. */
   function rosterEnd() {
@@ -1257,6 +1270,12 @@
   /** Their turns go first, then the services (S.removeServices). */
   function removeServices(list) { return S.removeServices(list.map(function (sv) { return sv.id; })); }
   function stopFrom(id, from) { return S.find('services', function (s) { return !s.special && Serving.slotOf(s) === id && s.date >= from; }); }
+  /** After Stop holding a regular service: its last service before then is marked, so that the app doesn't ask for more dates of it
+   *  (GettingStarted ranOut). Dates added later are newer than the mark, so it is spoken for again. */
+  function markEnded(id, from) {
+    var last = S.find('services', function (s) { return !s.special && Serving.slotOf(s) === id && s.date < from; }).sort(Serving.byWhen).pop();
+    if (last && !stopFrom(id, from).length) S.put('services', Object.assign({}, last, { ended: true }));
+  }
 
   /* ---------- the month: Draft, Ready, Published (rosterPeriods) ---------- */
   function monthName(ym) {
@@ -1319,7 +1338,8 @@
    *  (draft or ready), so an open roster is never missed. Otherwise what is in view (viewMonth). state.pin: kept while a line's link moves the grid. */
   function openMonth(svcs) {
     if (state.pin) return state.pin;
-    var open = firstOpen();
+    // A draft just started for a month with no services yet is being made too: the card is about it, not about the months already out
+    var open = firstOpen() || (state.started && making(state.started) ? state.started : '');
     if (open && (!state.moved || svcs.length && svcs.every(function (s) { return R.monthOf(s.date) < open; }))) return open;
     return viewMonth(svcs);
   }
@@ -1663,7 +1683,7 @@
     var ids = view.ids.concat(S.list('services').filter(function (x) { return x.date >= t && !R.isCancelled(x) && here.indexOf(R.monthOf(x.date)) >= 0 && view.ids.indexOf(x.id) < 0; }).map(function (x) { return x.id; }));
     // Weeks of the open roster with no service at all: they can't be filled until the dates are added
     var short = setsDates() && GettingStarted.datesShort(datesData());
-    if (short) lines += '<li class="ro-line" data-line="nodates"><span class="grow"><b>' + esc(T('No services yet after {date}', { date: H.fmt(short.until) })) + '</b></span><button class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button></li>';
+    if (short) lines += '<li class="ro-line" data-line="nodates"><span class="grow"><b>' + esc(shortWords(short) || T('No services yet after {date}', { date: H.fmt(short.until) })) + '</b></span><button class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button></li>';
     var gaps = emptyPlaces(ed, here);
     if (gaps.n) lines += goLine('empty', 'data-act="rosters:tochip" data-s="' + esc(gaps.first.serviceId) + '" data-p="' + esc(gaps.first.positionId) + '"', esc(TN('{n} position has nobody yet', '{n} positions have nobody yet', gaps.n)));
     var away = awayLines(ym); lines += away.html;
@@ -1678,9 +1698,12 @@
     var late = lateBar(); if (late) lines += '<li class="ro-line" data-line="late">' + late + '</li>';
     var wait = unanswered();
     if (wait.length) lines += '<li class="ro-line" data-line="unanswered"><span class="grow"><b>' + esc(TN('{n} person hasn’t answered', '{n} people haven’t answered', wait.length)) + '</b></span><button class="btn soft small" data-act="rosters:remind">' + H.icon(BELL, 16) + T('Remind them') + '</button></li>';
-    var flagged = null, over = 0, seen = {};
-    ed.assignments.concat(state.preview ? state.preview.assignments : []).forEach(function (a) {
+    // A person counts only when the reason lies in the months this card names, not for another month's
+    var flagged = null, over = 0, seen = {}, named = namedMonths(ym), with_ = ed.assignments.concat(state.preview ? state.preview.assignments : []);
+    var when = R.overcommittedWhen(Object.assign({}, ed, { assignments: with_ }));
+    with_.forEach(function (a) {
       if (a.status === 'declined' || !view.over[a.personId] || ids.indexOf(a.serviceId) < 0 || seen[a.personId]) return;
+      if (!(when[a.personId] || []).some(function (w) { return w.date >= t && named.indexOf(R.monthOf(w.date)) >= 0; })) return;
       var s = S.get('services', a.serviceId); if (!s || s.date < t) return;
       seen[a.personId] = true; over++; flagged = flagged || a;
     });
@@ -2190,7 +2213,7 @@
       var soon = upcoming(), s = soon[0], short = s && GettingStarted.datesShort(d);
       if (!s) return mkP(T('No service dates yet.')) + mkP(T('Each service has a name, a day, a time and a venue.'), 'hint') +
         mkGo('<button type="button" class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button>' + mkLink('rosters/dates', T('Service dates')));
-      return (short ? mkP(esc(T('Dates until {date} only', { date: H.fmt(short.until, true) }))) +
+      return (short ? mkP(esc(shortWords(short) || T('Dates until {date} only', { date: H.fmt(short.until, true) }))) +
         mkGo('<button type="button" class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button>') : '') +
         mkP(esc(TN('{n} service coming', '{n} services coming', soon.length))) +
         mkP(esc([H.fmt(s.date, true), s.time, s.name, s.venue && s.name.indexOf(s.venue) < 0 ? s.venue : ''].filter(Boolean).join(' · ')), 'muted small') + mkGo(mkLink('rosters/dates', T('Service dates')));
@@ -2397,7 +2420,7 @@
         lastTeam = p.teamId;
         teamNo++;
         html += '<tr class="team-row tb-' + (teamNo % 6) + '" data-team="' + esc(p.teamId || '') + '">' + (anyCx ? '<th scope="rowgroup">' + esc((team(p.teamId) || {}).name) + '</th>' + svcs.map(function (s) { return R.isCancelled(s) ? cxCell(s) : '<td class="tm"></td>'; }).join('')
-          : '<th colspan="' + (svcs.length + 1) + '" scope="rowgroup">' + esc((team(p.teamId) || {}).name) + '</th>') + '</tr>';
+          : '<th colspan="' + (svcs.length + 1) + '" scope="rowgroup"><span class="team-name">' + esc((team(p.teamId) || {}).name) + '</span></th>') + '</tr>';
         firstRow = false;
         if (tmRow[p.teamId]) html += '<tr class="tm-row tb-' + (teamNo % 6) + '"><th scope="row">' + T('Teams') + '</th>' + svcs.map(function (s) { return R.isCancelled(s) ? '' : '<td>' + TeamsUI.dateChips(p.teamId, s, ed) + '</td>'; }).join('') + '</tr>';
       }
@@ -2619,12 +2642,13 @@
     H.modal(H.dialogHead(old ? T('Change person') : T('Add someone'), po.name + ' · ' + H.fmt(s.date, true) + ', ' + s.time) + '<div class="dlg-body">' +
       (old ? '<p class="hint">' + T('Instead of {name}. They’ll be told, and the new person is asked.', { name: esc(H.name(person(old.personId))) }) + '</p>' : '') +
       (emergency ? '<p class="hint">' + T('Emergency-only volunteers are included. Use this only to cover an emergency.') + '</p>' : '') +
-      (cands.length ? '<div class="list">' + cands.map(function (c) {
+      (cands.length ? '<div class="list add-list">' + cands.map(function (c) {
+        var line = c.why || c.why2 && c.ask ? c.why || c.why2 : [c.inTeam, c.warn, c.also, c.emergency ? T('Backup only') : c.tg ? T(c.tg.strength === 'must' ? 'Serves together with {names} (always) – they’ll be asked too' : 'Serves together with {names} (when possible)', { names: c.tg.memberIds.filter(function (m) { return m !== c.p.id; }).map(function (m) { return H.name(person(m)); }).join(', ') }) : ''].filter(Boolean).join(' · ');
         return '<button class="item" data-act="' + (c.ask ? 'rosters:cfokay' : 'rosters:pick') + '" data-s="' + serviceId + '" data-p="' + positionId + '" data-person="' + c.p.id + '"' + (c.ask ? ' data-n="' + esc(H.name(c.p)) + '"' : '') + rAttr + (emergency && c.emergency ? ' data-emergency="1"' : '') + (c.why ? ' disabled style="opacity:.55;cursor:not-allowed"' : '') + '>' + H.avatar(c.p, 32) +
-          '<span class="grow"><b>' + esc(H.name(c.p)) + '</b><small>' + esc(c.why || c.why2 && c.ask ? c.why || c.why2 : [c.inTeam, c.warn, c.also, c.emergency ? T('Backup only') : c.tg ? T(c.tg.strength === 'must' ? 'Serves together with {names} (always) – they’ll be asked too' : 'Serves together with {names} (when possible)', { names: c.tg.memberIds.filter(function (m) { return m !== c.p.id; }).map(function (m) { return H.name(person(m)); }).join(', ') }) : ''].filter(Boolean).join(' · ') || T('Available')) + '</small></span>' +
+          '<span class="grow"><b>' + esc(H.name(c.p)) + '</b>' + (line ? '<small>' + esc(line) + '</small>' : '') + '</span>' +
           (c.why ? '<span class="tag grey">' + T('Not available') + '</span>' : c.ask ? '<span class="tag bad">' + T('Needs an Okay') + '</span>' : c.also ? '<span class="tag warn">' + T('Check first') + '</span>' : c.warn ? '<span class="tag warn">' + T('Draft') + '</span>' : '<span class="tag ok">' + T('Available') + '</span>') + '</button>';
       }).join('') + '</div>' : '<p class="empty">' + T('No one is in this department yet. Add volunteers under Volunteers and positions.') + '</p>') + '</div>' +
-      '<div class="dlg-foot"><a class="btn" href="#/rosters/teams" data-act="hub:close">' + T('Volunteers and positions') + '</a>' +
+      '<div class="dlg-foot"><a class="btn" href="#/rosters/teams" data-act="hub:close">' + H.icon('M5 12h14M13 6l6 6-6 6', 16) + T('Volunteers and positions') + '</a>' +
       (emergency ? '<button class="btn" data-act="rosters:regularassign" data-s="' + serviceId + '" data-p="' + positionId + '"' + rAttr + '>' + T('Show regular volunteers') + '</button>' :
         '<button class="btn" data-act="rosters:emergencyassign" data-s="' + serviceId + '" data-p="' + positionId + '"' + rAttr + '>' + T('Show emergency helpers') + '</button>') +
       '<button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', old ? T('Change person') : T('Add someone'));
@@ -2924,6 +2948,7 @@
     var people = active.filter(function (p) { return !have[p.id]; });
     var already = active.filter(function (p) { return have[p.id]; });   // shown only when a search finds them, so that nobody looks missing
     adding = { p: po.id, on: {}, st: ServeChoice.start({ pos: po, only: only }) };
+    adding.st.other = true;   // the church office choosing for others: "Any of their services"
     var title = T('Add to {position}', { position: po.name }), mic = window.Voice ? Voice.button('#am-find') : '';
     var who = function (p) { return esc(H.name(p)) + (p.familyRole === 'child' ? ' ' + esc(T('(child/teen)')) : ''); };
     var chips = people.map(function (p) {
@@ -3533,7 +3558,7 @@
   function renderAway() {
     var t = H.today(), me = H.user();
     var list = awayList().filter(function (a) { return (manager() || a.personId === me.id) && R.awayNext(a, t); }).sort(function (a, b) { return R.awayNext(a, t).from < R.awayNext(b, t).from ? -1 : 1; });
-    return head(T('Away dates'), T('Dates people can’t serve. Approved leave from the Leave app is included automatically.'), '<button class="btn main" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add away dates') + '</button>') + tabs('') +
+    return head(T('Days away'), T('Dates people can’t serve. Approved leave from the Leave app is included automatically.'), '<button class="btn main" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>') + tabs('') +
       (list.length ? '<div class="list">' + list.map(function (a) {
         var p = person(a.personId);
         var once = a.slot && !R.awayRepeats(a);   // one service only, and not a repeat: the dates, then "Away at 8am"
@@ -3588,7 +3613,7 @@
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(function () { S.awake(remindTick); }, 15 * 60000); },
-    beforeRender: function () { keepPlace(); if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!/^#\/rosters\/setup/.test(location.hash)) state.dept = state.deptAt = ''; if (!onPage()) { state.others = false; state.week = null; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
+    beforeRender: function () { keepPlace(); if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!/^#\/rosters\/setup/.test(location.hash)) state.dept = state.deptAt = ''; if (!onPage()) { state.others = false; state.week = null; state.started = ''; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
     after: function () { putBack(); showMark(); },   // a redraw while something is still marked in the grid (showAt)
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {
@@ -3608,6 +3633,7 @@
       if (manager()) { var g = nextGaps(); if (g && g.n) out.push({ text: TN('Fill {n} gap on the roster for {date}', 'Fill {n} gaps on the roster for {date}', g.n, { date: H.fmt(g.s.date) }), href: '#/rosters' }); }
       var oc = ConflictsUI.todo(); if (oc) out.push(oc);   // people who may be overcommitted (office and department leaders; counts only)
       var tg = TogetherUI.todo(); if (tg) out.push(tg);   // a private request about serving waits (the church office only; names nobody)
+      out.forEach(function (t) { if (t.href === '#/me/serve') t.tag = 'Me'; });   // named for the page it opens: a volunteer has no Rosters
       // A department's leader has marked it ready, in a month still a draft (the months and departments are on the roster team's phones already)
       if (manager() && draftsOn()) {
         var told = {}, thisMonth = R.monthOf(H.today());
@@ -3854,7 +3880,7 @@
         state.preview = fill(p.ids, true, p.dropped, p.about);
         H.render(); suggestedToast();
       },
-      startdraft: function (el) { var ym = el.dataset.m; setBlock(ym, 'draft').then(function (r) { H.render(); H.toast(T('{month} is now a draft. Nobody is told until you publish.', { month: blockName(r.months) })); }, refusedToast); },
+      startdraft: function (el) { var ym = el.dataset.m; state.started = ym; setBlock(ym, 'draft').then(function (r) { H.render(); H.toast(T('{month} is now a draft. Nobody is told until you publish.', { month: blockName(r.months) })); }, refusedToast); },
       monthready: function (el) { var ym = el.dataset.m; setBlock(ym, 'ready').then(function (r) { H.render(); H.toast(T('{month} is marked ready', { month: blockName(r.months) })); }, refusedToast); },
       greenlight: function (el) { greenLightDialog(el.dataset.m); },
       publishgo: function (el) {
@@ -4029,6 +4055,7 @@
         var id = el.dataset.id, from = el.dataset.from, gone = stopFrom(id, from);
         H.closeModal();
         removeServices(gone).then(function () {
+          markEnded(id, from);
           S.audit('Stopped ' + Serving.slotLabel(id, S.settings()) + ' services from ' + from + ': removed ' + gone.length + ' (with their rosters)', 'services');
           H.render(); H.toast(TN('{n} service removed', '{n} services removed', gone.length));
         }, function (e) { H.render(); refusedToast(e); });
@@ -4210,10 +4237,10 @@
         // Upcoming service days in the next 3 months, one tick box per day (several services on one day = one box)
         var days = [], start = el && el.dataset && el.dataset.from || H.today(), end = el && el.dataset && el.dataset.to || LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(H.today()), 92));
         upcoming().forEach(function (sv) { if (sv.date >= start && sv.date <= end && days.indexOf(sv.date) < 0) days.push(sv.date); });
-        var awHead = manager() ? T('Add away dates') : T('Add days away');
-        H.modal(H.dialogHead(awHead, T('Tick the days you can’t serve. For a longer time away, such as a holiday, add the dates. You won’t be put on the roster on those days.')) + '<div class="dlg-body">' +
+        var awHead = T('Add days away');
+        H.modal(H.dialogHead(awHead, awLead(false)) + '<div class="dlg-body">' +
           (manager() ? '<label class="field req">' + T('Who') + '<select class="findable" id="aw-p">' + people.map(function (p) { return '<option value="' + p.id + '"' + (p.id === me.id ? ' selected' : '') + '>' + esc(H.name(p)) + '</option>'; }).join('') + '</select></label>' : '<input type="hidden" id="aw-p" value="' + me.id + '">') +
-          '<div id="aw-once">' + (days.length ? '<fieldset class="field" style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:6px">' + T('Days you can’t serve') + '</legend><div class="aw-days">' +
+          '<div id="aw-once">' + (days.length ? '<fieldset class="field" style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:6px">' + awLegend(false) + '</legend><div class="aw-days">' +
             days.map(function (d) { return '<label class="check aw-day"><input type="checkbox" class="aw-d" value="' + d + '"><span>' + esc(H.fmt(d, LeaveCore.parse(d).getFullYear() !== new Date().getFullYear())) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
           '<p style="margin:4px 0 6px"><b>' + T('Longer time away') + '</b> <small class="muted">' + T('(e.g. a holiday)') + '</small></p><div id="aw-ranges"></div>' +
           '<button class="btn small" type="button" data-act="rosters:awayrange">' + H.icon(H.ICON.plus, 16) + T('Add dates') + '</button></div>' +
@@ -4224,7 +4251,12 @@
         awSlotRow();
         markRostered();
         var body = document.querySelector('#aw-once').parentNode; body.addEventListener('input', awSay); body.addEventListener('change', awSay);
-        var whoBox = document.getElementById('aw-p'); if (whoBox.tagName === 'SELECT') whoBox.addEventListener('change', function () { awSlotRow(); markRostered(); awSay(); });
+        var whoBox = document.getElementById('aw-p'); if (whoBox.tagName === 'SELECT') whoBox.addEventListener('change', function () {
+          var other = whoBox.value !== me.id, lead = document.querySelector('#modal .dlg-h p'), legend = document.querySelector('#aw-once legend');   // never “you” about someone else
+          if (lead) lead.textContent = awLead(other);
+          if (legend) legend.textContent = awLegend(other);
+          awSlotRow(); markRostered(); awSay();
+        });
       },
       awopt: function (el) {
         var k = el.dataset.k;

@@ -1,0 +1,20 @@
+{
+  "date": "2027-01-01",
+  "who": [
+    "admin",
+    "rosters",
+    "pastor"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Rosters",
+    "Add services"
+  ],
+  "text": {
+    "en": "<b>Rosters</b> now says which service is short of dates, and <b>Add services</b> opens with it chosen.",
+    "af": "<b>Roosters</b> sê nou watter diens se datums opraak, en <b>Voeg dienste by</b> maak oop met daardie diens gekies.",
+    "zu": "<b>Uhlelo lokusebenza</b> manje ithi iyiphi inkonzo eshoda ngezinsuku, futhi <b>Engeza izinkonzo</b> ivuleka leyo nkonzo isikhethiwe.",
+    "xh": "<b>Uludwe lomsebenzi</b> ngoku ithi yeyiphi inkonzo eshota ngemihla, kwaye <b>Yongeza iinkonzo</b> ivuleka loo nkonzo sele ikhethiwe.",
+    "st": "<b>Manane a tshebeletso</b> e se e bolela hore ke tshebeletso efe e haellwang ke matsatsi, mme <b>Kenya ditshebeletso</b> e buleha e se e kgethilwe."
+  }
+}

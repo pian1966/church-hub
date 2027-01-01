@@ -483,12 +483,12 @@
   function pickRows() {
     var p = picking; if (!p) return '';
     if (!S.songsReady()) return '<p class="empty">' + (answered === false ? T('The songs could not be loaded. Open this page once with a connection.') : T('Loading…')) + '</p>';
-    var use = Sg.use(S.list('services'), H.today()), who = p.item.who ? personName(p.item.who) : '';
+    var use = Sg.use(S.list('services'), H.today()), lead = Order.firstWho(p.item), who = lead ? personName(lead) : '';
     var songs = S.songs();
     if (!songs.length) return '<p class="empty">' + T('No songs in the library yet.') + '</p>';
     var list = songs.filter(function (s) { return !p.q || found(haystack(s), p.q); });
     return list.length ? list.map(function (s) {
-      var own = who && s.keys && s.keys[p.item.who], k = Sg.keyFor(s, p.item.who);
+      var own = who && s.keys && s.keys[lead], k = Sg.keyFor(s, lead);
       var key = own ? T('{name} sings it in {key}', { name: who, key: k }) : k ? T('Key: {key}', { key: k }) : '';
       return '<button type="button" class="item sg-pick" data-act="order:song-pick" data-id="' + esc(s.id) + '"><span class="grow"><b>' + esc(titleOf(s)) + '</b><small>' + esc([key, usedText(use[s.id])].filter(Boolean).join(' · ')) + '</small></span></button>';
     }).join('') : '<p class="empty">' + T('No song matches that.') + '</p>';
@@ -635,7 +635,7 @@
     'song-back': function () { var p = picking; picking = null; if (p) p.done({}); else H.closeModal(); },
     'song-pick': function (el) {
       var p = picking, s = songById(el.dataset.id); if (!p || !s) return;
-      picking = null; p.done({ song: s.id, key: Sg.keyFor(s, p.item.who), t: s.t || p.item.t });
+      picking = null; p.done({ song: s.id, key: Sg.keyFor(s, Order.firstWho(p.item)), t: s.t || p.item.t });
     },
     'song-csv': function () { var d = reportData(); csvFile('ccli-report-' + d.from + '-to-' + d.to, d.table); },
     'song-print': function () { var d = reportData(); printSheet(T('CCLI report'), H.fmt(d.from, true) + ' – ' + H.fmt(d.to, true) + (ccliSet().licence ? ' · CCLI # ' + ccliSet().licence : ''), tableHtml(d.table)); },

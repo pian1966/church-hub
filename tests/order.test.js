@@ -143,5 +143,52 @@ console.log('Who has the button “I’ve practised it”');
   ok(!O.mayTick(null, item, svc) && !O.mayTick(turn, null, svc) && !O.mayTick(turn, item, null), 'nothing given: no button, no error');
 }
 
+console.log('Several people on one item (also)');
+{
+  const two = O.clean([{ id: 'r', k: 'reading', pos: 'read', also: [{ who: 'p02' }, { name: ' Bishop ' }, { pos: 'read' }, { who: 'p02' }, { pos: 'x', who: 'w', name: 'n' }, { who: 'w2', name: 'n' }, {}, null, 'x', ['y']] }])[0];
+  ok(two.pos === 'read' && same(two.also, [{ who: 'p02' }, { name: 'Bishop' }, { pos: 'x' }, { who: 'w2' }]), 'each further one is exactly a position, a person or a name; doubles and empty ones are dropped');
+  ok(!('also' in O.clean([{ pos: 'p', also: [] }])[0]) && !('also' in O.clean([{ pos: 'p', also: [{ pos: 'p' }] }])[0]) && !('also' in O.clean([{ pos: 'p', also: 'q' }])[0]), 'no box when there is nobody else');
+  const up = O.clean([{ id: 'r', also: [{ who: 'p02' }, { pos: 'q' }] }])[0];
+  ok(up.who === 'p02' && same(up.also, [{ pos: 'q' }]) && !('pos' in up), 'the first taken away: the next moves up');
+  ok(O.clean([{ pos: 'p0', also: Array.from({ length: 20 }, (_, i) => ({ who: 'w' + i })) }])[0].also.length === 11, 'at most 12 in all');
+  ok(same(O.clean([two]), [two]), 'cleaning twice changes nothing');
+  ok(same(O.leaders(two), [{ pos: 'read' }, { who: 'p02' }, { name: 'Bishop' }, { pos: 'x' }, { who: 'w2' }]) && same(O.leaders({ who: 'a' }), [{ who: 'a' }]) && same(O.leaders({}), []) && same(O.leaders(null), []), 'leaders() gives them all, the first first');
+
+  const plan = [{ id: 'a', k: 'offering', pos: 'stew', also: [{ pos: 'more' }] }, { id: 'b', k: 'other', who: 'p01', also: [{ who: 'p02' }] }, { id: 'c', k: 'reading', who: 'p09', also: [{ pos: 'read' }] }];
+  const turn = { serviceId: 'svc', positionId: 'more', personId: 'p05', status: 'accepted' };
+  const m = (t, who) => O.mine(plan, t, who, 'svc').map(x => x.id).join();
+  ok(m([turn], 'p05') === 'a' && m([], 'p02') === 'b' && m([Object.assign({}, turn, { positionId: 'read' })], 'p05') === 'c' && m([], 'p09') === 'c' && m([Object.assign({}, turn, { status: 'declined' })], 'p05') === '', 'mine: also the further positions and people');
+  const fa = O.forAll({ order: plan.concat({ id: 't', k: 'other', who: 'p01', also: [{ who: 'p03' }], team: true, note: 'private' }), orderOk: { at: 1 } });
+  ok(fa.length === 3 && same(fa[0].also, [{ pos: 'more' }]) && !JSON.stringify(fa).match(/p03|private/), 'forAll keeps them, and still nothing of a team item or a note');
+  const re = O.reuse([{ id: 'a', k: 'offering', pos: 'stew', also: [{ who: 'p01' }, { pos: 'more' }, { name: 'Joe' }] }, { id: 'b', k: 'other', who: 'p01', also: [{ pos: 'read' }] }, { id: 'c', k: 'other', who: 'p01', also: [{ who: 'p02' }] }]);
+  ok(re[0].pos === 'stew' && same(re[0].also, [{ pos: 'more' }]) && re[1].pos === 'read' && !re[1].who && !re[1].also && !re[2].who && !re[2].also, 'reuse keeps the positions and drops people and visitors');
+
+  const one = [{ id: 'r', k: 'reading', pos: 'read' }], more = [{ id: 'r', k: 'reading', pos: 'read', also: [{ who: 'p02' }, { name: 'Joe' }] }];
+  const j = O.diff(one, more), l = O.diff(more, one);
+  ok(same(j.map(x => x.c + ' ' + x.b), ['joined who:p02', 'joined name:Joe']) && same(l.map(x => x.c + ' ' + x.a), ['left who:p02', 'left name:Joe']), 'one entry for each one added or taken off');
+  const who = (k, id) => k === 'who' && id === 'p02' ? 'Ann' : k === 'pos' ? 'Thandi, John' : '';
+  ok(O.words(j[0], more, who) === 'Ann was added to Reading' && O.words(j[1], more) === 'Joe was added to Reading' && O.words(l[0], one, who) === 'Ann was taken off Reading', 'in words');
+  ok(O.words(j[0], more) === 'Someone was added to Reading' && O.words(l[0], one) === 'Someone was taken off Reading', 'still readable without the name');
+  const swap = O.diff(more, [{ id: 'r', k: 'reading', pos: 'read', also: [{ who: 'p03' }, { name: 'Joe' }] }]);
+  ok(same(swap.map(x => x.c), ['left', 'joined']), 'one of several changed: one taken off, one added');
+  ok(O.diff(more, [{ id: 'r', k: 'reading', who: 'p02', also: [{ pos: 'read' }, { name: 'Joe' }] }]).length === 0, 'the same ones in another order: no change');
+  ok(O.diff([{ id: 'r', who: 'p01' }], [{ id: 'r', who: 'p02' }])[0].c === 'who' && O.diff(one, [{ id: 'r', k: 'reading' }])[0].c === 'who', 'one person for one person stays “who”, as before');
+  ok(O.words({ id: 'r', c: 'who', a: 'pos:read', b: 'who:p02' }, more, who) === 'Ann now leads Reading', 'an old entry still reads');
+
+  const svc = { id: 'svc', order: [{ id: 'r', k: 'reading', who: 'p09', also: [{ pos: 'read' }], ref: 'Ruth 1' }], orderOk: { at: 1 } };
+  const t1 = { serviceId: 'svc', positionId: 'read', personId: 'p05', status: 'accepted' }, t2 = { serviceId: 'svc', positionId: 'read', personId: 'p06', status: 'accepted' };
+  const it = svc.order[0];
+  ok(O.mayTick(t1, it, svc) && O.mayTick(t2, it, svc), 'both readers of a position have the button, also when it is not the first one named');
+  const done = Object.assign({}, t1, { practised: O.ticked(t1, it, svc.order, true) });
+  ok(O.practised(done, it) && !O.practised(t2, it), 'each ticks for themselves');
+  const two2 = [it, { id: 'r2', k: 'reading', pos: 'read', ref: 'Ps 1' }];
+  const b1 = Object.assign({}, done, { practised: O.ticked(done, two2[1], two2, true) });
+  ok(O.practised(b1, two2[0]) && O.practised(b1, two2[1]), 'and keeps the tick of a reading where the position is a further one');
+
+  const del = O.without([{ id: 'a', k: 'other', t: '', m: 0, who: 'p01', also: [{ pos: 'q' }, { who: 'p02' }] }, { id: 'b', pos: 'x', also: [{ who: 'p01' }], extra: 1 }, { id: 'c', who: 'p01' }, { id: 'd', who: 'p09' }], 'p01');
+  ok(!JSON.stringify(del).includes('p01') && del[0].pos === 'q' && same(del[0].also, [{ who: 'p02' }]) && del[1].extra === 1 && !del[1].also && same(del[2], { id: 'c' }) && same(del[3], { id: 'd', who: 'p09' }), 'a deleted person is taken out of also too, and the next moves up');
+  ok(O.firstWho({ pos: 'a', also: [{ name: 'n' }, { who: 'p03' }, { who: 'p04' }] }) === 'p03' && O.firstWho({ pos: 'a' }) === '', 'the first person named');
+}
+
 if (fails) { console.log('\n' + fails + ' order-of-service test(s) FAILED'); process.exit(1); }
 console.log('\nAll order-of-service tests passed');

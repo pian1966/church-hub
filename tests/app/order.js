@@ -394,6 +394,57 @@ module.exports = async function (ctx) {
   turn = (await s.docsNow())['assignments/kRead'];
   check(turn.practised === 'Luke 2:1-14 ~p14' && turn.updatedBy === 'p01', '…and a department’s leader their own, which leaves who made the roster as it was');
   await finish(s);
+  /* ---------- several people on one item ---------- */
+  s = await session('thandi.mokoena@example.com', JSON.parse(JSON.stringify(sent)));
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  await edit(s, 'Welcome');
+  check(!!(await s.page.$('#modal #od-pos')) && !(await s.page.$('#modal .od-leads')), 'one to lead: the window is as it was, with Add another under it');
+  await s.page.click('#modal .od-more');
+  check((await s.page.$$('#modal .od-leads li')).length === 1 && !(await s.page.$('#od-lead [data-v="none"]')) && /Add another/.test(await s.page.textContent('#od-whobox')), 'Add another: the one chosen is listed, with the same choices again');
+  await s.page.click('#od-lead [data-v="who"]'); await s.page.selectOption('#od-who', 'p02');
+  await s.page.waitForFunction(() => document.querySelectorAll('#modal .od-leads li').length === 2);
+  check(await s.page.inputValue('#od-who') === '', 'a person chosen is added at once, and the list is ready for the next');
+  await s.page.click('#od-lead [data-v="name"]'); await s.page.fill('#od-name', 'Bishop Joe'); await s.page.click('#od-whobox [data-act="order:another"]');
+  check((await s.page.$$('#modal .od-leads li')).length === 3, 'a visitor too');
+  await s.page.click('#modal .od-leads li:nth-child(2) [data-act="order:unlead"]');
+  check((await s.page.$$('#modal .od-leads li')).length === 2 && !/Thandi/.test(await s.page.textContent('#modal .od-leads')), 'each one chosen has an X');
+  await done(s);
+  check(/Bishop Joe/.test(await row(s, 'Welcome').locator('.od-who').textContent()), 'the plan names them all');
+  await act(s, 'save'); await s.page.waitForSelector('[data-act="order:tell"]');
+  check(/Bishop Joe was added to Welcome/.test(await s.page.textContent('#modal')), 'Save says who was added');
+  await act(s, 'tell'); await s.settle();
+  x = await svc(s);
+  let wel = x.order.find(i => i.k === 'welcome');
+  check(wel.pos === 'door' && JSON.stringify(wel.also) === '[{"name":"Bishop Joe"}]' && x.orderLog[0].c === 'joined', 'both are kept, and the change');
+  await edit(s, 'Welcome'); await s.page.click('#modal .od-leads li:nth-child(2) [data-act="order:unlead"]'); await done(s);
+  await act(s, 'save'); await s.page.waitForSelector('[data-act="order:tell"]');
+  check(/Bishop Joe was taken off Welcome/.test(await s.page.textContent('#modal')), '…and who was taken off');
+  await act(s, 'tell'); await s.settle();
+  x = await svc(s); wel = x.order.find(i => i.k === 'welcome');
+  check(wel.pos === 'door' && !wel.also && (await s.page.$$('.od-log li')).length === 1 && /was taken off/.test(await s.page.textContent('.od-log')), 'the log keeps the newest word on each');
+  await finish(s);
+
+  // Two readers, one of them a further one on the item: each ticks for themselves
+  const two = JSON.parse(JSON.stringify(sent)), reading = two['services/' + ID].order.find(i => i.k === 'reading');
+  reading.who = 'p02'; reading.also = [{ pos: 'read' }]; reading.ref = 'Luke 2:1-14';
+  two['assignments/kRead'] = { serviceId: ID, positionId: 'read', personId: 'p14', status: 'accepted', source: 'manual' };
+  two['assignments/kRead2'] = { serviceId: ID, positionId: 'read', personId: 'p17', status: 'accepted', source: 'manual' };
+  for (const [who, doc] of [['tim.jacobs@example.com', 'kRead'], ['megan.smith@example.com', 'kRead2']]) {
+    s = await session(who, JSON.parse(JSON.stringify(two)));
+    await s.go('order/' + ID); await s.page.waitForSelector('.od-tick');
+    check((await s.page.$$('.od-tick')).length === 1 && /Your part/.test(await row(s, 'Reading').textContent()), 'a second reader has the button too (' + doc + ')');
+    await s.page.click('.od-tick'); await s.settle();
+    const turn = (await s.docsNow())['assignments/' + doc];
+    check(/^Luke 2:1-14 ~/.test(turn.practised || ''), '…and it is ticked on their own place (' + doc + ')');
+    two['assignments/' + doc].practised = turn.practised;
+    await finish(s);
+  }
+  s = await session('thandi.mokoena@example.com', two);
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-done');
+  t = await s.page.textContent('.od-done');
+  check(/Practised: /.test(t) && /Tim/.test(t) && /Megan/.test(t), 'the planner sees that both have practised');
+  await finish(s);
+
   /* ---------- where songs are kept (js/store.js songsOpen, songSave…; the screens come next): the reads, the device's copy, one song at a time ---------- */
   console.log('The song library’s data:');
   const DAY = 864e5, sec = back => ({ seconds: Math.floor((Date.now() - back) / 1000) });

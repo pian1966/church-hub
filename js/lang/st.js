@@ -8052,6 +8052,11 @@ I18n.add('st', {
     "A position": "Boemo",   // needs a fluent speaker
     "A person": "Motho",   // needs a fluent speaker
     "A visitor": "Moeti",   // needs a fluent speaker
+    "Add this name": "Eketsa lebitso lena",   // needs a fluent speaker
+    "{name} was added to {item}": "{item}: ho ekeditswe {name}",   // needs a fluent speaker
+    "{name} was taken off {item}": "{item}: ho tlositswe {name}",   // needs a fluent speaker
+    "Someone was added to {item}": "{item}: ho ekeditswe motho e mong",   // needs a fluent speaker
+    "Someone was taken off {item}": "{item}: ho tlositswe motho e mong",   // needs a fluent speaker
     "Everyone serving can read this. Nothing private here.": "Bohle ba sebeletsang ba ka bala sena. Ha ho letho la sephiri mona.",   // needs a fluent speaker
     "Item": "Ntho",   // needs a fluent speaker
     "See the plan": "Bona moralo",   // needs a fluent speaker

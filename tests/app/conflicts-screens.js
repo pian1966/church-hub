@@ -86,7 +86,14 @@ module.exports = async function (ctx) {
   await finishQuiet(s);
 
   /* ---------- 27: Me → Serving ---------- */
-  s = await session('tim.jacobs@example.com', base()); await s.go('me/serve'); await s.settle();
+  // The promise is made only while the church's switch is on: with it off, Suggest does not keep it
+  for (const email of ['tim.jacobs@example.com', 'ruan.botha@example.com']) {
+    s = await session(email, base()); await s.go('me/serve'); await s.settle(); await s.page.click('#me-more > summary');
+    check(!!(await s.page.$('.cf-by')) && !(await s.page.$('#cf-many')) && !/only ever scheduled at one service a day|As staff you may be scheduled/.test(await s.page.textContent('main')), '27 the church’s switch is off: nothing about one service a day (' + email.split('.')[0] + ')');
+    await finishQuiet(s);
+  }
+  const dayRule = d => { d['settings/church'].rosterDouble = true; };
+  s = await session('tim.jacobs@example.com', base(dayRule)); await s.go('me/serve'); await s.settle();
   await s.page.click('#me-more > summary');   // By service and the switches are under More options
   check(!!(await s.page.$('.cf-by')) && (await s.page.$$('.cf-by .cf-svc')).length >= 1 && /Sound desk/.test(await s.page.textContent('.cf-by')), '27 Me → Serving: By service lists the services with the positions in them');
   check(!!(await s.page.$('#cf-many')) && !(await s.page.$eval('#cf-many', e => e.checked)) && /Off: you are only ever scheduled at one service a day/.test(await s.page.textContent('.cf-me')), '27 the switch “happy to serve at more than one service on the same day” is off, with its line');
@@ -94,7 +101,7 @@ module.exports = async function (ctx) {
   check(docs['people/p14'].serveMany === true, '27 turning it on saves the person’s own yes');
   check(!(await s.page.$('[data-act="rosters:cftakeoff"]')), '27 a volunteer not listed as happy to cover sees no Take me off');
   await finishQuiet(s);
-  s = await session('ruan.botha@example.com', base()); await s.go('me/serve'); await s.settle();
+  s = await session('ruan.botha@example.com', base(dayRule)); await s.go('me/serve'); await s.settle();
   const ruan = await s.page.evaluate(() => ({ staff: Store.staffIds().includes(Store.me ? Store.me().id : 'p08') }));
   check(!(await s.page.$('#cf-many')) && /As staff you may be scheduled at each service you chose/.test(await s.page.textContent('main')), '27 staff do not see the switch: one line instead' + (ruan.staff ? '' : ' (not on staff list)'));
   await finishQuiet(s);
@@ -197,6 +204,24 @@ module.exports = async function (ctx) {
     }
     await finishQuiet(r.t);
   }
+  // The month named is the one the reason lies in: serving in January, on two conflicting positions in February only
+  const febSeed = d => {
+    overSeed(d); d['services/csF'] = { date: '2031-02-02', time: '10:00', slot: '10:00', name: '10am service' };
+    d['assignments/oS'].serviceId = 'csF'; d['assignments/oP'].serviceId = 'csF';
+    d['assignments/oJ'] = { serviceId: 'csA', positionId: 'sound', personId: 'p20', status: 'accepted', source: 'manual' };
+  };
+  for (const email of ['linda.pillay@example.com', 'tim.jacobs@example.com']) {
+    const r = await todo(email, febSeed);
+    check(/1 person may be overcommitted on the February 2031 roster/.test(r.txt) && !/overcommitted on the January/.test(r.txt), '31 To do names the month the reason lies in, February, not the first month they serve in (' + email.split('.')[0] + ')');
+    await finishQuiet(r.t);
+  }
+  // Please check: a date as people read it
+  s = await session('linda.pillay@example.com', base(d => {
+    ['csA', 'csB'].forEach((sv, i) => { d['assignments/dd' + i] = { serviceId: sv, positionId: 'door', personId: 'p20', status: 'accepted', source: 'manual' }; });
+  })); await jan(s);
+  const please = (await s.page.textContent('.ro-line[data-line="check"]')).replace(/\s+/g, ' ');
+  check(/is at more than one service on Sun 5 Jan 2031 and/.test(please) && !/\d{4}-\d\d-\d\d/.test(please), 'Please check has no raw date (' + please.slice(0, 160) + ')');
+  await finishQuiet(s);
   for (const email of ['kavi.govender@example.com', 'ayanda.nkosi@example.com']) {
     const r = await todo(email, overSeed);
     check(!/overcommitted/.test(r.txt), '31 To do: a volunteer (' + email.split('.')[0] + ') sees no overcommitted line');

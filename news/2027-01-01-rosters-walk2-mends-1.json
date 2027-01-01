@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["admin", "rosters", "deptlead"],
+  "app": "rosters",
+  "btn": [],
+  "text": {
+    "en": "When people may be overcommitted, Home now names the month in which they are asked too much, not just the first month they serve in.",
+    "af": "Wanneer mense dalk oorlaai is, noem Tuis nou die maand waarin te veel van hulle gevra word, nie net die eerste maand waarin hulle dien nie.",
+    "zu": "Uma abantu kungenzeka ukuthi banemisebenzi eminingi kakhulu, Ekhaya manje lisho inyanga abacelwa kakhulu kuyo, hhayi nje inyanga yokuqala abakhonza ngayo.",
+    "xh": "Xa abantu besenokuba nemisebenzi emininzi kakhulu, Ekhaya ngoku lixela inyanga abacelwa kakhulu kuyo, hayi nje inyanga yokuqala abakhonza ngayo.",
+    "st": "Ha batho ba ka ba le mesebetsi e mengata haholo, Hae jwale e bolela kgwedi eo ho eona ba kopuwang haholo, e seng feela kgwedi ya pele eo ba sebeletsang ho yona."
+  }
+}

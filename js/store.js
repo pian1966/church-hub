@@ -172,8 +172,24 @@ var Store = (function () {
     if (KIND[c]) return list(c).filter(function (x) { return x.id === id; })[0] || null;   // care / life groups: small lists, split by kind
     if (c === 'groups') return groupNow(id);
     if (c === 'apart' && !rosterOffice()) return null;
+    if (c === 'teamPools' && !LIVE) return held(c, id) || demoPool(id);   // a list that was stored is still kept in step, and emptied of someone deleted, by syncPools
     if (/^(mail(Out|To|Roll)|songs)$/.test(c)) return list(c).filter(function (x) { return x.id === id; })[0] || null;
     return held(c, id);
+  }
+  /** The demo only: a department's list as the church office's app keeps it in a real church (js/mod-rosters.js syncPools), worked out whenever something
+   *  changed, for the church office, the Rector and that department's leaders (firestore.rules teamPools). No app is there to keep it in the demo. */
+  var pools = { rev: -1 };
+  function demoPool(id) {
+    var t = held('teams', id), ids = previewRole ? [] : myIds();
+    if (!t || t.rosteredBy !== 'leaders' || !(t.leaderIds || []).length) return null;
+    if (!rosterOffice() && !Access.leadsTeam(t, ids) && !(ids.length && Access.seesVolunteers(db.settings, user.appRole, user.id))) return null;
+    if (pools.rev !== rev) pools = { rev: rev };
+    if (!pools[id]) {
+      var short = function (p) { var l = (p.lastName || '').trim(); return ((p.preferredName || p.firstName || '').trim() + (l ? ' ' + l.charAt(0) + '.' : '')).trim(); };
+      pools[id] = Object.assign({ id: id }, RosterCore.teamPool({ people: all('people'), positions: all('positions'), skills: all('skills'), blockouts: all('blockouts'), groups: all('groups'), staffIds: staffIds(),
+        leave: ((db.leave || {}).requests || []).filter(function (r) { return r.status === 'Approved'; }).map(function (r) { return { personId: r.staffId, from: r.start, to: r.end }; }) }, id, RosterCore.churchDay(Date.now()), short));
+    }
+    return pools[id];
   }
   /** One record this device holds, whoever is asking. */
   function held(c, id) {

@@ -635,7 +635,7 @@
   }
   /** A line from RosterCore.check about a team: its date (yyyy-mm-dd) in the way the app shows dates. */
   function checkText(p) {
-    var sv = p && p.lineupId && S.get('services', p.serviceId);
+    var sv = p && p.serviceId && S.get('services', p.serviceId);
     return sv && p.text ? String(p.text).replace(sv.date, H.fmt(sv.date, true)) : (p && p.text) || '';
   }
   /** "In Band A": the teams a person has a seat in for a position (RosterCore.candidates carries their ids). '' for none. */

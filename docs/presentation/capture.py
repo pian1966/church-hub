@@ -17,7 +17,7 @@ BASE = 'http://localhost:8765/?demo'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img')
 TMP = tempfile.mkdtemp(prefix='ch-capture-')
 HIDE = ".demo{display:none!important} #jump{display:none!important} .toast,#toast{display:none!important}"
-HIDE_JS = "document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '" + HIDE + "'; document.head.appendChild(s); })"
+HIDE_JS = "document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '" + HIDE + "'; document.head.appendChild(s); }); window.HUB_NO_SEASONS = true;"   # out of season: a talk is given at any time of the year
 
 
 def sign_in(pg, who):
@@ -31,9 +31,10 @@ def go(pg, route, wait=900):
 
 
 def fill_roster(pg):
-    """Fill the gaps and keep them: volunteers are asked in Messages (so a member has something to accept)."""
+    """Fill the gaps, keep them and send the updates: volunteers are asked in Messages (so a member has something to accept)."""
     go(pg, 'rosters'); pg.click('[data-act="rosters:autofill"]'); pg.wait_for_timeout(700)
-    pg.click('[data-act="rosters:keep"]'); pg.wait_for_timeout(1200)
+    pg.click('[data-act="rosters:keep"]'); pg.wait_for_selector('[data-act="rosters:sendupdates"]'); pg.click('[data-act="rosters:sendupdates"]'); pg.wait_for_timeout(1500)
+    if pg.is_visible('#modal [data-act="hub:close"]'): pg.click('#modal [data-act="hub:close"]')   # how many were told
 
 
 def be(pg, who, route):

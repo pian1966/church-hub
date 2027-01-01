@@ -250,7 +250,7 @@
       '.bro-eye:hover{opacity:1}.pn.bro-over{outline:4px solid #D92D20;outline-offset:-4px}' +
       '@media print{.bro-eye{display:none}.bro-off{display:none!important}[data-bk]{outline:none!important}.pn.bro-over{outline:none}}' : '');
     if (bro.edit && Store.isAdmin()) broEditable(doc, who, lang);
-    var fit = function () { fr.style.height = Math.max(400, doc.documentElement.scrollHeight) + 'px'; broCheck(doc, stale); };
+    var fit = function () { if (!doc.documentElement) return; fr.style.height = Math.max(400, doc.documentElement.scrollHeight) + 'px'; broCheck(doc, stale); };   // the page may have moved on by then
     fit(); setTimeout(fit, 300); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(fit);
   }
   function broFill(doc) {

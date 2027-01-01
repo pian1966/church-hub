@@ -224,7 +224,7 @@ async function icon(Comp, color, px = 256) {
   {
     const mods = [
       [Lu.LuUsers, 'People', 'Households, consent, name badges, membership applications'],
-      [Lu.LuCalendarCheck, 'Rosters', 'Fills the gaps fairly, keeps families together, never doubles up conflicting positions'],
+      [Lu.LuCalendarCheck, 'Rosters', 'Fills the gaps fairly, keeps families together, avoids conflicts'],
       [Lu.LuMessageCircle, 'Messages', 'Chat-style news and replies, with read ticks'],
       [Lu.LuUsersRound, 'Groups', 'Care Groups, Midweek Groups and leadership'],
       [Lu.LuPlane, 'Staff leave', 'Allowances, approvals, public holidays'],
@@ -275,7 +275,7 @@ async function icon(Comp, color, px = 256) {
     { text: 'Communion roles only on communion Sundays – and nobody on two jobs that conflict', options: { bullet: true, breakLine: true } },
     { text: 'Draft the month first – nobody hears until you publish', options: { bullet: true, breakLine: true } },
     { text: 'Print or download it – cancelled services stay marked', options: { bullet: true } }
-  ], { x: 0.6, y: 1.6, w: 3.2, h: 4.8, fontSize: 16, paraSpaceAfter: 10 });
+  ], { x: 0.6, y: 1.6, w: 3.2, h: 5.1, fontSize: 15, paraSpaceAfter: 7 });
   s.addNotes('[Clip plays] Fill the gaps for me. Church & Trellis suggests who serves where, shares the turns fairly, keeps families together, offers a team – a band, say, that always serves together – first (two teams in a department take turns by themselves, and one tap puts a team on a Sunday), skips people who are away (when a roster is due, it opens by itself as a draft nobody else sees, and a department leader taps Ask my department on Home and the department is asked whether they’ll be away), and only asks for communion roles when there is communion. Positions one person can’t do at the same service, such as Tea duty and Drums, are set once as conflicts: Fill the gaps never breaks one for a volunteer, and adding someone by hand to both asks for an Okay first. Keep the suggestions, and they stay a draft – nobody sees them or is asked – until you check the month and publish it; each person then gets one message. A department can also be rostered by its own leaders, who see only their own department. For the noticeboard, anyone can print or download the roster as a PDF – a month up to a year, portrait or landscape, every Sunday across the top in each service’s colours, and a Sunday with no service – or a cancelled one – stays as a narrow column that says so instead of disappearing.');
 
   // ========== 12. Volunteers reply (clip) ==========
@@ -291,7 +291,7 @@ async function icon(Comp, color, px = 256) {
       { text: 'See who’s serving with you that Sunday', options: { bullet: true } }
     ], { x: 0.6, y: 2.5, w: 4.8, h: 3.5, fontSize: 17, color: HEX.ink, paraSpaceAfter: 12 });
   }
-  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept – it also waits at the top of their own Me page, with one tap to say yes to the whole month. If they can’t make it, the department’s own setting decides what happens: tell their leader, ask the next free person one at a time (each has 24 hours to answer, or 6 hours when the turn is within 3 days, and the church office can stop it), or ask everyone in the position (the first yes takes the turn). Under the turn, the church office sees who has been asked so far. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied. And anyone who would like to help opens Serve, sees each role and who leads it, and offers to join. Once the church office switches reminders on, each person is reminded counting back from their service – in Messages always, and by email or, with no email address and their agreement, SMS – and chooses how on their Me page. Phones can also buzz for it, if the church switches that on, and two people in the same position can swap dates between themselves.');
+  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Yes – it also waits at the top of their own Me page, with one tap to say yes to the whole month. If they can’t make it, the department’s own setting decides what happens: tell their leader, ask the next free person one at a time (each has 24 hours to answer, or 6 hours when the turn is within 3 days, and the church office can stop it), or ask everyone in the position (the first yes takes the turn). Under the turn, the church office sees who has been asked so far. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied. And anyone who would like to help opens Serve, sees each role and who leads it, and offers to join. Once the church office switches reminders on, each person is reminded counting back from their service – in Messages always, and by email or, with no email address and their agreement, SMS – and chooses how on their Me page. Phones can also buzz for it, if the church switches that on, and two people in the same position can swap dates between themselves.');
 
   // ========== 13. Members help themselves ==========
   s = content('What it does', 'Members help themselves', true);

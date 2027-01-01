@@ -1469,16 +1469,21 @@ details.unfold > :not(summary) { animation: unfold .26s var(--ease-out) both; }
 }
 
 /* Holy Communion: the chip under each date in the roster, the panel under Rosters → Services */
-.comm-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 9px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.comm-chip.on { border: 1px solid #C2414F; background: #FBE6E8; color: #8A1D2C; }
+/* 36px to tap, 23px to look at and to lay out: the pill is drawn inside (::before) and the margins give the rest back */
+.comm-chip { position: relative; z-index: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin: -.65px 0 -6.65px; padding: 2px 9px; border: 1px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.comm-chip::before { content: ""; position: absolute; inset: 5.65px -1px; z-index: -1; border: 1px dashed var(--line); border-radius: var(--r-full); }
+.comm-chip.on { color: #8A1D2C; }
+.comm-chip.on::before { border: 1px solid #C2414F; background: #FBE6E8; }
 .comm-chip[disabled] { cursor: default; }
-.comm-chip:not([disabled]):hover { border-color: #C2414F; }
+.comm-chip:not([disabled]):hover::before { border-color: #C2414F; }
+.matrix .row-menu .act-ic { width: 36px; height: 36px; min-height: 36px; margin: -1px; }
 .comm-panel h2 { display: flex; align-items: center; gap: 8px; }
 .comm-next { margin: 12px 0 0; font-weight: 600; color: var(--svc-ink, var(--ink)); }
 .comm-roles { margin-top: 10px; }
 .comm-roles summary { min-height: 40px; padding: 10px 0; box-sizing: border-box; cursor: pointer; color: var(--muted); font-size: 13.5px; }
 .comm-mark { display: inline-flex; color: #C2414F; margin-left: 2px; }
-html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border-color: #C2414F; }
+html[data-mode=dark] .comm-chip.on { color: #F4B9C0; }
+html[data-mode=dark] .comm-chip.on::before { background: #4A1F26; border-color: #C2414F; }
 
 /* ---------- Subscription: a coffee a month, and the prayer circle (js/mod-support.js) ---------- */
 .sp-tabs { margin-bottom: 20px; }

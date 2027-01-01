@@ -22,7 +22,7 @@ To ask for someone who has not offered, tap **Ask for someone to join**. The chu
 
 ## Mark it ready
 
-When you have finished, tap **Mark my department ready**, also if the church office has already marked the roster ready. The church office publishes. Volunteers are told only then.
+When you have finished, tap **Mark my department ready**, also if the church office has already marked the roster ready. If your church makes rosters for several months at a time, the button names all the months, and one tap marks them all. The church office publishes. Volunteers are told only then.
 
 ## People who ask to join
 

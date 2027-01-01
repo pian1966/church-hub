@@ -183,6 +183,14 @@ module.exports = async function (ctx) {
   s = await open(CLARE, paged(church())); await wait(s, () => Store.rosterOnPages()); const off2 = await ev(s, () => { window.__fake.beforePages = true; const a = Store.list('assignments').find(x => x.teamId === 'welcome' && x.state === 'published' && x.status !== 'declined' && Store.get('services', x.serviceId).date > Hub.today() && x.personId !== 'p15'); Store.remove('assignments', a.id); return a.id; }); await s.settle(); docs = await s.docsNow();
   check(!docs['assignments/' + off2] && !!lineIn(docs, off2) && !(await ev(s, id => Store.get('assignments', id), off2)), 'a page that may not be changed never stops a deletion; the person doesn’t come back on the leader’s screen'); await ev(s, () => { window.__fake.beforePages = false; window.__fake.denied = window.__fake.denied.filter(x => !/rosterPages/.test(x)); }); await finish(s);
 
+  // Home's question about days away (F3, 1 Jan 2027): never for a roster that is out, also where its month has no record – from the pages as from the whole list
+  const nextYm = R.ymAdd(ym0, 1), asking = more => church(d => { Object.assign(d['rosterConfig/main'], { dueDay: 28, promptDays: 28 }); delete d['rosterPeriods/' + nextYm]; if (more) more(d); });
+  const empty = d => list(d, 'assignments').filter(a => a.periodId === nextYm).forEach(a => delete d['assignments/' + a.id]);
+  for (const [what, more, want] of [['people scheduled next month and no record of it', null, ''], ['nobody scheduled and no record', empty, 'welcome']]) for (const on of [false, true]) {
+    s = await open(CLARE, on ? paged(asking(more)) : asking(more)); await wait(s, () => Store.rosterHere());
+    r = await ev(s, () => ({ on: Store.rosterOnPages(), ask: Store.awayPrompts().map(p => p.teamId).join() })); check(r.on === on && r.ask === want, what + ', ' + (on ? 'from the pages' : 'from the whole list') + ': the leader is ' + (want ? 'asked' : 'not asked') + ' about days away'); await finish(s);
+  }
+
   /* ---------- the month's end ---------- */
   const eve = new Date(Date.UTC(+ym0.slice(0, 4), +ym0.slice(5, 7), 0, 21, 30)).toISOString(), next = R.ymAdd(ym0, 1);   // 23:30 on the church's clock, the last day of this month…
   for (const [day, from] of [[eve, ym0], [new Date(+new Date(eve) + 3600e3).toISOString(), next]]) {

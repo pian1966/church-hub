@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters", "Volunteers"],
+  "text": {
+    "en": "On <b>Rosters</b>, the People tab is now <b>Volunteers</b>, and you can drag a position by its dots to move it up or down in its department.",
+    "af": "By <b>Roosters</b> heet die Mense-oortjie nou <b>Vrywilligers</b>, en jy kan ’n posisie aan sy kolletjies sleep om dit in sy departement op of af te skuif.",
+    "zu": "Ku-<b>Uhlelo lokusebenza</b>, ithebhu Abantu manje ithiwa <b>Amavolontiya</b>, futhi ungadonsa isikhundla ngamachashazi aso ukuze usinyuse noma usehlise emnyangweni waso.",
+    "xh": "Ku-<b>Uludwe lomsebenzi</b>, ithebhu Abantu ngoku ibizwa ngokuba <b>Amavolontiya</b>, kwaye unokurhuqa isikhundla ngamachaphaza aso ukuze usinyuse okanye usihlise kwisebe laso.",
+    "st": "Ho <b>Manane a tshebeletso</b>, thebo ya Batho jwale e bitswa <b>Baithaopi</b>, mme o ka hula boemo ka matheba a bona ho bo nyolla kapa ho bo theosa lefapheng la bona."
+  }
+}

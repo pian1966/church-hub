@@ -375,6 +375,30 @@ var Serving = (function () {
     var want = (shown || []).filter(function (id, i) { return list.indexOf(id) >= 0 && shown.indexOf(id) === i; }), k = 0;
     return list.map(function (id) { return want.indexOf(id) >= 0 ? want[k++] : id; }).map(function (id, i) { return { id: id, order: i }; });
   }
+  /* ---------- The order of positions inside a department (positions/{id}.order, set by dragging) ---------- */
+  function posRank(p) { return p && typeof p.order === 'number' ? p.order : Infinity; }
+  /**
+   * The positions with each department's own in the church's order. Only positions of one department ever change places with each
+   * other, so a list of every position keeps its shape. One nobody has moved (a new one too) comes after those that were, as it was.
+   */
+  function orderPositions(positions) {
+    var list = positions || [];
+    if (!list.some(function (p) { return posRank(p) !== Infinity; })) return list;
+    var at = {}, out = list.slice();
+    list.forEach(function (p, i) { (at[p.teamId] = at[p.teamId] || []).push(i); });
+    Object.keys(at).forEach(function (t) {
+      at[t].slice().sort(function (a, b) { var x = posRank(list[a]), y = posRank(list[b]); return x < y ? -1 : x > y ? 1 : a - b; })
+        .forEach(function (from, k) { out[at[t][k]] = list[from]; });
+    });
+    return out;
+  }
+  /** One department's positions on screen dragged into a new order (their ids). Those not on screen (another service) keep their
+   *  places. → every one of the department's positions with its order number, [{ id, order }]. */
+  function arrangePositions(positions, shown) {
+    var list = orderPositions(positions).map(function (p) { return p.id; });
+    var want = (shown || []).filter(function (id, i) { return list.indexOf(id) >= 0 && shown.indexOf(id) === i; }), k = 0;
+    return list.map(function (id) { return want.indexOf(id) >= 0 ? want[k++] : id; }).map(function (id, i) { return { id: id, order: i }; });
+  }
   /**
    * Fold one team into another (a second Music department into the first): its positions move across, and one with the same
    * name as a position already there is joined to it – its people and their turns on the roster go with them, nobody twice.
@@ -386,9 +410,11 @@ var Serving = (function () {
   function mergeTeam(from, to, positions, skills, assignments, groups, teams) {
     var out = { positions: [], removePositions: [], skills: [], removeSkills: [], assignments: [], groups: [], lineupNames: null, lineupLeads: null }, remap = {};
     var theirs = (positions || []).filter(function (p) { return p.teamId === to; });
+    // A position that moves across goes after the ones already there: its place in the old department means nothing here
+    var last = theirs.reduce(function (n, p) { return typeof p.order === 'number' ? Math.max(n, p.order) : n; }, -1);
     (positions || []).filter(function (p) { return p.teamId === from; }).forEach(function (p) {
       var same = theirs.filter(function (q) { return norm(q.name) === norm(p.name); })[0];
-      if (!same) { out.positions.push(Object.assign({}, p, { teamId: to })); return; }
+      if (!same) { var over = Object.assign({}, p, { teamId: to }); delete over.order; if (last >= 0) over.order = ++last; out.positions.push(over); return; }
       out.removePositions.push(p.id); remap[p.id] = same.id;
       // Keep the larger number at every service: the usual one, and any service with its own number (neededBy).
       var need = Math.max(p.needed || 1, same.needed || 1), by = {}, slots = {};
@@ -494,7 +520,8 @@ var Serving = (function () {
       var depts = Object.keys(cells[x.id]).sort(function (a, b) { return rank[a] - rank[b]; }).map(function (tid) {
         var team = (d.teams || []).filter(function (t) { return t.id === tid; })[0];
         return { team: team, positions: Object.keys(cells[x.id][tid]).map(function (pid) { return posById[pid]; }).sort(function (a, b) {
-          var p = String(a.name || '').toLowerCase(), q = String(b.name || '').toLowerCase(); return p < q ? -1 : p > q ? 1 : 0;
+          var m = posRank(a), n = posRank(b), p = String(a.name || '').toLowerCase(), q = String(b.name || '').toLowerCase();   // the church's order, else by name
+          return m < n ? -1 : m > n ? 1 : p < q ? -1 : p > q ? 1 : 0;
         }).map(function (p) { return { position: p, ids: cells[x.id][tid][p.id].slice().sort(byName) }; }) };
       });
       return { slot: slotAt[x.id], departments: depts };
@@ -755,7 +782,7 @@ var Serving = (function () {
   return { FREQUENCIES: FREQUENCIES, USUAL_FREQ: USUAL_FREQ, JOIN_FREQ: JOIN_FREQ, choice: choice, shortly: shortly, wholeBreak: wholeBreak, tidy: tidy, applyChange: applyChange, eases: eases, split: split, same: same, rarest: rarest, freqChoices: freqChoices, CHECK: CHECK, isOpenRole: isOpenRole, needsCheck: needsCheck, withCheck: withCheck, joinMode: joinMode,
     serveCards: serveCards, timesFor: timesFor, WELCOME: WELCOME, learningWith: learningWith,
     freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, placePeople: placePeople, servesAt: servesAt, fillCount: fillCount,
-    orderTeams: orderTeams, moveTeam: moveTeam, arrangeTeams: arrangeTeams, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,
+    orderTeams: orderTeams, moveTeam: moveTeam, arrangeTeams: arrangeTeams, orderPositions: orderPositions, arrangePositions: arrangePositions, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,
     specialSlots: specialSlots, addSpecialSlot: addSpecialSlot, removeSlot: removeSlot, findSpecial: findSpecial, themeOf: themeOf, moodsOf: moodsOf,
     runsAtSlot: runsAtSlot, toggleTimes: toggleTimes, structure: structure, updateSlot: updateSlot, DEPARTMENTS: DEPARTMENTS, missing: missing, starter: starter, timeLabel: timeLabel, findPosition: findPosition, rename: rename, NAME_MAX: NAME_MAX, teamRank: teamRank,
     isCommunion: isCommunion, communionWeeks: communionWeeks, toggleCommunionWeek: toggleCommunionWeek, communionOnDate: communionOnDate, hasCommunion: hasCommunion,

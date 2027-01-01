@@ -30,14 +30,14 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => { const top = q => document.querySelector(q).getBoundingClientRect().top, next = document.querySelector('main .page-head').nextElementSibling; return next.id === 'gs-card' && top('main .page-head') < top('#gs-card') && top('#gs-card') < top('#home-todo'); }), 'a new church: the card stands directly under the greeting, above To do');
   await s.page.click('#gs-all'); await s.page.waitForSelector('.mk-list');
   const rows = await s.page.evaluate(() => [...document.querySelectorAll('.mk-step')].map(r => r.className.replace('panel mk-step gs-', '') + ' ' + r.querySelector('b').textContent));
-  check(rows.join('|') === 'todo Services|todo Departments and positions|todo People|confirm Who rosters|todo Ask who’s away|todo Fill the roster|todo Check and publish', 'See all steps opens Make a roster with all seven; Who rosters says Confirm, not a tick');
+  check(rows.join('|') === 'todo Services|todo Departments and positions|todo Volunteers|confirm Who rosters|todo Ask who’s away|todo Fill the roster|todo Check and publish', 'See all steps opens Make a roster with all seven; Who rosters says Confirm, not a tick');
 
   await s.page.evaluate(() => { const day = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10); Store.put('services', { id: 'gs1', date: day, time: '09:00', name: 'Family service' }); });
   await s.settle(); c = await home(s, 'departments');
   check(c && c.next === 'departments' && c.count === '1 of 7 done' && c.href === '#/rosters/teams', 'a service date added: 1 of 7, and departments and positions are next');
   await s.page.evaluate(() => { Store.put('teams', { id: 'gt', name: 'Welcome' }); Store.put('positions', { id: 'gp', teamId: 'gt', name: 'Door', count: 1 }); });
   await s.settle(); c = await home(s, 'people');
-  check(c && c.next === 'people' && c.count === '2 of 7 done' && c.button === 'People and positions', 'a department and a position: People is next');
+  check(c && c.next === 'people' && c.count === '2 of 7 done' && c.button === 'Volunteers and positions', 'a department and a position: Volunteers is next');
   await s.page.evaluate(() => Store.put('skills', { personId: 'p14', positionId: 'gp' }));
   await s.settle(); c = await home(s, 'fill');
   check(c && c.next === 'fill' && c.count === '3 of 7 done' && c.button === 'Open the roster', 'someone in the position: Fill the roster is next (the two optional steps are passed over)');

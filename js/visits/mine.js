@@ -32,7 +32,7 @@
       '<span class="v-card-line">' + (P.dueBit(e) || '') + '</span>' +
       (needs.length ? '<span class="v-card-line' + (late ? ' late' : '') + '">' + P.ico(late ? 'alert' : 'plus', 14) + '<span>' + esc(needs.map(function (n) { return P.needWord(n.kind); }).join(', ')) + '</span></span>' : '') +
       '<span class="v-mine-plan"><label>' + esc(T('I plan to go on…')) + '<input type="date" data-vm="plan" value="' + esc(e.plan || '') + '" min="' + P.day() + '"></label></span>' +
-      '<span class="v-mine-btns"><button type="button" class="btn primary small" data-act="visits:visited" data-id="' + esc(e.id) + '">' + P.ico('check', 16) + esc(T('I visited')) + '</button>' +
+      '<span class="v-mine-btns"><button type="button" class="btn soft small" data-act="visits:visited" data-id="' + esc(e.id) + '">' + P.ico('check', 16) + esc(T('I visited')) + '</button>' +
       '<button type="button" class="btn small" data-act="visits:recordfor" data-id="' + esc(e.id) + '">' + esc(T('Add a note')) + '</button></span></div>';
   }
   function loadLine() {
@@ -44,7 +44,7 @@
   function returnBar() {
     var ym = P.day().slice(0, 7), r = S.get('careReturns', ym + '_' + P.me().id);
     return '<div class="v-return-bar">' + P.ico(r ? 'ok' : 'cal', 22) + '<div class="grow"><b>' + esc(T('Your monthly return for {month}', { month: monthName(ym) })) + '</b><small>' + esc(r ? T('Sent. You can change it any time this month.') : T('A few quick questions, by the 5th. Your visits and calls are filled in for you.')) + '</small></div>' +
-      '<button type="button" class="btn' + (r ? '' : ' primary') + '" data-act="visits:return">' + esc(r ? T('Look again') : T('Fill it in')) + '</button></div>';
+      '<button type="button" class="btn' + (r ? '' : ' soft') + '" data-act="visits:return">' + esc(r ? T('Look again') : T('Fill it in')) + '</button></div>';
   }
   function myPage() {
     var es = sortDue(mine()), soon = Visits.add(P.day(), 7);
@@ -102,7 +102,7 @@
       P.field(T('Is any need not being met?'), '<textarea rows="2" maxlength="300" data-vr="unmet">' + esc(d.unmet || '') + '</textarea>') +
       '<div class="field"><span>' + esc(T('How are you doing?')) + '</span>' + P.chips('me', [['well', T('Well'), 'ok'], ['tired', T('Tired'), 'quiet'], ['break', T('I need a break'), 'clock']], d.me || 'well', 'visits:retme') + '</div>' +
       P.field(T('Anything you would like to say'), '<textarea rows="2" maxlength="300" data-vr="meText">' + esc(d.meText || '') + '</textarea>') +
-      '</div><div class="dlg-foot"><button type="button" class="btn primary" data-act="visits:retdone">' + esc(T('Done')) + '</button></div>', T('Your monthly return'));
+      '</div><div class="dlg-foot"><button type="button" class="btn main" data-act="visits:retdone">' + esc(T('Done')) + '</button></div>', T('Your monthly return'));
   }
   var retTimer = 0;
   function retNow() {
@@ -121,7 +121,7 @@
       '<span class="v-card-line">' + (e && e.last ? P.ico('check', 14) + '<span>' + esc(T('Last visited {when}', { when: P.ago(e.last) })) + '</span>' : P.ico('quiet', 14) + '<span>' + esc(T('No visit recorded yet')) + '</span>') + '</span>' +
       (late ? '<span class="v-card-line late">' + P.ico('alert', 14) + '<span>' + esc(T('Overdue: {when}', { when: P.ago(e.due) })) + '</span></span>' : '') +
       (needs.length ? '<span class="v-card-line">' + P.ico('plus', 14) + '<span>' + esc(needs.map(function (n) { return P.needWord(n.kind); }).join(', ')) + '</span></span>' : '') +
-      '<span class="v-mine-btns"><button type="button" class="btn primary small" data-act="visits:visited" data-id="' + esc(id) + '">' + P.ico('check', 16) + esc(T('I visited')) + '</button></span></div>';
+      '<span class="v-mine-btns"><button type="button" class="btn soft small" data-act="visits:visited" data-id="' + esc(id) + '">' + P.ico('check', 16) + esc(T('I visited')) + '</button></span></div>';
   }
   function groupPage() {
     var gs = groupsLed();

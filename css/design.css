@@ -261,7 +261,9 @@ a:where(.chip-pill, .name-chip) { color: var(--ink); }
 
 /* Notes on the page */
 :where(.note) { border-radius: var(--r-md); padding: 12px 14px; font-size: var(--t-md); margin: 0 0 14px; }
-.note.warn { background: var(--warn-soft); color: var(--warn); }
+.note.warn { background: color-mix(in srgb, var(--warn-soft) 70%, var(--surface)); color: color-mix(in srgb, var(--warn) 80%, var(--ink)); border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--warn-soft));
+  border-radius: var(--r-md); padding: 10px var(--s3); display: flex; gap: var(--s2); align-items: flex-start; }
+html[data-mode=dark] .note.warn { background: var(--warn-soft); }
 .note.info { background: var(--info-soft); color: var(--info); }
 .note.ok { background: var(--ok-soft); color: var(--ok); }
 .note ul { margin: 6px 0 0; padding-left: 18px; }

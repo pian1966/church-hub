@@ -13,6 +13,7 @@ module.exports = async function (ctx) {
   const pick = async (s, key, q) => { await s.page.fill('.cg-q[data-for="' + key + '"]', q); await s.page.waitForTimeout(400); await s.page.click('.cg-hits[data-for="' + key + '"] .cg-pick'); await s.page.waitForTimeout(150); };
   const wide = async s => { const w = await s.page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]); return w[0] <= w[1] + 1; };
   const phone = { ua: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' };
+  const menuGo = async (x, act) => { const sel = '[data-act="' + act + '"]'; await x.page.waitForTimeout(300); if (!(await x.page.locator(sel).first().isVisible().catch(() => false))) await x.page.click('.page-head details.menu > summary'); await x.page.click('.page-head ' + sel + ', .menu-list ' + sel + ', .v-empty ' + sel); };
 
   // ---- the pastor: an empty page, then adding someone ----
   let s = await session('thandi.mokoena@example.com', seed); await s.go('visits'); await s.page.waitForTimeout(500);
@@ -33,7 +34,7 @@ module.exports = async function (ctx) {
   d = await s.docsNow();
   check((d['care/p19'].visitors || []).join() === 'p17' && d['care/p19'].where === 'hospital', 'in the entry: naming a visitor and saying where they are save by themselves (no Save button)' + (JSON.stringify(await s.denied())));
   check(await s.page.locator('.v-undo, #v-undo').count() > 0, '… and an Undo bar follows');
-  check(await s.page.locator('.page-head [data-act="visits:add"]').count() === 1 && await s.page.locator('.page-head details.menu .menu-list [data-act="visits:add"]').count() === 0, 'once someone is on the list, Add someone is a button in the page header, no longer in the ☰ menu');
+  check(await s.page.locator('.page-head details.menu .menu-list [data-act="visits:add"]').count() === 1 && await s.page.locator('.page-head > .btns > [data-act="visits:add"]').count() === 0, 'once someone is on the list, Add someone is behind ☰, beside Record a visit on a phone');
 
   // Keep for safeguarding: the pastor is told what it does
   const tipText = await s.page.locator('#v-entry .v-sec:has(input[data-act="visits:hold"]) .tip').getAttribute('data-tip').catch(() => '');
@@ -149,13 +150,27 @@ module.exports = async function (ctx) {
   check(!/neighbour/.test(t) && !/Referrals/.test(t), '… and there is nothing for the member to open afterwards');
   await s.close();
 
+  s = await session('thandi.mokoena@example.com', d, phone);
+  // the design (polish stage 4a): four tabs at most; Overview, Map, Reports and Team are behind ☰, each with a way back
+  await s.go('visits'); await s.page.waitForTimeout(400);
+  const tabNames = await s.page.$$eval('main nav.seg > a', a => a.map(x => x.textContent.replace(/[0-9]+/g, '').trim()));
+  check(tabNames.join('|') === 'Care list|Referrals|Communion round|Concerns', 'the Pastor has four tabs: ' + tabNames.join(', '));
+  check(await s.page.$eval('main nav.seg', n => n.scrollWidth <= n.clientWidth + 1), '… which all fit a phone, without sliding');
+  const behind = await s.page.$$eval('.page-head details.menu .menu-list a[href^="#/visits/"]', a => a.map(x => x.getAttribute('href').slice(9)));
+  check(behind.join() === 'overview,map,reports,team', 'Overview, Map, Reports and Team are behind ☰: ' + behind.join());
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head details.menu .menu-list a[href="#/visits/overview"]'); await s.page.waitForSelector('main a.v-crumb');
+  check(await s.page.locator('main nav.seg').count() === 0 && (await s.page.textContent('main h1')).trim().startsWith('Overview') && await s.page.getAttribute('main a.v-crumb', 'href') === '#/visits', 'Overview opens as a page of its own, with the way back and no tabs');
+  await s.page.click('main a.v-crumb'); await s.page.waitForSelector('main nav.seg');
+  check(await s.page.evaluate(() => location.hash) === '#/visits', '… and the way back goes to the care list');
+  await s.close();
+
   // ---- the sixth person for one visitor gets a gentle warning ----
   s = await session('thandi.mokoena@example.com', d, phone); await s.go('home');
   await s.page.evaluate(async () => { for (const id of ['p10', 'p11', 'p12', 'p13', 'p15']) await Store.careSave(id, { level: 3, why: 'ill', consent: 'none', visitors: ['p17'], card: { name: 'Made Up ' + id } }, 'added'); });
   await s.settle(); await s.go('visits'); await s.page.waitForTimeout(500);
   // the screen works the warning out once, when the visitor is named, from the phone's copy of the care list: so wait until the phone holds the six people Megan already visits (Sam and the five just added)
   await s.page.waitForFunction(() => Store.list('care').filter(e => e.open !== false && (e.visitors || []).indexOf('p17') >= 0).length >= 6, null, { timeout: 15000 })
-  await s.page.click('.page-head [data-act="visits:add"]'); await s.page.waitForSelector('.cg-q[data-for="vadd"]'); await pick(s, 'vadd', 'kavi');
+  await menuGo(s, 'visits:add'); await s.page.waitForSelector('.cg-q[data-for="vadd"]'); await pick(s, 'vadd', 'kavi');
   await s.page.click('[data-act="visits:addgo"]'); await s.page.waitForSelector('#v-entry');
   // naming a visitor does nothing until the phone holds the entry just added (Kavi's), and the finder's answer must be there to press
   await s.page.waitForFunction(() => !!Store.get('care', 'p20') && Store.list('care').filter(e => e.open !== false && (e.visitors || []).indexOf('p17') >= 0).length >= 6, null, { timeout: 15000 }); await s.settle();
@@ -520,8 +535,8 @@ module.exports = async function (ctx) {
   check(/area only|Pins show the area only/.test(t) && await s.page.locator('[data-act="visits:mapplan"]').count() === 0, 'area only: the pins say so, and there is no route');
   await s.close();
   const none = Object.assign({}, two, { 'settings/church': Object.assign({}, two['settings/church'], { visitsMap: 'off' }) });
-  s = await session('thandi.mokoena@example.com', none, phone); await s.go('visits/overview'); await s.page.waitForTimeout(600); t = await s.page.locator('.seg').textContent();
-  check(!/Map/.test(t), 'no map: the Map tab is not offered');
+  s = await session('thandi.mokoena@example.com', none, phone); await s.go('visits'); await s.page.waitForTimeout(600);
+  check(await s.page.locator('.page-head .menu-list a[href="#/visits/map"]').count() === 0 && await s.page.locator('.page-head .menu-list a[href="#/visits/overview"]').count() === 1, 'no map: Map is not offered');
   await s.go('visits/map'); await s.page.waitForTimeout(500); check(await s.page.locator('.leaflet-container').count() === 0, '… and nothing is loaded if its address is opened');
   await s.close();
 
@@ -574,7 +589,7 @@ module.exports = async function (ctx) {
 
   // a visitor and a Care Group leader get none of it
   s = await session('megan.smith@example.com', two, phone); await s.go('visits'); await s.page.waitForTimeout(700); t = await s.text();
-  check(!/Overview|Reports/.test(await s.page.locator('.seg').textContent().catch(() => '')) && await s.page.locator('.v-check-card').count() === 0, 'a visitor has no Overview, Map or Reports');
+  check(await s.page.locator('main a[href="#/visits/overview"], main a[href="#/visits/reports"], main a[href="#/visits/map"]').count() === 0 && await s.page.locator('.v-check-card').count() === 0, 'a visitor has no Overview, Map or Reports');
   await s.go('visits/reports'); await s.page.waitForTimeout(500); check(await s.page.locator('.v-rep').count() === 0, '… and opening the address shows nothing');
   await s.close();
 
@@ -585,7 +600,6 @@ module.exports = async function (ctx) {
   cs['careTeam/p17'] = { since: '2026-01-05', state: 'break', trained: '2026-01-10', check: '2026-02-01', renew: '2027-02-01' };   // taking a break, with all three dates
   cs['careRefs/rfA'] = { name: 'Elsa van der Merwe', pid: 'p24', from: 'p20', at: { seconds: Date.now() / 1000 }, state: 'new' };   // care closed before (died)
   cs['careRefs/rfB'] = { name: 'Sam Peters', pid: 'p19', from: 'p20', at: { seconds: Date.now() / 1000 }, state: 'new' };   // already on the care list, at care level 1
-  const menuGo = async (x, act) => { const sel = '[data-act="' + act + '"]'; await x.page.waitForTimeout(300); if (!(await x.page.locator(sel).first().isVisible().catch(() => false))) await x.page.click('.page-head details.menu > summary'); await x.page.click('.page-head ' + sel + ', .menu-list ' + sel + ', .v-empty ' + sel); };
   const toastText = async x => (await x.page.textContent('#toast').catch(() => '')) || '';
   // Thandi sets it up with every list on her phone: Sam is on the list (level 1, a visitor, consent), Elsa's care was closed, Jason is on it too
   s = await session('thandi.mokoena@example.com', cs); await s.go('home');

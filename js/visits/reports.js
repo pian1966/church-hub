@@ -85,7 +85,7 @@ var VisitsReports = (function () {
   function summarySection() {
     var ym = month(), sum = O.doc('careMonth/' + ym), opts = [0, 1, 2, 3, 4, 5].map(function (i) { var m = addM(ymNow(), -i); return '<option value="' + m + '"' + (m === ym ? ' selected' : '') + '>' + esc(monthName(m)) + '</option>'; }).join('');
     var head = '<div class="v-rep-head"><div><h2>' + esc(T('Monthly summary')) + '</h2><p class="hint">' + esc(T('The coordinator prepares it by the 10th. It works out the seven measures from the care list, then keeps it.')) + '</p></div>' +
-      '<div class="btns"><select data-vrep="month" data-plain aria-label="' + esc(T('Month')) + '">' + opts + '</select>' + (team() ? '<button type="button" class="btn" data-act="visits:recount">' + esc(T('Count again')) + '</button>' : '') + '<button type="button" class="btn primary" data-act="visits:prep"' + (R.busy ? ' disabled' : '') + '>' + P.ico('check', 16) + esc(T('Prepare this month’s summary')) + '</button></div></div>';
+      '<div class="btns"><select data-vrep="month" data-plain aria-label="' + esc(T('Month')) + '">' + opts + '</select>' + (team() ? '<button type="button" class="btn" data-act="visits:recount">' + esc(T('Count again')) + '</button>' : '') + '<button type="button" class="btn soft" data-act="visits:prep"' + (R.busy ? ' disabled' : '') + '>' + P.ico('check', 16) + esc(T('Prepare this month’s summary')) + '</button></div></div>';
     if (sum === undefined) return '<section class="panel v-rep">' + head + '<p class="hint">' + esc(T('Loading…')) + '</p></section>';
     if (!sum) return '<section class="panel v-rep">' + head + '<p class="hint">' + esc(T('No summary for {month} yet.', { month: monthName(ym) })) + '</p></section>';
     var names = mayNames(), by = { 1: [], 2: [] }; (sum.names || []).forEach(function (n) { if (by[n.level]) by[n.level].push(n.name); });
@@ -116,7 +116,7 @@ var VisitsReports = (function () {
         (O.doc('careMonth/' + c.ym) ? '<p class="hint">' + esc(T('Prepare this month’s summary again afterwards, so that it uses the new counts.')) + '</p>' : '');
     }
     H.modal(H.dialogHead(T('Count again'), m) + '<div class="dlg-body v-recount">' + body + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + esc(go ? T('Cancel') : T('Close')) + '</button>' +
-      (go ? '<button type="button" class="btn primary" data-act="visits:recountgo">' + esc(T('Use the new counts')) + '</button>' : '') + '</div>', T('Count again'));
+      (go ? '<button type="button" class="btn main" data-act="visits:recountgo">' + esc(T('Use the new counts')) + '</button>' : '') + '</div>', T('Count again'));
   }
   function recount() {
     var ym = month(); if (R.busy) return; R.busy = true; R.count = null; countDialog();
@@ -183,7 +183,7 @@ var VisitsReports = (function () {
       '<p class="note warn v-nonames">' + P.ico('lock', 16) + ' ' + esc(T('Please leave out names and anything about one person’s health in these three boxes. Council and the congregation may read this report.')) + '</p>' +
       box('well', T('What went well')) + box('hard', T('What is hard')) + box('ask', T('What we ask of Council')) +
       (mayType() ? '<p class="hint">' + esc(T('What you type here saves by itself, with this report.')) + ' <span id="v-council-saved" aria-live="polite"></span></p>' : '') +
-      '<div class="btns"><button type="button" class="btn primary" data-act="visits:council" data-v="print">' + esc(T('Print')) + '</button><button type="button" class="btn" data-act="visits:council" data-v="pdf">' + esc(T('Download as a PDF')) + '</button></div></section>';
+      '<div class="btns"><button type="button" class="btn soft" data-act="visits:council" data-v="print">' + esc(T('Print')) + '</button><button type="button" class="btn" data-act="visits:council" data-v="pdf">' + esc(T('Download as a PDF')) + '</button></div></section>';
   }
   function yearModel() {
     var y = year(), months = yearMonths(y); if (loading(months)) return null;
@@ -195,7 +195,7 @@ var VisitsReports = (function () {
     var head = '<div class="v-rep-head"><div><h2>' + esc(T('Yearly report')) + '</h2><p class="hint">' + esc(T('The year’s totals only: no names, and no people by care level.')) + '</p></div><div class="btns"><select data-vrep="year" data-plain aria-label="' + esc(T('Year')) + '">' + opts + '</select></div></div>';
     if (!m) return '<section class="panel v-rep">' + head + '<p class="hint">' + esc(T('Loading…')) + '</p></section>';
     return '<section class="panel v-rep">' + head + (m.n ? '' : '<p class="note info">' + P.ico('quiet', 16) + ' ' + esc(T('No monthly summaries have been prepared for {year} yet.', { year: y })) + '</p>') + table(m.rows, y) +
-      '<div class="btns"><button type="button" class="btn primary" data-act="visits:yearly" data-v="print">' + esc(T('Print')) + '</button><button type="button" class="btn" data-act="visits:yearly" data-v="pdf">' + esc(T('Download as a PDF')) + '</button></div></section>';
+      '<div class="btns"><button type="button" class="btn soft" data-act="visits:yearly" data-v="print">' + esc(T('Print')) + '</button><button type="button" class="btn" data-act="visits:yearly" data-v="pdf">' + esc(T('Download as a PDF')) + '</button></div></section>';
   }
   function page() { return '<div class="v-reports">' + summarySection() + councilSection() + yearlySection() + '</div>'; }
 

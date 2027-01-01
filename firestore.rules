@@ -594,6 +594,8 @@ service cloud.firestore {
       // coordinators. A change of leaders comes with rosterConfig/leaders in the same write. What happens when someone can't make a turn
       // (onDecline: leader - tell my leader, the default; next - ask the next free person; team - ask the whole team): the same people,
       // and the team's own leaders while the team is set to "Team leaders" (decided 9 Dec 2026).
+      // leadSince: since when someone new leads, for the one message their own phone makes (js/notes.js newLeader). Not checked, for anybody:
+      // a wrong one only shows or hides that message for someone who does lead, and phones read anything odd as no time at all.
       function okTeam(id, d, was) {
         return d.get('rosteredBy', 'office') in ['office', 'leaders'] && listUpTo(d.get('leaderIds', []), 20)
           && d.get('onDecline', 'leader') in ['leader', 'next', 'team']
@@ -601,7 +603,7 @@ service cloud.firestore {
       }
       allow read: if anyone() || robot();
       allow create: if rosterer() && okAt() && okTeam(id, nd(), []);
-      allow update: if (rosterer() || (isRole(['pastor']) && onlyChanges(['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt'])))
+      allow update: if (rosterer() || (isRole(['pastor']) && onlyChanges(['leaderIds', 'leadSince', 'rosteredBy', 'onDecline', 'updatedAt'])))
         && okAt() && okTeam(id, nd(), resource.data.get('leaderIds', []));
       allow update: if anyone() && onlyChanges(['onDecline', 'lineupNames', 'lineupLeads', 'updatedAt']) && nd().get('onDecline', 'leader') in ['leader', 'next', 'team']
         && nd().get('lineupNames', {}) is map && nd().get('lineupNames', {}).size() <= 20 && rostersTeam(id);

@@ -590,6 +590,33 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { Store.setTeamLeaders('hosp', ['p14', 'p15']); Store.dropTeamLeader('p14', 'p10'); }); await s.settle(); docs = await s.docsNow();
   check(docs['teams/hosp'].leaderIds.join() === 'p10,p15' && !('leadSince' in docs['teams/hosp']), 'two records of one person joined: the kept one leads on, and is told nothing new'); await finish(s);
 
+  console.log('A leader chosen by a Pastor without the rosters tick (leader-welcome-rules):');
+  const PASTOR = 'thandi.mokoena@example.com', fresh = () => JSON.parse(JSON.stringify(nlSeed)), saidNo = s => s.page.evaluate(() => document.body.innerText.includes('You don’t have permission'));
+  const known = s => s.page.evaluate(() => { const d = window.__fake.denied, odd = d.filter(x => !/teams\/hosp/.test(x)); d.length = 0; odd.forEach(x => d.push(x)); });   // the refusals these checks are about
+  const refusedTeam = s => s.page.evaluate(() => window.__fake.denied.filter(x => /teams\/hosp/.test(JSON.stringify(x))).length);
+  check(nlSeed['roles/' + PASTOR].role === 'pastor' && !(nlSeed['roles/' + PASTOR].can || []).includes('rosters'), 'this Pastor has no rosters tick');
+  s = await session(PASTOR, fresh());
+  await s.page.evaluate(() => Store.setTeamLeaders('hosp', ['p15', 'p14'], 'leaders')); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p15,p14' && Object.keys(docs['teams/hosp'].leadSince || {}).join() === 'p14' && docs['rosterConfig/leaders'].by.hosp === 'p15 p14' && !(await refusedTeam(s)), 'since when is noted with the choice, for the new one only');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(docs))); await s.go('messages'); await s.page.waitForSelector('.msg a[href="#/rosters/team/hosp"]', { timeout: 10000 }).catch(() => {});
+  check((await nlOf(s)).join() === 'You are now a leader of ' + hospName + '.', 'the leader the Pastor chose has the message'); await finish(s);
+  s = await session(PASTOR, docs); await s.page.evaluate(() => Store.setTeamLeaders('hosp', ['p15'])); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p15' && !('leadSince' in docs['teams/hosp']), 'taken off by the Pastor: nothing is kept about since when'); await finish(s);
+  const lefts = fresh(); lefts['teams/hosp'].leadSince = { p14: '2026-12-24 09:00' };   // from before: a Pastor took p14 off and could not take the time out
+  s = await session(PASTOR, lefts); await s.page.evaluate(() => Store.dropTeamLeader('p14')); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p15' && !('leadSince' in docs['teams/hosp']), '…and a time left from before goes when that person leaves'); await finish(s);
+  // The app is published some minutes before the rules (and a church with its own copy may publish its rules later still)
+  s = await session(PASTOR, fresh()); await s.page.evaluate(() => { window.__fake.beforeLeadSince = true; Store.setTeamLeaders('hosp', ['p15', 'p14'], 'leaders'); }); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p15,p14' && !('leadSince' in docs['teams/hosp']) && docs['rosterConfig/leaders'].by.hosp === 'p15 p14' && (await refusedTeam(s)) === 1, 'the rules from before: the leader is chosen all the same, without the time');
+  check(!(await saidNo(s)) && await s.page.evaluate(() => !Store.get('teams', 'hosp').leadSince), '…the Pastor is told nothing, and their own screen holds what was saved'); await known(s); await finish(s);
+  const overDocs = fresh(); overDocs['teams/hosp'].leadSince = { p15: '2026-01-05 09:00' };   // more than 30 days ago
+  s = await session(PASTOR, overDocs); await s.page.evaluate(() => { window.__fake.beforeLeadSince = true; Store.setTeamLeaders('hosp', ['p15'], 'office'); }); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].rosteredBy === 'office' && !!docs['teams/hosp'].leadSince && !(await saidNo(s)), '…and so is who makes the roster, with a time that is over left for later'); await known(s); await finish(s);
+  s = await session(PASTOR, fresh()); await s.page.evaluate(() => { Store.setTeamLeaders('hosp', Array.from({ length: 21 }, (_, i) => 'p' + (i + 1)), 'leaders'); }); await s.page.waitForTimeout(300); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p15' && await saidNo(s), 'a choice the database refuses for another reason (21 leaders): nothing is saved, and they are told'); await known(s);
+  check(s.errs.length === 1 && /^save this /.test(s.errs[0]), '…once'); s.errs.length = 0; await finish(s);
+
   console.log('Visitor (Jason):');
   const visitorSeed = seedDocs();
   visitorSeed['roles/visitor@example.com'] = { role: 'member', personId: 'p10' };

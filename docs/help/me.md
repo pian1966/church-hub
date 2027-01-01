@@ -270,7 +270,7 @@ Items I have borrowed**. See [library.md](library.md).
 For: Everyone who serves
 Also asked: Two services on the same day. 8am and 10am. Why am I only scheduled once a day? I'm happy to serve at more than one service.
 
-Yes, if you say so. On **Me → Serving**, tap **More options** and switch on **I'm happy to serve at more than one service on the same day** (it shows once you serve at two or more services). When it is on you may be scheduled at more than one service on the same day; when it is off you are only ever scheduled at one service a day. It is your own choice, and **By service** shows each position with its services (8am, 10am, 5pm).
+Yes. If your church lets people choose this, **Me → Serving → More options** has the switch **I'm happy to serve at more than one service on the same day** (it shows once you serve at two or more services). When it is on you may be scheduled at more than one service on the same day; when it is off you are only ever scheduled at one service a day. If you don't see the switch, your church does not use it, and you may sometimes be asked for two services on one day: say **I can't make it** to one of them if that is too much. **By service** shows each position with its services (8am, 10am, 5pm).
 
 What happens next: employed staff do not have the switch: as staff you may be scheduled at each service you chose.
 

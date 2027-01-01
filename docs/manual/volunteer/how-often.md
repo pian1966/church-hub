@@ -58,7 +58,7 @@ For particular days when you cannot serve, add days away instead of a break. See
 
 ## More than one service on a day
 
-Tap **More options** at the bottom of **Me → Serving**. If you serve at two or more services, **By service** shows each service with your roles. Below that is a switch, **I'm happy to serve at more than one service on the same day**. It is your own choice. While it says it is off, you are only ever scheduled at one service a day, even if you joined at two. Nobody is told when you change it.
+Tap **More options** at the bottom of **Me → Serving**. If you serve at two or more services, **By service** shows each service with your roles. If your church lets people choose this, below that is a switch, **I'm happy to serve at more than one service on the same day**. While it says it is off, you are only ever scheduled at one service a day, even if you joined at two. Nobody is told when you change it. If you do not see the switch, your church does not use it.
 
 ## If you serve in a team
 

@@ -718,9 +718,9 @@ A conflict is a pair of positions that one person can't do at the same service, 
 
 What happens next: filling the roster never puts a volunteer on two positions that conflict. When someone adds a person by hand who would hold both, the window says "Tea duty and Drums conflict. Put Gary on both at 10am?" and asks for **Okay**; the church office and a department's leaders can give it. The roster and the check before publishing then mark that person in amber. Nothing stops publishing. The same Okay is asked when a volunteer would serve at a second service on the same day without having said yes to that on **Me → Serving** (the switch "I'm happy to serve at more than one service on the same day"). Employed staff are never asked.
 
-**Happy to cover:** an Administrator can list volunteers they trust to cover two positions that conflict when nobody else can. Suggest asks them last, and says so in its summary. They are told on their Me page and can take themselves off; only the church office can put them back on. An Administrator can also switch on, on the same panel, that Suggest may give one person more than one position at a service. Until it is switched on, Suggest works as it always did.
+**Happy to cover:** an Administrator can list volunteers they trust to cover two positions that conflict when nobody else can. Suggest asks them last, and says so in its summary. They are told on their Me page and can take themselves off; only the church office can put them back on. An Administrator can also switch on, on the same panel, that Suggest may give one person more than one position at a service. Until it is switched on, Suggest works as it always did, and volunteers do not see the switch about more than one service a day on **Me → Serving**.
 
-Who sees it: the church office sets conflicts. Department leaders see and use them for their own department's roster. Volunteers see only their own switch and, if listed, their Happy to cover line. Under To do, the church office and the leaders of the departments concerned also see how many people may be overcommitted in the coming month's roster (a count, never names).
+Who sees it: the church office sets conflicts. Department leaders see and use them for their own department's roster. Volunteers see only their own switch (while the church's switch for Suggest is on) and, if listed, their Happy to cover line. Under To do, the church office and the leaders of the departments concerned also see how many people may be overcommitted in the coming month's roster (a count, never names).
 
 
 ## How do I set a conflict between two positions?
@@ -767,7 +767,7 @@ Who sees it: staff details are kept by the church office. To change who counts a
 For: Roster coordinators, Administrators, department leaders
 Also asked: May be overcommitted. People at more than one service on a day. To do count.
 
-Under **To do**, the church office and the leaders of the departments concerned see a line such as "2 people may be overcommitted on the January roster". It is a count: it never shows names. Tap it to open the roster, where each person is marked, and the check before publishing lists people at more than one service on a day (without their yes) or on two positions that conflict.
+Under **To do**, the church office and the leaders of the departments concerned see a line such as "2 people may be overcommitted on the January roster". It names the first month in which they are asked too much, not just a month they serve in. It is a count: it never shows names. Tap it to open the roster, where each person is marked, and the check before publishing lists people at more than one service on a day (without their yes) or on two positions that conflict.
 
 What happens next: nothing is sent to anyone. The line is worked out on your own phone from the roster as it stands. Employed staff are left out.
 

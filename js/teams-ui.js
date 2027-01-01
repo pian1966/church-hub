@@ -109,11 +109,11 @@
       (may ? '<button class="btn small" data-act="rosters:tmnew" data-id="' + esc(dp.id) + '">' + H.icon(H.ICON.plus, 16) + T('New team') + '</button>' : '') + '</div>';
   }
 
-  /** "Group people into a team", at the foot of a department with no team – only once it has people in positions, for whoever may set one up. */
+  /** "Group volunteers into a team", at the foot of a department with no team – only once it has people in positions, for whoever may set one up. */
   function groupLink(dp, d) {
     if (!H.can('rosters.lineups', dp.id) || teamsOf(dp.id).length || asksFor(dp.id, '').length) return '';
     var h = holders(dp, d), any = S.find('positions', function (p) { return p.teamId === dp.id; }).some(function (p) { return Object.keys(h.by[p.id] || {}).length; });
-    return any ? '<p class="tm-group-link"><button type="button" class="btn quiet small" data-act="rosters:tmnew" data-id="' + esc(dp.id) + '">' + T('Group people into a team') + '</button></p>' : '';
+    return any ? '<p class="tm-group-link"><button type="button" class="btn quiet small" data-act="rosters:tmnew" data-id="' + esc(dp.id) + '">' + T('Group volunteers into a team') + '</button></p>' : '';
   }
 
   /* ---------- the New team window (and the same window for changing a team: it saves as you go) ---------- */

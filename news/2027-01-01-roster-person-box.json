@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["admin", "rosters", "deptlead"],
+  "app": "rosters",
+  "btn": ["Rosters", "Remove person"],
+  "text": {
+    "en": "On <b>Rosters</b>, the button that takes one person off one date is now called <b>Remove person</b> – they stay a volunteer.",
+    "af": "By <b>Roosters</b> heet die knoppie wat een persoon van een datum afhaal nou <b>Verwyder persoon</b> – hulle bly ’n vrywilliger.",
+    "zu": "Ku-<b>Uhlelo lokusebenza</b>, inkinobho esusa umuntu oyedwa osukwini olulodwa manje ibizwa ngokuthi <b>Susa umuntu</b> – uhlala eyivolontiya.",
+    "xh": "Kwi-<b>Uludwe lomsebenzi</b>, iqhosha elisusa umntu omnye kumhla omnye ngoku libizwa ngokuba ngu-<b>Susa umntu</b> – uhlala elivolontiya.",
+    "st": "Ho <b>Manane a tshebeletso</b>, konopo e tlosang motho a le mong letsatsing le le leng jwale e bitswa <b>Tlosa motho</b> – o dula e le moithaopi."
+  }
+}

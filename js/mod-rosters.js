@@ -2567,6 +2567,16 @@
   }
 
   function chainAsking(id) { var sw = swapOf(id); return !!sw && sw.mode === 'next' && sw.status === 'asked'; }
+  /** The buttons of a scheduled person's window: the answers side by side, then, below a line, what changes who is on. */
+  function slotFoot(a, p) {
+    var at = ' data-id="' + esc(a.id) + '"', answers = '';
+    if (a.status !== 'declined') answers += '<button class="btn" data-act="rosters:status"' + at + ' data-s="declined">' + T('Can’t make it') + '</button>';
+    if (chainAsking(a.id)) answers += '<button class="btn main" data-act="rosters:chainstop"' + at + '>' + T('They can come after all') + '</button>';
+    else if (a.status !== 'accepted') answers += '<button class="btn main" data-act="rosters:status"' + at + ' data-s="accepted">' + Polish.svg('check') + T('Accepted') + '</button>';
+    return '<div class="dlg-foot slot-foot"><div class="slot-answers">' + answers + '</div><div class="slot-rows">' +
+      '<button class="btn slot-row" data-act="rosters:change"' + at + '>' + Polish.svg('pen', 18) + '<span>' + T('Change person') + '</span></button>' +
+      '<button class="btn slot-row slot-remove" data-act="rosters:remove"' + at + '>' + Polish.svg('trash', 18) + '<span>' + T('Remove person') + '<small>' + esc(T('{name} stays a volunteer', { name: p.preferredName || p.firstName })) + '</small></span></button></div></div>';
+  }
   function slotDialog(a) {
     var p = person(a.personId), s = S.get('services', a.serviceId), po = pos(a.positionId);
     var isPreview = state.preview && state.preview.assignments.indexOf(a) >= 0;
@@ -2576,12 +2586,7 @@
       groups.map(function (g) { return '<p class="hint">' + esc(T(g.kind === 'together' ? 'Serves together with {names}.' : 'Kept apart from {names}.', { names: g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(person(m)); }).join(', ') })) + '</p>'; }).join('') +
       (isPreview ? '' : chainView(swapOf(a.id))) +
       (isPreview ? '<p class="muted">' + T('This is a suggestion. Keep the suggestions to ask them.') + '</p>' : '<p>' + T('Status') + ': <b>' + esc(T({ accepted: 'Accepted', pending: 'Waiting for a reply', declined: 'Said no' }[a.status] || '')) + '</b></p>') + '</div>' +
-      '<div class="dlg-foot">' + (isPreview ? '<button class="btn" data-act="rosters:dropsug" data-id="' + esc(a.id) + '">' + T('Remove suggestion') + '</button>' :
-        '<button class="btn" style="margin-right:auto" data-act="rosters:remove" data-id="' + a.id + '">' + T('Take off the roster') + '</button>' +
-        '<button class="btn" data-act="rosters:change" data-id="' + a.id + '">' + T('Change person') + '</button>' +
-        (a.status !== 'declined' ? '<button class="btn" data-act="rosters:status" data-id="' + a.id + '" data-s="declined">' + T('Mark “can’t make it”') + '</button>' : '') +
-        (chainAsking(a.id) ? '<button class="btn ok" data-act="rosters:chainstop" data-id="' + a.id + '">' + T('They can come after all') + '</button>' :
-          a.status !== 'accepted' ? '<button class="btn ok" data-act="rosters:status" data-id="' + a.id + '" data-s="accepted">' + T('Mark accepted') + '</button>' : '')) + '</div>', T('Roster slot'));
+      (isPreview ? '<div class="dlg-foot"><button class="btn" data-act="rosters:dropsug" data-id="' + esc(a.id) + '">' + T('Remove suggestion') + '</button></div>' : slotFoot(a, p)), T('Roster slot'));
   }
 
   /** Choose who serves. replacing: the turn being changed to someone else ("Change person"); its person isn't offered. */
@@ -3747,7 +3752,7 @@
         var a = S.get('assignments', el.dataset.id), t = leaderTeam(); if (!a || !t) return;
         var can = H.can('rosters.leaderEdit', t.id, monthOfTurn(a), a);
         H.modal(H.dialogHead(poolName(t, a.personId), turnText(a)) + '<div class="dlg-body"><p>' + (held(a) ? T('Draft – nobody has been asked yet.') : T({ accepted: 'Accepted', pending: 'Waiting for a reply', declined: 'Said no' }[a.status] || a.status)) + '</p>' + chainView(swapOf(a.id)) + '</div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button>' + (can ? '<button class="btn" data-act="rosters:lremove" data-id="' + esc(a.id) + '">' + T('Take off the roster') + '</button>' : '') + '</div>', T('Scheduled position'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button>' + (can ? '<button class="btn" data-act="rosters:lremove" data-id="' + esc(a.id) + '">' + T('Remove person') + '</button>' : '') + '</div>', T('Scheduled position'));
       },
       lremove: function (el) {
         var a = S.get('assignments', el.dataset.id); if (!a) return;

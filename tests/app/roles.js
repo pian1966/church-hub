@@ -163,7 +163,7 @@ module.exports = async function (ctx) {
   // Teams: always clear which service each position is for
   await s.go('rosters/teams');
   check(await s.page.$$eval('.pos-row', rs => rs.length > 5 && rs.every(r => !!r.querySelector('.svc-chip') || r.textContent.includes('Not used at any service'))), 'Teams: every position names the services it is needed at (a chip per service)');
-  check((await s.page.$$('.team-panel .drag-grip')).length > 2 && !(await s.page.$('.page-head details.menu')) && !(await s.text()).match(/\((weekly|emergency|fortnightly)\)/), '… each team has a handle to drag it by, with no More menu, and no codes such as “(emergency)” show');
+  check((await s.page.$$('.team-h .drag-grip')).length > 2 && !(await s.page.$('.page-head details.menu')) && !(await s.text()).match(/\((weekly|emergency|fortnightly)\)/), '… each team has a handle to drag it by, with no More menu, and no codes such as “(emergency)” show');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s="08:00"]');
   check(await s.page.$$eval('.pos-row', rs => rs.length > 0 && rs.every(r => [...r.querySelectorAll('.svc-chip')].some(c => c.textContent === '8am'))), 'Show the teams for 8am: only the positions needed at 8am');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s=""]');
@@ -171,8 +171,8 @@ module.exports = async function (ctx) {
   const names = () => s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
   await s.settle();
   const was = await names();
-  await s.page.$eval('.team-panel .drag-grip', e => e.scrollIntoView({ block: 'center' }));
-  const grips = await s.page.$$('.team-panel .drag-grip'), from = await grips[0].boundingBox(), to = await grips[1].boundingBox();
+  await s.page.$eval('.team-h .drag-grip', e => e.scrollIntoView({ block: 'center' }));
+  const grips = await s.page.$$('.team-h .drag-grip'), from = await grips[0].boundingBox(), to = await grips[1].boundingBox();
   await s.page.mouse.move(from.x + 8, from.y + 8); await s.page.mouse.down(); await s.page.mouse.move(from.x + 30, from.y + 8, { steps: 3 });
   await s.page.evaluate(() => Hub.render());   // someone else's change arrives while the finger is still down
   await s.page.mouse.move(to.x + 40, to.y + 40, { steps: 12 }); await s.page.mouse.up(); await s.settle();
@@ -185,7 +185,7 @@ module.exports = async function (ctx) {
   await s.page.click('.pos-more[data-p="zzold"]'); await s.page.fill('#pi-text', 'Only for the old hall'); await s.page.click('#modal [data-act="rosters:posdone"]'); await s.settle();
   docs = await s.docsNow(); check(docs['positions/zzold'] && docs['positions/zzold'].tooltip === 'Only for the old hall', 'What it involves is saved from Position settings');
   await s.page.click('.pos-name[data-p="zzold"]'); await s.page.click('#modal [data-act="rosters:posdel"][data-p="zzold"]');
-  check((await s.page.textContent('.dialog')).includes('1 person is on this position'), 'deleting says what goes with the position');
+  check((await s.page.textContent('.dialog')).includes('1 volunteer is on this position'), 'deleting says what goes with the position');
   await s.page.click('[data-act="rosters:posdelgo"]'); await s.settle();
   docs = await s.docsNow(); check(!docs['positions/zzold'] && !docs['skills/zzsk'], 'a position that was entered by mistake can be deleted, with its team entries');
   t = await s.text(); check(!t.includes('Zzold position'), '… and it is gone from Teams');

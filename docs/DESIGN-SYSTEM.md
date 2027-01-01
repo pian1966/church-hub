@@ -271,7 +271,7 @@ A tab is there only for those who may open it. The new names are given in full. 
 | Petty cash | 5: Wallets, Waiting for approval, All spends, Month end, Reports | **Wallets** · **Waiting** (with its number) · **All spends** · **Month end** | Reports behind ☰ |
 | Privacy | 5: Overview, Requests, Retention, Breaches, Audit log | **Overview** · **Requests** · **Breaches** · **Audit log** | Retention is a card on Overview |
 | Pastoral care | 8: Care list, Overview, Map, Reports, Referrals, Team, Communion round, Concerns | **Care list** · **Referrals** · **Communion round** · **Concerns** | Overview, Map, Reports and Team behind ☰ |
-| Rosters | 4: Roster, People and positions, Set up, Service dates | **Roster** · **People** · **Set up** · **Dates** | Nothing moves; two names get shorter. The page's own title stays "People and positions" |
+| Rosters | 4: Roster, Volunteers and positions, Set up, Service dates | **Roster** · **Volunteers** · **Set up** · **Dates** | Nothing moves; two names get shorter. The page's own title stays "Volunteers and positions" |
 
 | New name | English | Afrikaans | isiZulu | isiXhosa | Sesotho |
 |---|---|---|---|---|---|

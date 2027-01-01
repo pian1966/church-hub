@@ -262,5 +262,11 @@ console.log('A department leader’s message, and shared conversations:');
   ok(M.firstOf(m4, get) === m1 && M.firstOf(m1, get) === m1 && M.firstOf(m4, id => id === 'm1' ? null : all[id]) === null && M.firstOf({ id: 'a', replyTo: 'a' }, () => ({ id: 'a', replyTo: 'a' })) === null, 'the first message of the conversation, or nothing when it is gone');
   ok(M.copyWho('children', 1) === 'the children’s minister' && M.copyWho('children', 2) === 'the children’s ministers' && M.copyWho('secretary', 2) === 'the church secretary' && M.copyWho('rector', 1) === 'the Senior Pastor' && M.copyWho('', 1) === '' && M.copyWho('toString', 1) === '', 'the words for who else has it');
 }
+console.log('A stamp in the phone’s own time (walk-through 2, F3)');
+{
+  ok(M.shownAt('2027-01-01 22:30', 120) === '2027-01-02 00:30' && M.shownAt('2027-01-01 06:00', 120) === '2027-01-01 08:00', 'two hours east: the next day after 22:00');
+  ok(M.shownAt('2027-01-01 01:00', -300) === '2026-12-31 20:00' && M.shownAt('2027-01-01 06:00', 330) === '2027-01-01 11:30' && M.shownAt('2027-01-01 06:00', 0) === '2027-01-01 06:00', 'west, half hours and none');
+  ok(M.shownAt('', 120) === '' && M.shownAt('2027-01-01', 120) === '2027-01-01' && M.shownAt(undefined, 120) === '', 'no time on it: as it is');
+}
 if (fails) { console.log('\n' + fails + ' test(s) FAILED'); process.exit(1); }
 console.log('\nAll message tests passed');

@@ -49,7 +49,8 @@
   /** "Today 08:15", "Yesterday 19:02" or "Tue 3 Nov 08:15" */
   function when(at) {
     if (!at) return '';
-    var day = String(at).slice(0, 10), time = String(at).slice(11, 16), t = H.today();
+    var made = new Date(String(at).replace(' ', 'T') + 'Z'), shown = Msg.shownAt(at, isNaN(made) ? 0 : -made.getTimezoneOffset());   // in this phone's own time
+    var day = shown.slice(0, 10), time = shown.slice(11, 16), t = H.today();
     var y = new Date(); y.setDate(y.getDate() - 1); var yd = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
     return (day === t ? T('Today') : day === yd ? T('Yesterday') : H.fmt(day, day.slice(0, 4) !== t.slice(0, 4))) + (time ? ' ' + time : '');
   }

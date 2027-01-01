@@ -2410,7 +2410,7 @@
         lastTeam = p.teamId;
         teamNo++;
         html += '<tr class="team-row tb-' + (teamNo % 6) + '" data-team="' + esc(p.teamId || '') + '">' + (anyCx ? '<th scope="rowgroup">' + esc((team(p.teamId) || {}).name) + '</th>' + svcs.map(function (s) { return R.isCancelled(s) ? cxCell(s) : '<td class="tm"></td>'; }).join('')
-          : '<th colspan="' + (svcs.length + 1) + '" scope="rowgroup">' + esc((team(p.teamId) || {}).name) + '</th>') + '</tr>';
+          : '<th colspan="' + (svcs.length + 1) + '" scope="rowgroup"><span class="team-name">' + esc((team(p.teamId) || {}).name) + '</span></th>') + '</tr>';
         firstRow = false;
         if (tmRow[p.teamId]) html += '<tr class="tm-row tb-' + (teamNo % 6) + '"><th scope="row">' + T('Teams') + '</th>' + svcs.map(function (s) { return R.isCancelled(s) ? '' : '<td>' + TeamsUI.dateChips(p.teamId, s, ed) + '</td>'; }).join('') + '</tr>';
       }

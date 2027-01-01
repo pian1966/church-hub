@@ -88,6 +88,15 @@ module.exports = async function (ctx) {
     const r = (el.closest('td, .ro-ppl') || el.parentNode).getBoundingClientRect();
     return { top: Math.round(r.top), left: Math.round(r.left), down: w ? Math.round(w.scrollTop) : Math.round(scrollY), across: w ? Math.round(w.scrollLeft) : 0, page: Math.round(scrollY) };
   }, sid);
+  // walk-through 2, F9: moved across, each department's band still shows its name
+  const names = s => s.page.evaluate(() => { const w = document.getElementById('ro-wrap'); w.scrollLeft = 200; const box = w.getBoundingClientRect(), pos = w.querySelector('tbody tr:not(.team-row) th').getBoundingClientRect().left;
+    return [...w.querySelectorAll('tr.team-row th')].map(th => { const r = document.createRange(); r.selectNodeContents(th); const t = r.getBoundingClientRect(); return { across: w.scrollLeft, name: th.textContent, seen: t.left >= box.left && t.right <= box.right && pos >= box.left - 1 }; }); });
+  {
+    const ses = await session('linda.pillay@example.com', many()); await ses.page.setViewportSize({ width: 390, height: 844 }); await goJan(ses);
+    const got = await names(ses);
+    check(got.length > 1 && got.every(x => x.across > 100 && x.seen), 'the grid moved 200px across: every department’s name is still on the screen (' + got.filter(x => !x.seen).map(x => x.name).join() + ')');
+    await finish(ses);
+  }
   const near = (a, b) => Math.abs(a.top - b.top) <= 2 && Math.abs(a.left - b.left) <= 2;
   s = await session('linda.pillay@example.com', many()); await s.page.setViewportSize({ width: 390, height: 844 }); await goJan(s);
   const gap = '.chip.gap[data-act="rosters:assign"][data-s="svJan2"][data-p="zz9"]';

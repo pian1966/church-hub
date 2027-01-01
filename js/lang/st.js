@@ -3923,6 +3923,8 @@ I18n.add('st', {
     "Name of the position (e.g. Camera)": "Lebitso la boemo (mohl. Khamera)",
     "How many people are needed per service?": "Ho hlokahala batho ba bakae tshebeletsong e nngwe le e nngwe?",
     "Add to {position}": "Eketsa ho {position}",
+    "Already on {position}": "O se a le ho {position}",   // needs a fluent speaker
+    "Showing {service} only": "Ho bontshwa {service} feela",   // needs a fluent speaker
     "Person": "Motho",
     "(child/teen)": "(ngwana/mocha)",
     "How often would they like to serve?": "Ba batla ho sebeletsa kgafetsa hakae?",

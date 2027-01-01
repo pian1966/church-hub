@@ -216,6 +216,8 @@ I18n.rows([
     ["Finish rearranging", "Klaar herrangskik", "Qeda ukuhlela kabusha", "Gqiba ukulungelelanisa kwakhona"],
     ["Show the departments for", "Wys die departemente vir", "Bonisa iminyango ye-", "Bonisa amasebe e-"],
     ["Every service", "Elke diens", "Zonke izinkonzo", "Zonke iinkonzo"],
+    ["Showing {service} only", "Wys net {service}", "Kuboniswa i-{service} kuphela", "Kuboniswa i-{service} kuphela"],   // zu, xh: needs a fluent speaker
+    ["Already on {position}", "Reeds op {position}", "Usevele eku-{position}", "Sele eku-{position}"],   // zu, xh: needs a fluent speaker
     ["No positions are needed at the {service} service yet. Choose them under Set up → Services.", "Nog geen posisies is by die {service}-diens nodig nie. Kies hulle onder Stel op → Dienste.", "Azikho izikhundla ezidingekayo enkonzweni ye-{service} okwamanje. Zikhethe ngaphansi kwe-Setha → Izinkonzo.", "Akukho zikhundla zifunekayo kwinkonzo ye-{service} okwangoku. Zikhethe phantsi kwe-Seka → Iinkonzo."],
     ["{n} needed at each service", "{n} nodig by elke diens", "{n} kudingeka enkonzweni ngayinye", "{n} kufuneka kwinkonzo nganye"],
     ["{n} needed at the {service} service", "{n} nodig by die {service}-diens", "{n} kudingeka enkonzweni ye-{service}", "{n} kufuneka kwinkonzo ye-{service}"],

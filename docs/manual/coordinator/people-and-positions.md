@@ -17,7 +17,7 @@ Put each person in the positions they can serve in. Only people in a position ca
 
 1. Tap **Add** beside the position.
 2. Tap the names of everyone you want.
-3. Choose which services and how often. It starts on **Monthly**.
+3. Choose which services and how often. It starts on **Monthly**. If you are showing one service at the top, only that one is chosen.
 4. Tap the button at the bottom to add them.
 
 ![Adding people to a position. The button at the bottom is ringed.](img/co-add.png)

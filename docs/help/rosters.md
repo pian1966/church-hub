@@ -437,7 +437,9 @@ Under each department's name is one line, **Rostered by the office** or **Roster
   (e.g. 2 at the 10am but 1 at the 5pm): the roster, the gaps and the printed roster follow it. The window also has **How people join**, **What it involves**
   (a short note that volunteers read on **Serve**), **Conflicts with…**, **Rename…** and **Delete this position…**. Tap **Done** when you have finished.
 - **What it involves** can be written by Administrators, the Rector and the assistant ministers.
-- Tap **8am**, **10am** or **5pm** at the top to see only that service's departments.
+- Tap **8am**, **10am** or **5pm** at the top to see only that service's departments. The chip you chose is filled and ticked, a line says **Showing 5pm only**
+  (with your service's name), each position shows only that service, and **Add** then starts with only that service chosen (you can still tap the others).
+  Tap **Every service** to see everything again.
 - Drag a department by the dots beside its name to move it (or use the arrow keys on a computer); the roster shows them in that order.
 - **Everything about one department**: tap the **☰** beside its name to open **Department settings**: **Rename…**, **Join with another department…** (two
   departments doing the same thing, e.g. Music and Worship: its positions, people and their place on the roster move across, and nobody is in it twice),
@@ -464,7 +466,8 @@ For: Roster coordinators, Administrators
 Also asked: Add a volunteer. Who can serve in each position?
 
 Open **Rosters → People**, find the position and tap **Add**. Tap the names of everyone you want (find one with **Find a name**), choose how often and at which services
-(it starts on **Monthly**, at all of the position's services), then tap **Add**, for example **Add 3 people**. Everyone you tapped gets the same choice; change one person afterwards on their page.
+(it starts on **Monthly**, at all of the position's services, or only the service you are showing at the top), then tap **Add**, for example **Add 3 people**.
+The list leaves out people who are already on the position. If you search for one of them, their name shows greyed, with **Already on** and the position, and how often they serve; it can't be tapped. Everyone you tapped gets the same choice; change one person afterwards on their page.
 Staff can also do this from the person's page with **Edit volunteering**: each position they serve in has its own line and **Change**, so changing one never changes another,
 and **Add a position** puts them in a new one.
 

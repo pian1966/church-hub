@@ -1900,6 +1900,17 @@ module.exports = async function (ctx) {
   await s.page.fill('#am-find', '');
   for (const w of who) await s.page.click('#modal .am-who[data-id="' + w.id + '"]');
   check((await s.page.textContent('#modal [data-act="rosters:savemember"]')).trim() === 'Add 3 people', '…and the button says Add 3 people');
+  // someone already on the position: hidden until searched for, then shown greyed with what they do – never as if they were missing
+  const onTea = teaBefore[0], has = '#modal .am-has[data-id="' + onTea + '"]';
+  check(!!onTea && !(await s.page.isVisible(has)) && !(await s.page.$('#modal .am-who[data-id="' + onTea + '"]')), 'Add: before a search, people already on the position are not listed');
+  const onName = await s.page.$eval(has + ' b', e => e.textContent.replace(/ \(child\/teen\)$/, ''));
+  await s.page.fill('#am-find', onName);
+  const said = await s.page.textContent(has + ' small');
+  check(await s.page.isVisible(has) && /^Already on .+ · .+/.test(said) && !(await s.page.$(has + '[data-act], ' + has + ' button')) && !(await s.page.isVisible('#modal .am-none')), '…a search shows them, not tappable, with what they do – ' + said);
+  await s.page.fill('#am-find', 'zzqxv');
+  check(await s.page.isVisible('#modal .am-none') && !(await s.page.isVisible(has)), '…“No one matches” only when neither kind matches');
+  await s.page.fill('#am-find', '');
+  check(!(await s.page.isVisible(has)) && !(await s.page.isVisible('#modal .am-none')), '…and clearing the box brings the list back as it was');
   await s.page.click('#modal [data-act="rosters:savemember"]'); await s.settle(); docs = await s.docsNow();
   const added = (await inPos('tea')).filter(x => !teaBefore.includes(x));
   check(added.sort().join() === who.map(w => w.id).sort().join() && added.every(id => docs['skills/' + id + '_tea'].frequency === 'monthly') && !(await s.page.$('#modal .overlay')), 'three people are added in one go, each monthly');

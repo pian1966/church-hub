@@ -166,7 +166,17 @@ module.exports = async function (ctx) {
   check((await s.page.$$('.team-panel .drag-grip')).length > 2 && !(await s.page.$('.page-head details.menu')) && !(await s.text()).match(/\((weekly|emergency|fortnightly)\)/), '… each team has a handle to drag it by, with no More menu, and no codes such as “(emergency)” show');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s="08:00"]');
   check(await s.page.$$eval('.pos-row', rs => rs.length > 0 && rs.every(r => [...r.querySelectorAll('.svc-chip')].some(c => c.textContent === '8am'))), 'Show the teams for 8am: only the positions needed at 8am');
+  check(await s.page.$$eval('.pos-row', rs => rs.every(r => [...r.querySelectorAll('.svc-chip')].map(c => c.textContent).join() === '8am')) && (await s.page.textContent('.svc-only')) === 'Showing 8am only', '… each row shows only the 8am tag, and a line says so');
+  check(await s.page.$eval('.team-filter .ro-chip.on', on => { const off = on.parentNode.querySelector('.ro-chip.svc:not(.on)'); return getComputedStyle(on).backgroundColor !== getComputedStyle(off).backgroundColor && /✓/.test(getComputedStyle(on, '::before').content); }), '… and the chosen chip is filled and ticked');
+  await s.page.click('.pos-row [data-act="rosters:addmember"]'); await s.page.waitForSelector('#modal .am-win');
+  const ticked = () => s.page.$$eval('#modal .sc-services .pchip', els => els.map(e => e.textContent + ':' + e.getAttribute('aria-pressed')));
+  const start = await ticked();
+  check(start.length > 1 && start.every(x => x === '8am:true' || x.endsWith(':false')) && start.includes('8am:true'), 'Add from the filtered page starts with only 8am ticked – ' + start.join());
+  await s.page.click('#modal .sc-services .pchip[aria-pressed="false"]');
+  check((await ticked()).filter(x => x.endsWith(':true')).length === 2, '… and another service can still be ticked');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s=""]');
+  check(!(await s.page.$('.svc-only')) && !(await s.page.$('[data-act="rosters:addmember"][data-only]')), 'Every service: no line, and Add is as before');
   // Drag the first team onto the second: they swap places
   const names = () => s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
   await s.settle();

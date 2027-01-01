@@ -2812,30 +2812,37 @@
     go.disabled = !n || !!why;
     if (err) err.textContent = why;
   }
-  function addDialog(po) {
-    var have = S.find('skills', function (k) { return k.positionId === po.id; }).map(function (k) { return k.personId; });
-    var people = S.find('people', function (p) { return p.active !== false && have.indexOf(p.id) < 0; }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
-    adding = { p: po.id, on: {}, st: ServeChoice.start({ pos: po }) };
+  /** only: a service chosen on People and positions – the chooser then starts with just that one ticked. */
+  function addDialog(po, only) {
+    var have = {}; S.find('skills', function (k) { return k.positionId === po.id; }).forEach(function (k) { have[k.personId] = k; });
+    var active = S.find('people', function (p) { return p.active !== false; }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
+    var people = active.filter(function (p) { return !have[p.id]; });
+    var already = active.filter(function (p) { return have[p.id]; });   // shown only when a search finds them, so that nobody looks missing
+    adding = { p: po.id, on: {}, st: ServeChoice.start({ pos: po, only: only }) };
     var title = T('Add to {position}', { position: po.name }), mic = window.Voice ? Voice.button('#am-find') : '';
+    var who = function (p) { return esc(H.name(p)) + (p.familyRole === 'child' ? ' ' + esc(T('(child/teen)')) : ''); };
     var chips = people.map(function (p) {
-      return '<button type="button" class="pchip am-who" aria-pressed="false" data-act="rosters:ampick" data-id="' + esc(p.id) + '">' + esc(H.name(p)) + (p.familyRole === 'child' ? ' ' + esc(T('(child/teen)')) : '') + '</button>';
+      return '<button type="button" class="pchip am-who" aria-pressed="false" data-act="rosters:ampick" data-id="' + esc(p.id) + '">' + who(p) + '</button>';
+    }).join('') + already.map(function (p) {
+      return '<span class="am-has" data-id="' + esc(p.id) + '" hidden><b>' + who(p) + '</b><small>' + esc(T('Already on {position}', { position: po.name })) + ' · ' + esc(serveShort(have[p.id], po)) + '</small></span>';
     }).join('');
-    H.modal(H.dialogHead(title, (team(po.teamId) || {}).name) + '<div class="dlg-body am-win">' + (people.length
+    H.modal(H.dialogHead(title, (team(po.teamId) || {}).name) + '<div class="dlg-body am-win">' + (people.length ? '' : '<p class="empty am-all">' + T('Everyone is on this position already.') + '</p>') + (active.length
       ? '<div class="am-findrow"><label class="search">' + H.icon(H.ICON.search, 18) + '<input id="am-find" type="search" autocomplete="off" aria-label="' + esc(T('Find a name')) + '" placeholder="' + esc(T('Find a name')) + '"></label>' + mic + '</div>' +
         '<div class="pchips am-list" role="group" aria-label="' + esc(T('Who would you like to add?')) + '">' + chips + '</div><p class="hint am-none" hidden>' + T('No one matches') + '</p>' +
-        '<div id="am-how">' + ServeChoice.html(adding.st, 'rosters') + '</div><p class="note warn" id="am-err" role="alert"></p>'
-      : '<p class="empty">' + T('Everyone is on this position already.') + '</p>') + '</div>' +
+        (people.length ? '<div id="am-how">' + ServeChoice.html(adding.st, 'rosters') + '</div><p class="note warn" id="am-err" role="alert"></p>' : '')
+      : '') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
       (people.length ? '<button class="btn main" data-act="rosters:savemember" data-p="' + esc(po.id) + '" disabled>' + T('Add people') + '</button>' : '') + '</div>', T('Add someone to this position'));
     addState();
     var box = document.getElementById('am-find'); if (!box) return;
     box.addEventListener('input', function () {
       var q = box.value.trim(), shown = 0, hit = {};
-      people.forEach(function (p) { if (!q || H.matches(H.name(p) + ' ' + (p.firstName || '') + ' ' + (p.preferredName || '') + ' ' + (p.lastName || ''), q)) hit[p.id] = true; });
+      active.forEach(function (p) { if ((!q && !have[p.id]) || (q && H.matches(H.name(p) + ' ' + (p.firstName || '') + ' ' + (p.preferredName || '') + ' ' + (p.lastName || ''), q))) hit[p.id] = true; });
       // Nothing matches as written: names that sound like it (said aloud, or spelt by ear)
-      if (q.length >= 3 && !Object.keys(hit).length && window.NameList) NameList.rank(q, people).slice(0, 8).forEach(function (h) { hit[h.id] = true; });
-      [].forEach.call(document.querySelectorAll('#modal .am-who'), function (b) { b.hidden = !hit[b.dataset.id]; if (!b.hidden) shown++; });
-      var none = document.querySelector('#modal .am-none'); if (none) none.hidden = shown > 0;
+      if (q.length >= 3 && !Object.keys(hit).length && window.NameList) NameList.rank(q, active).slice(0, 8).forEach(function (h) { hit[h.id] = true; });
+      [].forEach.call(document.querySelectorAll('#modal .am-who, #modal .am-has'), function (b) { b.hidden = !hit[b.dataset.id]; if (!b.hidden) shown++; });
+      var none = document.querySelector('#modal .am-none'); if (none) none.hidden = shown > 0 || !q;
+      var all = document.querySelector('#modal .am-all'); if (all) all.hidden = !!q;   // never two "nothing here" lines
     });
   }
 
@@ -2874,8 +2881,8 @@
   /** A service as a small chip in its own colours ("8am", "10am", "5pm"). */
   function svcChip(x) { return '<span class="svc-chip" style="' + themeStyle(Serving.themeOf(x)) + '">' + esc(slotName(x.id)) + '</span>'; }
   /** Where a position is needed, spelt out every time: a chip per service (never a blank that secretly means "all"). */
-  function neededAt(p) {
-    var on = Serving.positionSlots(p, S.settings());
+  function neededAt(p, only) {
+    var on = only ? [only] : Serving.positionSlots(p, S.settings());   // one service chosen on the page: that one's chip alone
     if (!on.length) return '<span class="svc-chips"><span class="tag grey">' + T('Not used at any service') + '</span></span>';
     return '<span class="svc-chips" aria-label="' + esc(T('Needed at: {services}', { services: on.map(function (x) { return slotName(x.id); }).join(', ') })) + '">' + on.map(svcChip).join('') +
       (Serving.isCommunion(p) ? '<span class="svc-note">' + H.icon(CHALICE, 13) + T('Communion services only') + '</span>' : '') + '</span>';
@@ -2944,7 +2951,8 @@
     if (used.length > 1) html += '<div class="ro-view team-filter" role="group" aria-label="' + esc(T('Show the departments for')) + '"><span class="muted small">' + T('Show the departments for') + '</span>' +
       '<button type="button" class="ro-chip' + (slot ? '' : ' on') + '" aria-pressed="' + !slot + '" data-act="rosters:teamslot" data-s="">' + T('Every service') + '</button>' +
       regular.map(chip).join('') + (slot && slot.special ? chip(slot) : '') +
-      specials.filter(function (x) { return !slot || x.id !== slot.id; }).map(chip).join('') + '</div>';
+      specials.filter(function (x) { return !slot || x.id !== slot.id; }).map(chip).join('') + '</div>' +
+      (slot ? '<p class="svc-only" role="status">' + esc(T('Showing {service} only', { service: slotName(slot.id) })) + '</p>' : '');
     if (manager() && tl.length > 1) html += '<p class="hint sort-hint">' + Polish.svg('grip', 14) + T('Drag a department by its dots to change the order. It is the order on the roster too.') + '</p>';
     var skills = S.list('skills'), tdata = manager() ? engineData() : null;
     var shown = tl.map(function (t) { return { t: t, ps: S.find('positions', function (p) { return p.teamId === t.id && (!slot || Serving.runsAtSlot(p, slot)); }) }; }).filter(function (x) { return !slot || x.ps.length; });
@@ -2958,8 +2966,8 @@
         // The row: its name (which opens Position settings), where it is needed, who can fill it, and Add
         var set = canPosition();
         var name = set ? '<button type="button" class="pos-name" data-act="rosters:posset" data-p="' + esc(p.id) + '">' + esc(p.name) + '</button>' : '<b>' + esc(p.name) + '</b>';
-        return '<div class="pos-row" data-p="' + esc(p.id) + '"><div class="row pos-head"><span class="grow">' + name + neededAt(p) + '</span>' +
-          (manager() ? '<button class="btn small" data-act="rosters:addmember" data-p="' + p.id + '">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button>' : '') +
+        return '<div class="pos-row" data-p="' + esc(p.id) + '"><div class="row pos-head"><span class="grow">' + name + neededAt(p, slot) + '</span>' +
+          (manager() ? '<button class="btn small" data-act="rosters:addmember" data-p="' + p.id + '"' + (slot ? ' data-only="' + esc(slot.id) + '"' : '') + '>' + H.icon(H.ICON.plus, 16) + T('Add') + '</button>' : '') +
           (set ? '<button type="button" class="icon-btn ghost pos-more" data-act="rosters:posset" data-p="' + esc(p.id) + '" aria-label="' + esc(T('Position settings: {position}', { position: p.name })) + '" title="' + esc(T('Position settings')) + '">' + H.icon(H.ICON.menu, 18) + '</button>' : '') + '</div>' +
           (ks.length ? '<details class="pos-names" data-p="' + esc(p.id) + '"' + (openPos[p.id] ? ' open' : '') + '><summary>' + esc(fillLine(Serving.fillCount(ks, p, slot || null, H.today()))) + '</summary><div class="list" style="margin-top:8px">' + ks.map(function (k) {
             var pp = person(k.personId);
@@ -4228,7 +4236,7 @@
       },
       addmember: function (el) {
         if (!manager()) { var lt = team((pos(el.dataset.p) || {}).teamId); if (lt && H.can('rosters.lead', lt.id)) askJoinDialog(lt, el.dataset.p); return; }   // a leader adds only people who offered
-        var po = pos(el.dataset.p); if (po) addDialog(po);
+        var po = pos(el.dataset.p); if (po) addDialog(po, el.dataset.only);
       },
       ampick: function (el) {
         if (!adding) return;

@@ -62,7 +62,21 @@ module.exports = async function (ctx) {
   check(/Tap again to remove/.test(await s.page.textContent('#modal')), 'taking someone off asks: Tap again to remove');
   await finish(s);
 
-  /* ---------- “church office”, not “coordinator”, for volunteers and department leaders ---------- */
+  /* ---------- walk-through 2, F11: the window to add someone, on a phone ---------- */
+  s = await session('linda.pillay@example.com', drafts(d => {
+    Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('blockouts/') || k.startsWith('away/')).forEach(k => delete d[k]);
+    const door = Object.keys(d).filter(k => k.startsWith('skills/') && d[k].positionId === 'door' && d[k].personId !== 'p14').map(k => d[k].personId).filter(id => d['people/' + id] && d['people/' + id].active !== false);
+    d['groups/gLong'] = { name: 'Together', kind: 'together', strength: 'must', memberIds: [door[0], 'p01', 'p05'] };
+  }));
+  await s.page.setViewportSize({ width: 390, height: 844 }); await goJan(s);
+  await s.page.click('.chip.gap[data-act="rosters:assign"][data-s="svJan"][data-p="door"]'); await s.page.waitForSelector('#modal .list .item');
+  const rows = await s.page.$$eval('#modal .list .item', els => els.map(e => ({ text: e.textContent, cut: [...e.querySelectorAll('small')].some(x => x.scrollWidth > x.clientWidth) })));
+  check(rows.some(r => /Serves together with/.test(r.text)) && rows.every(r => !r.cut), 'Add someone on a phone: the whole “Serves together with …” line can be read');
+  check(rows.some(r => /Available/.test(r.text)) && rows.every(r => (r.text.match(/Available/g) || []).length <= 1), '…“Available” is said once in a row');
+  check(await s.page.$eval('#modal .dlg-foot a[href="#/rosters/teams"] svg path', p => p.getAttribute('d')) === 'M5 12h14M13 6l6 6-6 6', '…and Volunteers and positions has an arrow, not a cross');
+  await finish(s);
+
+  /* ---------- “church office”, not “coordinator", for volunteers and department leaders ---------- */
   s = await session('tim.jacobs@example.com', drafts(d => { Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p14').forEach(k => delete d[k]); delete d['teams/tech'].leaderIds; d['rosterConfig/leaders'] = { by: {} };
     d['settings/church'].modules = Object.assign({}, d['settings/church'].modules, { me: false }); })); await s.go('rosters/mine');   // with Me switched off, serving is on Rosters await s.page.waitForSelector('main h1');
   const mine = await s.text();

@@ -310,3 +310,8 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
 @media (max-width: 700px) { .groups-tabs > * { align-self: stretch; } }
 .groups-tabs > select.groups-kind { max-width: 320px; }
 @media (max-width: 700px) { .groups-tabs > select.groups-kind { max-width: none; } }
+/* A phone number, an email address and the map pin in a group can each be tapped: none under 36 px high */
+main:has(.groups-tabs) .item small a:is([href^="tel:"], [href^="mailto:"]) { display: inline-flex; align-items: center; min-height: 36px; }
+main:has(.groups-tabs) .map-link { width: 36px; height: 36px; margin-block: -8px; }
+/* A long button name wraps rather than make the page wider than the phone (isiXhosa, Sesotho) */
+main:has(.groups-tabs) .btns > .btn { white-space: normal; max-width: 100%; }

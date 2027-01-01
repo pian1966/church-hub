@@ -10,6 +10,8 @@
   .v-tabs .badge { margin: 0; min-width: 16px; height: 16px; padding: 0 var(--s1); }
 }
 .v-crumb { min-height: 36px; }
+.v-page .row-menu .icon-btn { min-width: 36px; min-height: 36px; }
+.v-page select:is([data-vmap], [data-vrep]) { min-height: 36px; padding: 0 var(--s2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; max-width: 100%; }
 .v-empty { text-align: center; padding: 48px 20px; max-width: 520px; margin: 12px auto; }
 .v-empty h2 { margin: 12px 0 6px; font-size: 21px; }
 .v-empty p { color: var(--muted); margin: 0 0 18px; line-height: 1.55; }
@@ -166,6 +168,7 @@ html[data-mode=dark] .v-needrow.late { background: #3A1E1D; border-color: #7A3A3
 .v-return .field { margin-bottom: 12px; }
 .v-round-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; color: var(--muted); }
 .v-round-top .btn { margin-left: auto; }
+.v-round-top > span { flex: 1 1 200px; min-width: 0; }
 .v-round-list { display: grid; gap: 8px; }
 .v-round-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; min-width: 0; }
 .v-round-row .grow { min-width: 0; }

@@ -165,7 +165,7 @@ module.exports = async function (ctx) {
   const told = await carry(s);
   // Leaving with unsaved changes asks first
   await edit(s, 'Amazing Grace'); await s.page.fill('#od-m', '9'); await done(s);
-  await s.page.click('.od-back a'); await s.page.waitForSelector('[data-act="order:leave"]');
+  await s.page.click('main a.crumb'); await s.page.waitForSelector('[data-act="order:leave"]');
   check(await s.page.evaluate(() => location.hash) === '#/order/' + ID, 'leaving with unsaved changes asks first');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   check(!!(await s.page.$('[data-act="order:save"]')), 'Keep working: the change is still there');
@@ -176,7 +176,7 @@ module.exports = async function (ctx) {
   x = await svc(s);
   check(x.cancelled === true && x.cancelReason === 'Storm' && x.order.some(i => i.m === 9), 'the cancellation made meanwhile survives Save');
   await edit(s, 'Amazing Grace'); await s.page.fill('#od-m', '7'); await done(s);
-  await s.page.click('.od-back a'); await s.page.waitForSelector('[data-act="order:leave"]'); await act(s, 'leave'); await s.page.waitForSelector('.od-card');
+  await s.page.click('main a.crumb'); await s.page.waitForSelector('[data-act="order:leave"]'); await act(s, 'leave'); await s.page.waitForSelector('.od-card');
   check((await svc(s)).order.some(i => i.m === 9) && !(await svc(s)).order.some(i => i.m === 7), 'Leave without saving: nothing was written');
   await finish(s);
 

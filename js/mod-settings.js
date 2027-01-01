@@ -150,7 +150,7 @@
   function layout(a, body, home) {
     var x = sectionOf(a), one = (body.match(/<section class="panel/g) || []).length === 1;
     if (one) body = body.replace(/<h2>[\s\S]*?<\/h2>/, '');
-    return '<div class="set-page' + (home ? ' set-home' : '') + '">' + (home ? '' : '<a class="crumb set-back" href="#/settings">‹ ' + T('Settings') + '</a>') +
+    return '<div class="set-page' + (home ? ' set-home' : '') + '">' + (home ? '' : '<a class="crumb set-back" href="#/settings">' + H.icon(H.ICON.back, 16) + T('Settings') + '</a>') +
       '<div class="page-head"><div><h1>' + T('Settings') + '</h1></div></div>' +
       (home ? setList() : '') +
       '<div class="set-wrap">' + setNav(x[0]) + '<div class="set-main" id="set-' + x[0] + '"><header class="set-head"><h2>' + esc(T(x[1])) + '</h2><p>' + esc(T(x[2])) + '</p></header>' + body + '</div></div></div>';

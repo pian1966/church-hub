@@ -59,7 +59,6 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 28px 32px 96px; 
 
 /* ---------- page parts ---------- */
 .lead { margin: 6px 0 0; color: var(--muted); font-size: 15px; max-width: 70ch; }
-.crumb { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 600; text-decoration: none; margin-bottom: 8px; }
 .block { margin-bottom: 26px; }
 .block > h2 { font-size: 18px; margin: 0 0 10px; }
 .band + .band { margin-top: 28px; }
@@ -87,7 +86,7 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .f-ico { flex: none; color: var(--muted); opacity: .7; }
 .kv dt .f-ico { opacity: .8; }
 @media print { .f-ico { display: none; } }
-.field input, .field select, .field textarea, .search input, select.inline { border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); padding: 10px 12px; min-height: 44px; font-weight: 400; font-size: 15px; width: 100%; }
+.field input, .field select, .field textarea, .search input, select.inline { border: 1px solid var(--line-strong); border-radius: 10px; background-color: var(--surface); padding: 10px 12px; min-height: 44px; font-weight: 400; font-size: 15px; width: 100%; }
 /* Dates that can be typed (js/datebox.js): a box to type in, and the phone's calendar behind a small button */
 .date-typed { display: flex; gap: 6px; align-items: stretch; }
 .date-typed .date-text { flex: 1; min-width: 0; }
@@ -422,7 +421,7 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 /* Church at a glance (People, Administrators) */
 .glance-wrap { margin: 0 0 6px; }
 .glance-wrap > summary { cursor: pointer; padding: 10px 0; list-style-position: inside; }
-.glance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.glance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
 .glance h3 { margin: 0 0 10px; font-size: 15px; }
 .sbars { display: grid; gap: 6px; }
 .sbar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; align-items: center; gap: 10px; font-size: 13.5px; min-height: 24px; }
@@ -501,7 +500,7 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .pp-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s2); }
 .pp-filters > .find-box.find-inline, .pp-filters > select { flex: 1 1 150px; max-width: 260px; }
 .pp-sort { display: flex; flex: 1 1 170px; max-width: 280px; align-items: center; gap: var(--s2); }
-.pp-sort > .find-box, .pp-sort > select { flex: 1 1 0; min-width: 0; }
+.pp-sort > .find-box, .pp-sort > select { flex: 1 1 0; min-width: 108px; }
 .pp-countrow { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); min-height: 36px; margin-bottom: var(--s1); }
 .pp-countrow #pp-count { margin: 0; }
 .pp-showmore { margin: var(--s3) 0 0; text-align: center; }
@@ -542,7 +541,7 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .field input::placeholder, .field textarea::placeholder { color: #A39A92; opacity: 1; }
 
 /* ---------- Me (members' details, days away, serving) ---------- */
-.me-tabs { margin: 0 0 18px; }
+.me-tabs { margin: 0 0 var(--s4); }
 .me-cal { min-width: 44px; flex: 0 0 auto; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); text-align: center; font-size: 11px; font-weight: 600; text-transform: uppercase; line-height: 1.1; padding: 5px 4px; }
 .me-cal b { display: block; font-size: 18px; color: var(--ink); }
 .me-offer { display: block; margin-top: 4px; }
@@ -985,7 +984,7 @@ label.set-row { cursor: pointer; }
 .set-c input[aria-required], .set-c input.find-in[aria-required], .set-c .find-box.is-req .find-in,
 html[data-mode=dark] .set-c input[aria-required]:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]) { background-color: var(--req-bg); border-color: var(--req-line); box-shadow: inset 3px 0 0 var(--req-mark); }
 /* A phone's Settings (700px and under): #/settings is only the list of sections (.set-phone); a section has a way back and no strip */
-.set-phone, .set-back { display: none; }
+.set-phone, .crumb.set-back { display: none; }
 @media (max-width: 700px) {
   .set-home .set-wrap { display: none; }
   .set-phone { display: block; }
@@ -994,7 +993,7 @@ html[data-mode=dark] .set-c input[aria-required]:not([type=checkbox]):not([type=
   .set-phone .set-q { display: flex; min-height: 44px; }
   .set-phone .set-none { display: block; }
   .set-phone .set-none[hidden] { display: none; }
-  .set-back { display: inline-flex; align-items: center; min-height: 40px; }
+  .crumb.set-back { display: inline-flex; }
   .set-page:not(.set-home) > .page-head, .set-page:not(.set-home) .set-nav { display: none; }
   .set-head h2 { font-size: 24px; }
 }
@@ -1314,7 +1313,7 @@ details.lib-more > summary { cursor: pointer; font-weight: 600; color: var(--acc
 #lib-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #lib-more[hidden] { display: none; }
 .lib-show { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
-.lib-books-head .lib-show select, #lib-more .lib-show select { width: auto; min-width: 72px; min-height: 40px; margin: 0; padding: 6px 10px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 9px; }
+.lib-books-head .lib-show select, #lib-more .lib-show select { width: auto; min-width: 72px; min-height: 40px; margin: 0; padding-block: 6px; padding-left: 10px; font: inherit; color: var(--ink); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: 9px; }
 /* An item's loans, under it in the one list (librarians): who has it, and Returned */
 .lib-loans { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; }
 .lib-loan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line-2); }
@@ -1962,8 +1961,7 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 @media (max-width: 700px) { .item .turn-more, .item .crew { padding-left: 0; } }
 
 /* A person's page: the Edit details button sits at the top right, level with the way back, where it is found first */
-.crumb-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.crumb-bar .crumb { margin-bottom: 0; }
+.crumb-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .plus-code { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; text-decoration: none; }
 .plus-code:hover { text-decoration: underline; }
 

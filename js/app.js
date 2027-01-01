@@ -117,12 +117,15 @@ var Hub = (function () {
   }
 
   /* ---------- helpers ---------- */
+  /** The way back above a page's title: one look everywhere (docs/DESIGN-SYSTEM.md "The page heading"). label is ready to show. */
+  function back(href, label) { return '<a class="crumb" href="' + href + '">' + icon(ICON.back, 16) + label + '</a>'; }
   /** A small "i" that explains something: shown when the mouse is over it, when it has the keyboard's focus, or when tapped
    *  (phones). The text floats above the page (wireTips), so tables that scroll don't cut it off. */
   function tip(text) { return '<span class="tip" tabindex="0" role="button" aria-label="' + esc(text) + '" data-tip="' + esc(text) + '">i</span>'; }
-  var tipBox = null, tipFor = null;
+  var tipBox = null, tipFor = null, tipAt = 0;
   function tipShow(el) {
     if (!el || !el.getAttribute) return;
+    if (tipFor !== el) tipAt = Date.now();
     if (!tipBox) { tipBox = document.createElement('div'); tipBox.className = 'tip-box'; tipBox.setAttribute('role', 'tooltip'); document.body.appendChild(tipBox); }
     tipFor = el; tipBox.textContent = el.getAttribute('data-tip'); tipBox.hidden = false;
     var r = el.getBoundingClientRect(), w = Math.min(280, window.innerWidth - 24); tipBox.style.maxWidth = w + 'px';
@@ -134,7 +137,8 @@ var Hub = (function () {
   if (typeof document !== 'undefined') {
     document.addEventListener('mouseover', function (e) { var t = e.target.closest && e.target.closest('.tip'); if (t) tipShow(t); else if (tipFor && !tipFor.contains(document.activeElement)) tipHide(); });
     document.addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('tip')) tipShow(e.target); else tipHide(); });
-    document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('.tip'); if (t) { e.preventDefault(); e.stopPropagation(); if (tipFor === t && tipBox && !tipBox.hidden) tipHide(); else tipShow(t); } else tipHide(); }, true);
+    document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('.tip'); if (t) { e.preventDefault(); e.stopPropagation(); if (tipFor === t && tipBox && !tipBox.hidden && Date.now() - tipAt > 700) tipHide(); else tipShow(t); }   // a finger's tap counts as mouse, focus and click in one: what it has just opened stays open
+      else tipHide(); }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') tipHide(); });
     window.addEventListener('scroll', tipHide, { passive: true });
   }
@@ -986,7 +990,7 @@ var Hub = (function () {
     if (left === 1) left = 0;   // one more line takes no more room than the button would
     return '<section class="block" id="home-todo"><h2>' + T('To do') + '</h2>' + (todos.length ? '<ul class="todo">' + todos.slice(0, left > 0 ? TODO_FIRST : todos.length).map(function (t) {
         return '<li><a href="' + esc(t.href) + '"><span class="dot" style="--c:' + t.mod.tint + '"></span><span class="grow">' + esc(t.text) + '</span><span class="tag" style="--c:' + t.mod.tint + '">' + esc(T(t.tag || t.mod.name)) + '</span></a></li>';
-      }).join('') + '</ul>' + (left > 0 ? '<button type="button" class="link todo-more" data-act="hub:todoall">' + T('Show {n} more', { n: left }) + '</button>' : '') : '<p class="todo-none">' + T('Nothing needs you right now.') + '</p>') + '</section>';
+      }).join('') + '</ul>' + (left > 0 ? '<button type="button" class="btn quiet todo-more" data-act="hub:todoall">' + T('Show {n} more', { n: left }) + '</button>' : '') : '<p class="todo-none">' + T('Nothing needs you right now.') + '</p>') + '</section>';
   }
   /** Home: what needs the person first; news, tips and the apps after it. */
   function renderHome() {
@@ -2070,7 +2074,7 @@ var Hub = (function () {
   /** The name of a screen this person may open (by the id of its part of the app), or '' if there is none for them – Help's "Open …" buttons. */
   function openName(id) { if (id === 'home') return T('Home'); var m = moduleById(id); return m && opens(m) ? T(m.name) : ''; }
   return { bioCard: bioCard, nameChip: nameChip, openName: openName, groupMods: groupMods, tip: tip, speed: function () { return speed; }, register: register, isOn: isOn, start: start, render: render, go: go, can: can, user: function () { return user; }, ROLES: ROLES,
-    menu: menu, esc: esc, fmt: fmt, today: today, name: name, byName: byName, names: names, familyName: familyName, avatar: avatar, shrinkPhoto: shrinkPhoto, cropPhoto: cropPhoto, icon: icon, brandMark: brandMark, ICON: ICON, mapLink: mapLink, pause: pause, modal: modal, closeModal: closeModal, autoForget: autoForget,
+    menu: menu, back: back, esc: esc, fmt: fmt, today: today, name: name, byName: byName, names: names, familyName: familyName, avatar: avatar, shrinkPhoto: shrinkPhoto, cropPhoto: cropPhoto, icon: icon, brandMark: brandMark, ICON: ICON, mapLink: mapLink, pause: pause, modal: modal, closeModal: closeModal, autoForget: autoForget,
     THEMES: THEMES, themeOf: themeOf, themeFrom: themeFrom, themeFor: themeFor, myColor: myColor, myLook: myLook, applyTheme: applyTheme,
     dialogHead: dialogHead, noConnection: noConnection, toast: toast, busy: busy, matches: matches, markRequired: markRequired, reqKey: reqKey, download: download, confirmBtn: confirmBtn, MON: MON, DOW: DOW, roleLabel: roleLabel, personRole: personRole, tags: function () { return user ? homeTags() : ['everyone']; }, myLabel: myLabel, attendee: attendee, attendeeCan: attendeeCan, partnerAccess: partnerAccess, isRector: function () { return realRector() && !Store.preview(); }, canViewAs: function () { return canViewAs() && !Store.preview(); }, viewChoices: function () { return canViewAs() ? viewChoices() : []; }, isSenior: isSenior, PASTOR_CAN: PASTOR_CAN, T: T, mon: function () { return I18n.mon(); } };
 })();

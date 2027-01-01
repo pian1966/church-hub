@@ -137,8 +137,7 @@
   }
   function topic(file) {
     var tg = tags(), list = st.entries.filter(function (e) { return e.page === file && Help.fits(e, tg); });
-    return '<p class="help-back"><a href="#/help">‹ ' + T('Back to Help') + '</a></p>' +
-      (list.length ? '<section class="panel help-list">' + list.map(function (e) { return item(e, false); }).join('') + '</section>' : '<p class="empty">' + T('Nothing on this topic is for your kind of access.') + '</p>');
+    return (list.length ? '<section class="panel help-list">' + list.map(function (e) { return item(e, false); }).join('') + '</section>' : '<p class="empty">' + T('Nothing on this topic is for your kind of access.') + '</p>');
   }
 
   function render(parts) {
@@ -146,7 +145,7 @@
     var file = parts && parts[0] && Help.PAGES.some(function (p) { return p[0] === parts[0]; }) ? parts[0] : '';
     var head = '<div class="page-head"><div><h1>' + (file ? esc(pageName(file)) : T('Help')) + '</h1><p class="lead">' +
       (file ? T('Questions and answers about this part of Church & Trellis.') : T('Ask a question about using Church & Trellis, or look through the help pages.')) + '</p></div></div>';
-    if (file) return head + (st.ready ? topic(file) : st.failed ? failed() : '<p class="muted">' + T('Loading…') + '</p>');
+    if (file) return H.back('#/help', T('Help')) + head + (st.ready ? topic(file) : st.failed ? failed() : '<p class="muted">' + T('Loading…') + '</p>');
     var back = window.GettingStartedCard ? GettingStartedCard.helpRow() : '';   // the hidden Home card comes back from here
     return head + back + askBox() + (st.failed ? failed() : '') + answer() + topics() + manualLink();
   }

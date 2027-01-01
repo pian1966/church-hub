@@ -5,8 +5,6 @@
 .sg-chip, .sg-answer, .sg-top .btn, .sg-save .btn, .sg-set .btn, .sg-files, .sg-links .btn, .sg-head .btn { white-space: normal; max-width: 100%; }
 .sg-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .sg-chip[aria-pressed="true"], .sg-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
-.sg-back { margin: 0 0 8px; }
-.sg-back a { text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; min-height: 36px; }
 
 /* ---------- the list ---------- */
 .sg-search { margin-bottom: 8px; }
@@ -22,9 +20,7 @@
 .tag.sg-new { --c: #1F8A4C; }
 
 /* ---------- a song ---------- */
-.sg-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; margin-bottom: 12px; }
-.sg-head > div:first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
-.sg-head h2 { margin: 0; }
+.sg-head { margin-bottom: var(--s3); overflow-wrap: anywhere; }
 .sg-head p { margin: 4px 0 0; }
 .sg-head .tag { white-space: normal; }
 .sg-chartbox h3 { margin: 4px 0; font-size: 14px; }

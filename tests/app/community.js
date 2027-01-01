@@ -218,6 +218,7 @@ module.exports = async function (ctx) {
   // Linda ticks "See the Community board": asked first, because notices are already on the board
   s = await session('linda.pillay@example.com', seed);
   await s.go('settings/attendees'); await s.page.waitForSelector('.st-att[value="board"]');
+  await s.atRest();   // the app's own late saves draw the page again, which would take the tick off on a slow computer
   await s.page.check('.st-att[value="board"]'); await s.page.click('[data-act="settings:attendees"]');
   await s.page.waitForSelector('[data-act="settings:attendeesgo"]');
   check(/notices are on the board now\. They were pinned when only Church Partners could see them/.test(await s.page.textContent('#modal')), 'switching the board on for attendees asks first, saying how many notices they would read');

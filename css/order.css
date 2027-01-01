@@ -12,9 +12,7 @@
 .tag.od-off { --c: #C0392B; }
 
 /* ---------- one service ---------- */
-.od-back { margin: 0 0 var(--s2); }
-.od-back a { text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; min-height: 36px; }
-.od-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 16px; color: var(--muted); }
+.od-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; color: var(--muted); }
 .od-log { margin-bottom: 16px; }
 .od-log h2 { margin: 0 0 8px; font-size: 16px; }
 .od-log ul, .od-changes { margin: 0; padding-left: 20px; }

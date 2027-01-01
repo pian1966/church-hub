@@ -932,4 +932,21 @@ module.exports = async function (ctx) {
   await finish(s);
 
   /* ---------- Elvanto: approved leave → Unavailable Volunteers ---------- */
+
+  /* ---------- one way back on every page, and an "i" that stays open when it is tapped (polish 5) ---------- */
+  {
+    const s = await session('linda.pillay@example.com', seedDocs()); await s.page.setViewportSize({ width: 390, height: 844 });
+    const odd = [];
+    for (const [at, to] of [['people/mail', '#/people'], ['people/duplicates', '#/people'], ['help/me', '#/help'], ['privacy/retention', '#/privacy'], ['me/themes', '#/me'], ['messages/groups', '#/messages'], ['leave/settings', '#/leave'], ['about/brochure/members', '#/about']]) {
+      await s.go(at); await s.page.waitForSelector('main .crumb').catch(() => {});
+      const ok = await s.page.evaluate(t => { const c = document.querySelector('main .crumb'), h = document.querySelector('main .page-head'); if (!c || !h) return false; const a = c.getBoundingClientRect(); return c.getAttribute('href').startsWith(t) && !!c.querySelector('svg') && a.height >= 36 && a.bottom <= h.getBoundingClientRect().top + 1; }, to);
+      if (!ok) odd.push(at);
+    }
+    check(!odd.length, 'the way back stands above the title, the same on every page and big enough to tap' + (odd.length ? '; not on: ' + odd.join(', ') : ''));
+    await s.go('me/consent'); await s.page.waitForSelector('main .tip'); await s.page.click('main .tip');
+    check(await s.page.evaluate(() => { const b = document.querySelector('.tip-box'); return !!b && !b.hidden && b.textContent.length > 5; }), 'the little “i” stays open when it is tapped');
+    await s.page.waitForTimeout(800); await s.page.click('main .tip');
+    check(await s.page.evaluate(() => document.querySelector('.tip-box').hidden), '…and a second tap closes it');
+    await finish(s);
+  }
 };

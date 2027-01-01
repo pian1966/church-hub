@@ -198,10 +198,9 @@
     if (!admin) bro.edit = false;
     var nav = broNav(who);
     var frame = '<div class="bro-wrap" data-keep><iframe id="bro-frame" title="' + esc(broTitle(who)) + '" src="' + esc(broSrc(who)) + '"></iframe></div>';
-    if (!admin) return '<div class="page-head"><div><h1>' + T('Brochures') + '</h1><p class="lead">Fold-out A4 brochures to print or save as PDF.</p></div>' +   // the Rector: open and print
-      '<div class="btns"><a class="btn" href="#/about">' + H.icon(H.ICON.back, 18) + T('About') + '</a><button class="btn primary" data-act="about:broprint">Print or save as PDF</button></div></div>' + nav + frame;
-    return '<div class="page-head"><div><h1>' + T('Brochures') + '</h1><p class="lead">Fold-out A4 brochures to print or save as PDF. Change the wording, colour and font to suit your church.</p></div>' +
-      '<div class="btns"><a class="btn" href="#/about">' + H.icon(H.ICON.back, 18) + T('About') + '</a></div></div>' +
+    if (!admin) return H.back('#/about', T('About')) + '<div class="page-head"><div><h1>' + T('Brochures') + '</h1><p class="lead">Fold-out A4 brochures to print or save as PDF.</p></div>' +   // the Rector: open and print
+      '<div class="btns"><button class="btn main" data-act="about:broprint">Print or save as PDF</button></div></div>' + nav + frame;
+    return H.back('#/about', T('About')) + '<div class="page-head"><div><h1>' + T('Brochures') + '</h1><p class="lead">Fold-out A4 brochures to print or save as PDF. Change the wording, colour and font to suit your church.</p></div></div>' +
       broNav(who) +
       '<section class="panel bro-tools" data-noauto>' +
         '<div class="btns" style="margin:0"><button class="btn' + (bro.edit ? '' : ' primary') + '" data-act="about:broedit">' + (bro.edit ? H.icon(H.ICON.check, 18) + 'Done editing' : 'Edit the wording') + '</button>' +
@@ -251,7 +250,7 @@
       '.bro-eye:hover{opacity:1}.pn.bro-over{outline:4px solid #D92D20;outline-offset:-4px}' +
       '@media print{.bro-eye{display:none}.bro-off{display:none!important}[data-bk]{outline:none!important}.pn.bro-over{outline:none}}' : '');
     if (bro.edit && Store.isAdmin()) broEditable(doc, who, lang);
-    var fit = function () { fr.style.height = Math.max(400, doc.documentElement.scrollHeight) + 'px'; broCheck(doc, stale); };
+    var fit = function () { if (!doc.documentElement) return; fr.style.height = Math.max(400, doc.documentElement.scrollHeight) + 'px'; broCheck(doc, stale); };   // the page may have moved on by then
     fit(); setTimeout(fit, 300); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(fit);
   }
   function broFill(doc) {

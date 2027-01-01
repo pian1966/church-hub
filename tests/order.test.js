@@ -190,5 +190,28 @@ console.log('Several people on one item (also)');
   ok(O.firstWho({ pos: 'a', also: [{ name: 'n' }, { who: 'p03' }, { who: 'p04' }] }) === 'p03' && O.firstWho({ pos: 'a' }) === '', 'the first person named');
 }
 
+console.log('Filling in positions from the roster');
+{
+  const P = (id, name, more) => Object.assign({ id, name }, more);
+  const all = [P('read', 'Reading'), P('pray', 'Prayer'), P('preach', 'Preacher'), P('stew', 'Collection stewards'), P('wine', 'Communion wine'), P('bread', 'Communion bread'), P('vox', 'Vocals'), P('lead', 'Service leader'),
+    P('door', 'Door'), P('greet', 'Welcome team'), P('sound', 'Sound desk'), P('ss', 'Sunday School'), P('tea', 'Tea & coffee'), P('keys', 'Keyboard'), P('min', 'Prayer ministry')];
+  const plan = O.starter(true), out = O.fill(plan, all), at = (k, list) => (list || out).filter(x => x.k === k).map(x => O.leaders(x).map(l => l.pos).join('+'));
+  ok(at('reading').join() === 'read' && at('prayer').join() === 'pray,pray' && at('sermon').join() === 'preach' && at('welcome').join() === 'lead' && at('communion').join() === 'wine+bread' && at('song').every(x => x === 'vox') && at('notices').join() === '', 'reading, prayer, sermon, welcome, communion (all of them) and song each get their position; notices none');
+  ok(at('offering', O.fill(O.starter(false), all)).join() === 'stew', 'offering the collection stewards');
+  ok(out.every((x, i) => x.id === plan[i].id && x.m === plan[i].m), 'nothing else changes');
+  const kept = O.fill([{ id: 'a', k: 'reading', who: 'p1' }, { id: 'b', k: 'reading', name: 'Joe' }, { id: 'c', k: 'sermon', pos: 'door' }], all);
+  ok(kept[0].who === 'p1' && !kept[0].pos && kept[1].name === 'Joe' && !kept[1].pos && kept[2].pos === 'door' && !kept[2].also, 'only items nobody leads');
+  ok(at('reading', O.fill(plan, [P('a', 'Old Testament reader'), P('b', 'New Testament reader')])).join() === '' && at('welcome', O.fill(plan, [P('g', 'Welcome team'), P('d', 'Door')])).join() === '', 'no clear match: left empty, never guessed');
+  ok(at('reading', O.fill(plan, [P('k', 'Children’s reading'), P('p', 'Reading slides'), P('r', 'Reader')])).join() === 'r', 'never a children’s or a screen position');
+  ok(at('song', O.fill(plan, [P('w', 'Worship leader'), P('v', 'Singers')]))[0] === 'v' && at('song', O.fill(plan, [P('w', 'Worship leader'), P('g', 'Guitar')]))[0] === 'w' && at('song', O.fill(plan, [P('v', 'Vocals'), P('c', 'Choir')]))[0] === '', 'songs: the singers, else the worship leader; two kinds of singers: neither');
+  ok(at('prayer', O.fill(plan, [P('i', 'Intercessors'), P('y', 'Prayer')]))[0] === 'i' && at('prayer', O.fill(plan, [P('m', 'Prayer ministry')]))[0] === '' && at('prayer', O.fill(plan, [P('c', 'Communion prayer', {})]))[0] === '', 'prayer: the intercessors first, never the prayer ministry or a communion position');
+  ok(at('offering', O.fill(O.starter(false), [P('c', 'Offering counters'), P('s', 'Collection')])).join() === 's' && at('communion', O.fill(plan, [P('c', 'Chalice'), P('x', 'Bread', { communion: true }), P('n', 'Communion rota', { communion: false })])).join() === 'c+x', 'not the counters; communion positions by their tick or name');
+  const words = [['reading', ['Leser', 'Skriflesing', 'Abafundi', 'Umfundi', 'Babadi', 'Mmadi']], ['prayer', ['Voorbidding', 'Gebed', 'Umkhuleko', 'Umthandazo', 'Thapelo']], ['sermon', ['Prediker', 'Umshumayeli', 'Moboleri']],
+    ['offering', ['Kollekte', 'Umnikelo', 'Iminikelo', 'Nyehelo']], ['song', ['Sangers', 'Koor', 'Abaculi', 'Ikwayala', 'Khwaere']], ['welcome', ['Diensleier', 'Umholi wenkonzo', 'Inkokeli yenkonzo', 'Moetapele wa tshebeletso']]];
+  const missed = []; words.forEach(([k, names]) => names.forEach(n => { if (at(k, O.fill(O.starter(false), [P('z', n)]))[0] !== 'z') missed.push(k + ' ' + n); }));
+  ok(!missed.length, 'the usual words in Afrikaans, isiZulu, isiXhosa and Sesotho' + (missed.length ? ': ' + missed.join(', ') : ''));
+  ok(at('reading', O.fill(plan, [P('m', 'Umfundisi')]))[0] === '', 'a minister (umfundisi) is no reader');
+}
+
 if (fails) { console.log('\n' + fails + ' order-of-service test(s) FAILED'); process.exit(1); }
 console.log('\nAll order-of-service tests passed');

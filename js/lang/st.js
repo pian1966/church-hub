@@ -8057,6 +8057,15 @@ I18n.add('st', {
     "{name} was taken off {item}": "{item}: ho tlositswe {name}",   // needs a fluent speaker
     "Someone was added to {item}": "{item}: ho ekeditswe motho e mong",   // needs a fluent speaker
     "Someone was taken off {item}": "{item}: ho tlositswe motho e mong",   // needs a fluent speaker
+    "Also serving": "Ba bang ba sebeletsang",  // needs a fluent speaker
+    "Add someone to the roster": "Eketsa motho lenaneng",  // needs a fluent speaker
+    "Add someone to the roster: {position}": "Eketsa motho lenaneng: {position}",  // needs a fluent speaker
+    "This month’s roster is still a draft. Names from it show here once it is published.": "Lenane la kgwedi ena e sa le moralo. Mabitso a tswang ho lona a tla bonahala mona hang ha le phatlaladitswe.",  // needs a fluent speaker
+    "Fill in positions from the roster": "Tlatsa maemo ho tswa lenaneng",  // needs a fluent speaker
+    "People in a position come from the roster. Ask the church office to add someone.": "Batho ba maemong ba tswa lenaneng. Kopa ofisi ya kereke hore e eketse motho.",  // needs a fluent speaker
+    "A person or visitor added by name is only in the plan, not on the roster.": "Motho kapa moeti ya eketswang ka lebitso o morerong feela, eseng lenaneng.",  // needs a fluent speaker
+    "Nothing more to fill in: no position fits clearly.": "Ha ho se seng sa ho tlatswa: ha ho maemo a tsamaellanang ka ho hlaka.",  // needs a fluent speaker
+    "Filled in. Check them, then save.": "Ho tlatsitswe. Di hlahlobe, ebe o boloka.",  // needs a fluent speaker
     "Everyone serving can read this. Nothing private here.": "Bohle ba sebeletsang ba ka bala sena. Ha ho letho la sephiri mona.",   // needs a fluent speaker
     "Item": "Ntho",   // needs a fluent speaker
     "See the plan": "Bona moralo",   // needs a fluent speaker

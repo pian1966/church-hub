@@ -89,3 +89,10 @@
   #print-only.order tr { break-inside: avoid; page-break-inside: avoid; }
   #print-only.order thead { display: table-header-group; }
 }
+
+/* Also serving: the roster positions no item names, folded away */
+.od-need { white-space: nowrap; }
+.od-also ul { list-style: none; margin: 0; padding: 0; }
+.od-also li { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
+.od-also li .od-who { display: block; }
+.od-also summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }

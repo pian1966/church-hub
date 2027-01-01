@@ -148,6 +148,43 @@ var Order = (function () {
     return { items: from ? reuse(from.order) : starter(communion), from: from };
   }
 
+  /* ---------- filling in from the roster ----------
+   * Which position leads which kind of item is worked out from the position's own name, with the usual words in all five languages. Only
+   * the positions the caller says this service has, and only a clear match: in each list, exactly one position, else nothing. The first list
+   * that finds any decides. Communion takes every communion position (Serving.isCommunion). */
+  var NEVER_LEADS = /\b(sound|slides?|projection|projector|record\w*|video|stream\w*|camera|tech\w*|klank|skyfies|kids?|children\w*|child|youth|sunday school|creche|kinder\w*|jeug|sondagskool|abantwana|izingane|bana|bacha|practice|rehearsal)\b/;
+  var FITS = {
+    reading: [/\b(readers?|readings?|lessons?|scripture|lesers?|voorlesers?|skriflesers?|skriflesing|lesing|abafundi|umfundi|ukufunda|isifundo|izifundo|ufundo|mmadi|babadi|dipalo|ho bala)\b/],
+    prayer: [/\b(intercessors?|intercessions?|voorbidders?|voorbidding|intersessie|abakhulekeli|umkhulekeli|abathandazeli|umthandazeli|barapelli|morapelli)\b/,
+      /\b(prayers?|gebed|gebede|umkhuleko|umthandazo|imithandazo|thapelo|dithapelo)\b/, /\b(ministry|counsel\w*|after|healing|bediening)\b/],
+    sermon: [/\b(preachers?|preaching|sermon|speaker|predikers?|preek|prediking|spreker|umshumayeli|abashumayeli|intshumayelo|ukushumayela|moboleri|baboleri|thero)\b/],
+    offering: [/\b(collectors?|collections?|offertory|offerings?|kollekte|kollektes|kollektant\w*|offergawes?|umnikelo|iminikelo|nyehelo|dinyehelo)\b/, null, /\b(count\w*|tellers?|tel|bank\w*)\b/],
+    song: [/\b(singers?|vocals?|vocalists?|choir|sangers?|koor|abaculi|umculi|abahlabeleli|umhlabeleli|ikhwaya|ikwayala|iimvumi|imvumi|sebini|dibini|khwaere)\b/,
+      /\b(worship lead\w*|song leader|music leader|aanbiddingsleier|lofprysingsleier|sangleier|umholi wokudumisa|umholi wokukhonza|umholi womculo|inkokeli yokunqula|inkokeli yomculo|moetapele wa thoriso|moetapele wa mmino|moetapele wa borapedi)\b/],
+    welcome: [/\b(service leader|service lead|leader of the service|liturgist|presider|diensleier|liturg|umholi wenkonzo|inkokeli yenkonzo|moetapele wa tshebeletso)\b/]
+  };
+  function plain(name) { return String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' '); }
+  /** The ids of the positions that clearly fit a kind of item. positions: those this service has, [{ id, name, communion }]. */
+  function fitting(kind, positions) {
+    var S = serving(), list = (positions || []).filter(function (p) { return p && p.id; });
+    if (kind === 'communion') return list.filter(function (p) { return S.isCommunion(p); }).map(function (p) { return p.id; });
+    var f = FITS[kind]; if (!f) return [];
+    list = list.filter(function (p) { var n = plain(p.name); return !S.isCommunion(p) && !NEVER_LEADS.test(n) && !(f[2] && f[2].test(n)); });
+    for (var i = 0; i < 2 && f[i]; i++) {
+      var hit = list.filter(function (p) { return f[i].test(plain(p.name)); });
+      if (hit.length) return hit.length === 1 ? [hit[0].id] : [];
+    }
+    return [];
+  }
+  /** The order with every item nobody leads given the position that fits it, where one clearly does. Nothing else changes. */
+  function fill(order, positions) {
+    return clean(clean(order).map(function (x) {
+      if (leaders(x).length) return x;
+      var ids = fitting(x.k, positions); if (!ids.length) return x;
+      return Object.assign({}, x, { pos: ids[0], also: ids.slice(1).map(function (id) { return { pos: id }; }) });
+    }));
+  }
+
   /* ---------- times ---------- */
   function clock(min) { var x = min % 1440, h = Math.floor(x / 60), m = x % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
   /** When each item starts, from the service's start time ('10:00') → { items: [{ id, at: '10:05', m }], end: '11:15', minutes: 75 }.
@@ -331,6 +368,6 @@ var Order = (function () {
   }
 
   return { KINDS: KINDS, MAX_ITEMS: MAX_ITEMS, MAX_LOG: MAX_LOG, clean: clean, state: state, label: label, starter: starter, reuse: reuse, startFrom: startFrom, times: times,
-    leader: leader, leaders: leaders, firstWho: firstWho, without: without, namesPos: namesPos, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised, ticked: ticked, mayTick: mayTick };
+    fill: fill, leader: leader, leaders: leaders, firstWho: firstWho, without: without, namesPos: namesPos, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised, ticked: ticked, mayTick: mayTick };
 })();
 if (typeof module !== 'undefined') module.exports = Order;

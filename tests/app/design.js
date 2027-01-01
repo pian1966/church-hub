@@ -13,7 +13,8 @@
 'use strict';
 
 /** Pages that only a button reaches, not a link: their addresses, as { who: 'admin', at: 'people/…' } (visited in every language of that person). */
-const EXTRA = [];
+// The kinds of group: chosen in a box on Groups → All groups, not through a link (a page a person may not open leads elsewhere and is not measured)
+const EXTRA = [].concat(...['admin', 'pastor', 'coordinator', 'volunteer'].map(who => ['care', 'life', 'staffgroup', 'leaders'].map(at => ({ who, at }))));
 /** A rule that can't be measured steadily on a screen: 'who|language|address|rule' (any part may be *), each with the reason beside it. */
 const UNSTEADY = [];
 

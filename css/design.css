@@ -301,3 +301,10 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
 
 /* The colour circles on Me → Appearance (drawn by js/mod-settings.js): 36 px to tap */
 .me-crumb ~ #st-theme .th-sw { width: 36px; height: 36px; }
+
+/* ---------- Groups (polish stage 4a): two tabs, and under them the box that chooses the kind of group ---------- */
+.groups-tabs { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s4); margin: 0 0 var(--s4); }
+.groups-tabs > nav.seg { margin: 0; }
+@media (max-width: 700px) { .groups-tabs > * { align-self: stretch; } }
+.groups-tabs > select.groups-kind { max-width: 320px; }
+@media (max-width: 700px) { .groups-tabs > select.groups-kind { max-width: none; } }

@@ -528,6 +528,8 @@ I18n.rows([
     ["My groups", "My groepe", "Amaqembu ami", "Amaqela am"],
     ["The groups you are in. The tabs above show every group you may see.", "Die groepe waarin jy is. Die oortjies hierbo wys elke groep wat jy mag sien.", "Amaqembu okuwo. Amathebhu angenhla akhombisa wonke amaqembu ongawabona.", "Amaqela okuwo. Iithebhu ezingentla zibonisa onke amaqela onokuwabona."],
     ["The groups you are in. The tabs show every group you may see.", "Die groepe waarin jy is. Die oortjies wys elke groep wat jy mag sien.", "Amaqembu okuwo. Amathebhu akhombisa wonke amaqembu ongawabona.", "Amaqela okuwo. Iithebhu zibonisa onke amaqela onokuwabona."],
+    ["All groups", "Alle groepe", "Wonke amaqembu", "Onke amaqela"],   // needs a fluent speaker
+    ["The groups you are in.", "Die groepe waarin jy is.", "Amaqembu okuwo.", "Amaqela okuwo."],   // needs a fluent speaker
     ["You’re not in a group yet.", "Jy is nog nie in ’n groep nie.", "Awukabi seqenjini okwamanje.", "Akukabikho kwiqela."],
     ["My leadership groups", "My leierskapsgroepe", "Amaqembu ami obuholi", "Amaqela am obunkokeli"],
     ["Care Groups, Midweek Groups and Leadership in one place", "Sorggroepe, Middeweekse Groepe en Leierskap op een plek", "Amaqembu Okunakekelana, Amaqembu Aphakathi Nesonto noBuholi endaweni eyodwa", "Amaqela Okukhathalelana, Amaqela Aphakathi Kweveki noBunkokeli kwindawo enye"],

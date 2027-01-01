@@ -4,6 +4,9 @@ Midweek groups work like care groups, with a **leader** instead of a carer. Each
 Bible study*). The church switches them on in Settings → Apps (they're off until then), and may call them something else
 under Church Words (e.g. Connect Groups or Life groups). You can be in several.
 
+The page is under **Groups**: choose **All groups**, then **Midweek Groups** in the box under the two tabs. Your own
+groups are also under **My groups**.
+
 ## Which midweek group am I in?
 For: Members
 Also asked: My Bible study. My small group. My life group. My Connect Group.
@@ -23,7 +26,7 @@ tap **Send**. The group's leaders and the church office are told.
 The card then says **You asked to join on** a date. If you change your mind, tap **Withdraw**. The answer comes back to you
 on your **Me** page and on the card: either you are added (the group is then under **My groups**), or the leader sends you a
 kind note saying **Not now** – you may ask again later. If you are not in a Midweek Group yet, **Me** and **Groups → My groups**
-have a **Find a Midweek Group** card; its button, **See groups looking for new people**, takes you to the **Midweek Groups** tab, where the list is. A map of where groups meet is planned but not built yet. If no group is
+have a **Find a Midweek Group** card; its button, **See groups looking for new people**, opens **Midweek Groups**, where the list is. A map of where groups meet is planned but not built yet. If no group is
 listed, ask the church office or a group leader to add you.
 
 ## Why can't I ask to join a group?
@@ -44,7 +47,8 @@ phone, email, address and birthday. Change your choices under **Me → Consent**
 For: Group leaders
 
 On **Midweek groups**, open your group and tap **Rename** – give it the name your group uses (e.g. *Tuesday Bible
-study*). Leaders can't change who leads it.
+study*). Leaders can't change who leads it. An Administrator or Pastor finds **Rename**, **When and where** and
+**Delete the group** behind ☰ on the group's card.
 
 ## How do I add or remove people from my group?
 For: Group leaders
@@ -58,7 +62,7 @@ of the group** (the × next to their name).
 For: Group leaders, co-leaders
 Also asked: Google Meet link. Zoom link. Notes for Bible study. Live stream. Instead of WhatsApp.
 
-On your group (Groups → **Midweek Groups**), tap **Post this week's links**. Paste the **meeting link** (Google Meet, Zoom,
+On your group (**Groups** → **All groups** → **Midweek Groups**), tap **Post this week's links**. Paste the **meeting link** (Google Meet, Zoom,
 Teams or YouTube Live) and the **notes link** (a Google Doc, a PDF or any web link), and add the topic or passage if you like.
 The date and time come from when your group meets. Choose **Now**, or **On the day, at** a time – the message then waits in
 Messages until that morning. Next week the meeting link is filled in for you, so usually only the notes are new. To fix a

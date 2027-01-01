@@ -28,7 +28,7 @@ function places(data) {
     notes: [{ id: 'nz1', personId: id, text: 'A made-up pastoral note.', by: 'Thandi Mokoena', at: day(-9) }],
     officeNotes: [{ id: 'oz1', personId: id, text: 'A made-up office note.', by: 'Linda Pillay', at: day(-9) }],
     teams: [{ id: 'tz1', name: 'Made-up department', leaderIds: [id, 'p17'], leadSince: { [id]: at }, rosteredBy: 'leaders' },
-      // A department they led for a while: a Pastor without the roster tick took them off it, and may not take the time out (js/store.js leadStamp)
+      // A department they led for a while: a Pastor without the roster tick took them off it before such a Pastor could take the time out too (js/store.js dropTeamLeader)
       { id: 'tz2', name: 'Made-up second department', leaderIds: ['p17'], leadSince: { [id]: at, p17: at }, rosteredBy: 'office' }],
     positions: 'positions and their department: nobody is on them',
     skills: [{ id: id + '_door', personId: id, positionId: 'door', frequency: 'monthly', times: [] }, { id: id + '_poz1', personId: id, positionId: 'poz1', frequency: 'monthly', times: [] }],   // poz1: POSITION below

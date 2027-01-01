@@ -74,4 +74,49 @@ module.exports = async function (ctx) {
   const win = await s.page.textContent('#modal');
   check(/A short note for the church office/.test(win) && /Ask the church office/.test(win) && !/coordinator/i.test(win), 'Ask for someone to join speaks of the church office');
   await finish(s);
+
+  /* ---------- on a phone the roster stays where it was after adding or removing someone ---------- */
+  const many = more => drafts(d => {
+    for (let i = 0; i < 14; i++) d['positions/zz' + i] = Object.assign({}, d['positions/door'], { name: 'Helper ' + String.fromCharCode(65 + i), order: 100 + i, needed: 1 });
+    for (let w = 1; w < 6; w++) d['services/svJan' + w] = { date: new Date(Date.UTC(2031, 0, 5 + 7 * w)).toISOString().slice(0, 10), time: '09:30', name: 'Morning service' };
+    Object.keys(d).filter(k => k.startsWith('skills/') && d[k].positionId === 'door').forEach((k, n) => { d['skills/zz' + n] = Object.assign({}, d[k], { positionId: 'zz9' }); });
+    if (more) more(d);
+  });
+  // where the tapped place stands on the screen, and how far the page and the grid have been moved
+  const stands = (s, sid) => s.page.evaluate(sid => {
+    const w = document.getElementById('ro-wrap'), el = document.querySelector('main [data-s="' + sid + '"][data-p="zz9"]') || document.querySelector('main .chip[data-id="' + (Store.find('assignments', a => a.serviceId === sid && a.positionId === 'zz9')[0] || {}).id + '"]');
+    const r = (el.closest('td, .ro-ppl') || el.parentNode).getBoundingClientRect();
+    return { top: Math.round(r.top), left: Math.round(r.left), down: w ? Math.round(w.scrollTop) : Math.round(scrollY), across: w ? Math.round(w.scrollLeft) : 0, page: Math.round(scrollY) };
+  }, sid);
+  const near = (a, b) => Math.abs(a.top - b.top) <= 2 && Math.abs(a.left - b.left) <= 2;
+  s = await session('linda.pillay@example.com', many()); await s.page.setViewportSize({ width: 390, height: 844 }); await goJan(s);
+  const gap = '.chip.gap[data-act="rosters:assign"][data-s="svJan2"][data-p="zz9"]';
+  await s.page.evaluate(q => { document.getElementById('ro-wrap').scrollIntoView({ block: 'end' }); document.querySelector(q).scrollIntoView({ block: 'center', inline: 'center' }); }, gap);
+  let was = await stands(s, 'svJan2');
+  check(was.down > 100 && was.across > 50 && was.page > 50, 'the grid is scrolled down and across (' + JSON.stringify(was) + ')');
+  await s.page.click(gap); await s.page.waitForSelector('#modal [data-act="rosters:pick"]'); await s.page.click('#modal [data-act="rosters:pick"]'); await s.page.waitForSelector(gap, { state: 'detached' });
+  let now = await stands(s, 'svJan2'); check(near(was, now), 'after adding someone the roster is where it was (' + JSON.stringify(now) + ')');
+  await s.settle(); await s.page.evaluate(() => Hub.render()); now = await stands(s, 'svJan2');
+  check(near(was, now), '…and still after it is saved and drawn again (' + JSON.stringify(now) + ')');
+  await s.page.evaluate(() => document.querySelector('.matrix .chip[data-id="' + Store.find('assignments', a => a.serviceId === 'svJan2' && a.positionId === 'zz9')[0].id + '"]').click());
+  await s.page.waitForSelector('#modal [data-act="rosters:remove"]'); await s.page.click('#modal [data-act="rosters:remove"]'); await s.page.click('#modal [data-act="rosters:remove"]'); await s.page.waitForSelector(gap);
+  now = await stands(s, 'svJan2'); check(near(was, now), '…and after taking them off again (' + JSON.stringify(now) + ')');
+  await s.settle(); await s.page.evaluate(() => window.scrollBy(0, -250)); was = await stands(s, 'svJan2');
+  await s.page.click(gap); await s.page.waitForSelector('#modal [data-act="rosters:pick"]'); await s.page.click('#modal [data-act="rosters:pick"]'); await s.page.waitForSelector(gap, { state: 'detached' }); await s.settle();
+  now = await stands(s, 'svJan2'); check(near(was, now), '…also with the lines above the grid in sight (' + JSON.stringify(was) + ' → ' + JSON.stringify(now) + ')');
+  await s.page.evaluate(() => document.querySelector('.ro-arrow.next').click());
+  check(await s.page.evaluate(() => document.getElementById('ro-wrap').scrollLeft === 0), 'going to later services starts at the first of them');
+  await finish(s);
+  // a department leader's own page: the whole page scrolls there
+  s = await session('tim.jacobs@example.com', many(d => {
+    d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { leaderIds: ['p14'], rosteredBy: 'leaders' }); d['rosterConfig/leaders'] = { by: { welcome: 'p14' } }; d['teams/tech'].leaderIds = [];
+    for (let i = 0; i < 14; i++) d['positions/zz' + i].teamId = 'welcome';
+    d['teamPools/welcome'] = { people: [{ id: 'p20', n: 'Kavi G.' }], skills: [{ personId: 'p20', positionId: 'zz9', frequency: 'weekly' }], away: [], groups: [] };
+  })); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('rosters/team');
+  await s.page.waitForSelector('[data-act="rosters:lmonth"]'); for (let i = 0; i < 70 && !(await s.page.$('[data-s="svJan2"][data-p="zz9"]')); i++) await s.page.evaluate(() => [...document.querySelectorAll('[data-act="rosters:lmonth"]')].find(b => b.dataset.d === '1').click());
+  const lgap = '.chip.gap[data-act="rosters:lassign"][data-s="svJan2"][data-p="zz9"]';
+  await s.page.evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center' }), lgap); was = await stands(s, 'svJan2');
+  await s.page.click(lgap); await s.page.waitForSelector('#modal [data-act="rosters:lpickgo"]'); await s.page.click('#modal [data-act="rosters:lpickgo"]'); await s.page.waitForSelector(lgap, { state: 'detached' });
+  now = await stands(s, 'svJan2'); check(was.page > 200 && near(was, now), 'a department leader’s page also stays where it was (' + JSON.stringify(was) + ' → ' + JSON.stringify(now) + ')');
+  await finish(s);
 };

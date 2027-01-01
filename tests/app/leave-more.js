@@ -17,7 +17,13 @@ module.exports = async function (ctx) {
     await s.page.click('[data-act="leave:change"]');
   };
   console.log('Leave – cover rules and the stand-in approver:');
-  s = await session('linda.pillay@example.com', seedDocs()); await s.go('leave/settings');
+  s = await session('linda.pillay@example.com', seedDocs()); await s.go('leave');
+  const leaveTabs = await s.page.$$eval('main nav.seg a', l => l.map(a => a.getAttribute('href')).join());
+  check(leaveTabs === '#/leave/dashboard,#/leave/approvals,#/leave/away,#/leave/team', 'Leave has four tabs: Dashboard, Approvals, Who’s away and Team balances (' + leaveTabs + ')');
+  check(await s.page.evaluate(() => { const b = [...document.querySelectorAll('main .page-head .btns > *')]; return b.length === 2 && b[0].matches('.btn.main[data-act="leave:request"]') && b[1].matches('details.menu') && !!b[1].querySelector('a[href="#/leave/settings"]') && !!b[1].querySelector('a[href="#/leave/elvanto"]'); }), 'Book leave is the main button, with Settings and Elvanto behind ☰');
+  await s.go('leave/staff/p04');
+  check(await s.page.evaluate(() => { const m = document.querySelector('main .page-head details.menu'); return !!m && !!m.querySelector('[data-act="leave:print"]') && !!m.querySelector('[data-act="leave:staffcsv"]') && !!m.querySelector('a[href="#/people/p/p04"]'); }), 'one person’s leave: Print report, Download report and Profile are behind ☰');
+  await s.go('leave/settings/rules');
   check(await s.page.isVisible('#ls-rules') && (await s.page.$$('.ls-rule')).length === 1, 'Leave → Settings shows the cover rules (the demo’s Sunday cover)');
   await s.page.click('[data-act="leave:addrule"][data-preset="christmas"]'); await s.settle();
    await s.settle(); await s.page.waitForTimeout(300);
@@ -94,7 +100,7 @@ module.exports = async function (ctx) {
   check(lcText.includes('Leave Manager check') && lcText.includes('In Leave Manager only') && lcText.includes('Lerato') && lcText.includes('Support Staff Leave') && lcText.includes('In Church & Trellis only') &&
     lcText.includes('Leave Manager staff number S9') && (await s.page.$$('main table.simple tbody tr')).length === 2,
     'Leave → Leave Manager check lists the booking in Leave Manager only (with the person’s name), the one in Church & Trellis only, and the staff number that couldn’t be matched');
-  check(!!(await s.page.$('nav.seg a.on[href="#/leave/check"]')) && lcText.includes('Church & Trellis’s bookings as they were on'), '…it has its own tab while a result exists, and says how old Church & Trellis’s side was');
+  check(!(await s.page.$('main nav.seg')) && !!(await s.page.$('main a.crumb[href="#/leave/dashboard"]')) && (await s.page.textContent('main h1')).includes('Leave Manager check') && lcText.includes('Church & Trellis’s bookings as they were on'), '…it is a page of its own with a way back, and says how old Church & Trellis’s side was');
   await s.page.waitForTimeout(2500); docs = await s.docsNow();
   const lcCard = docs['leaveCheck/card'] || {};
   check((lcCard.staff || []).some(x => x.id === 'p06' && /@/.test(x.email)) && (lcCard.tell || []).some(x => x.id === 'p01') && !(lcCard.tell || []).some(x => x.id === 'p06'),
@@ -150,7 +156,7 @@ module.exports = async function (ctx) {
   // When everything matches there is still a way in; when the robot has stopped, Administrators are told
   const lcQuiet = JSON.parse(JSON.stringify(lcSeed)); lcQuiet['leaveCheck/result'] = Object.assign({}, lcSeed['leaveCheck/result'], { n: 0, lmOnly: [], ctOnly: [], lmStaffOut: [] });
   s = await session('linda.pillay@example.com', lcQuiet); await s.go('leave/away');
-  check(!!(await s.page.$('nav.seg a[href="#/leave/check"]')), 'everything matches: the Leave Manager check tab is still there');
+  check(!!(await s.page.$('main .page-head .menu a[href="#/leave/check"]')), 'everything matches: Leave Manager check is still behind ☰');
   await s.go('leave/check');
   check((await s.text()).includes('Everything matches.') && (await s.text()).includes('Last checked'), '…and says everything matches, and when it was last checked');
   await finish(s);
@@ -165,7 +171,7 @@ module.exports = async function (ctx) {
   await finish(s);
   const lcNone = seedDocs(); delete lcNone['leaveCheck/result'];
   s = await session('linda.pillay@example.com', lcNone); await s.go('leave/away');
-  check(!(await s.page.$('nav.seg a[href="#/leave/check"]')), 'no result (the records deleted at switch-over): no Leave Manager check tab');
+  check(!!(await s.page.$('main .page-head .menu a[href="#/leave/settings"]')) && !(await s.page.$('main a[href="#/leave/check"]')), 'no result (the records deleted at switch-over): no Leave Manager check behind ☰');
   await finish(s);
   const lcFew = lcFewSeed(lcSeed);
   s = await session('linda.pillay@example.com', lcFew); await s.go('home'); await s.settle();

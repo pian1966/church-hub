@@ -880,10 +880,10 @@ module.exports = async function (ctx) {
     await s.page.click('main .me-who details.menu > summary'); await s.page.click('main .me-who a[href="#/me/themes"]'); await s.page.waitForSelector('main .me-crumb');
     check(await s.page.evaluate(() => location.hash) === '#/me/themes' && !(await s.page.$('main nav.seg')) && await s.page.getAttribute('main .me-crumb', 'href') === '#/me', 'Appearance is behind ☰ on Me: a page with the way back and no tabs');
     await s.go('me/away'); check(await s.page.getAttribute('main .me-tabs a[aria-current]', 'href') === '#/me/serve' && !!(await s.page.$('main .page-head .btn.main[data-act="rosters:addaway"]')), 'Days away still has its address, with Serving as the open tab');
-    // A row that still has more tabs than fit: Leave’s
-    await s.go('leave');
+    // A row that still has more than fits: Leave’s four tabs in isiXhosa on a narrow phone
+    await s.page.setViewportSize({ width: 320, height: 844 }); await s.page.evaluate(() => { I18n.set('xh'); Hub.render(); }); await s.go('leave');
     await s.page.waitForFunction(() => { const n = document.querySelector('main nav.seg'); return !!n && n.getBoundingClientRect().height > 0 && n.classList.contains('more-right'); }, null, { timeout: 8000 }).catch(() => {});   // measured once the row is on screen
-    r = await row(); check(r.n > 4 && r.lines === 1 && r.slides && r.right && !r.left && r.open, 'a long tab row slides, and the end that has more fades (' + JSON.stringify(r) + ')');
+    r = await row(); check(r.n === 4 && r.lines === 1 && r.slides && r.right && !r.left && r.open, 'a long tab row slides, and the end that has more fades (' + JSON.stringify(r) + ')');
     const lastTab = await s.page.$eval('main nav.seg', n => n.lastElementChild.getAttribute('href').slice(2));
     await s.go(lastTab); await s.page.waitForSelector('main nav.seg.more-left'); r = await row(); check(r.lines === 1 && r.left && !r.right && r.open, 'the last tab open: the row has slid to it (' + JSON.stringify(r) + ')');
     await s.page.$eval('main nav.seg', n => { n.scrollLeft = 0; }); await s.page.waitForTimeout(80); await s.page.evaluate(() => Hub.render()); await s.page.waitForTimeout(80);
@@ -891,6 +891,7 @@ module.exports = async function (ctx) {
     await s.page.focus('main nav.seg a:first-child'); for (let i = 0; i < r.n + 1; i++) await s.page.keyboard.press('ArrowRight');
     check(await s.page.evaluate(k => { const n = document.querySelector('main nav.seg'); return document.activeElement === n.lastElementChild && document.activeElement.getBoundingClientRect().right <= n.getBoundingClientRect().right + 1 && location.hash === '#/' + k; }, lastTab), 'the arrow keys go along the tabs, in sight, and open nothing by themselves');
     await s.page.keyboard.press('Tab'); check(await s.page.evaluate(() => !document.activeElement.closest('nav.seg')), '…and Tab goes on to the page');
+    await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(() => { I18n.set('en'); Hub.render(); }); // (that they fit in English is measured by design.js, with the app’s own letters: here they are whatever the computer has)
     const seen = sel => s.page.$$eval(sel, l => l.filter(x => x.getBoundingClientRect().width).map(x => { const b = x.getBoundingClientRect(); return { t: x.textContent.trim() || x.getAttribute('aria-label') || x.title, y: Math.round(b.top / 8), x: b.left }; }));
     const sight = l => l.slice().sort((a, b) => a.y - b.y || a.x - b.x).map(x => x.t).join(' | ');
     await s.go('people'); let b = await seen('main .page-head .btns > .btn, main .page-head .btns summary');

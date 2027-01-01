@@ -13,6 +13,23 @@ module.exports = async function (ctx) {
   await s.page.setViewportSize({ width: 390, height: 844 });
   await s.go('leave/settings'); await s.page.waitForSelector('.ls-card');
   const q = (fn, arg) => s.page.evaluate(fn, arg);
+  const KEYS = ['general', 'terms', 'cats', 'rules', 'kinds', 'hols'];
+  const open = k => s.page.click('#lv-sec-' + k + ':not([open]) > summary', { timeout: 2000 }).catch(() => {});
+
+  // one row a section, with its name and what is set now; one open at a time
+  const rows = await q(() => Array.from(document.querySelectorAll('main details.ls-sec')).map(d => ({ k: d.dataset.sec, open: d.open, name: d.querySelector('summary b').textContent, now: d.querySelector('summary small').textContent.trim(), h: Math.round(d.querySelector('summary').getBoundingClientRect().height) })));
+  check(rows.map(r => r.k).join() === KEYS.join() && rows.every(r => !r.open && r.name && r.now && r.h >= 36), 'six rows, all closed, each with its name and what is set now: ' + rows.map(r => r.name + ' (' + r.now.slice(0, 30) + ')').join('; '));
+  await open('general'); await open('kinds'); await s.page.waitForTimeout(100);   // the browser tells of a toggle a moment later
+  check((await q(() => Array.from(document.querySelectorAll('.ls-sec[open]')).map(d => d.dataset.sec).join())) === 'kinds', 'opening a row closes the one that was open');
+  await s.go('leave/settings/hols'); await s.page.waitForTimeout(100);
+  check((await q(() => Array.from(document.querySelectorAll('.ls-sec[open]')).map(d => d.dataset.sec).join())) === 'hols', 'a link to a section opens it');
+  await open('hols');   // it is open: nothing to click
+  await s.page.fill('#ls-hn', 'Typed, not saved'); await s.page.setViewportSize({ width: 844, height: 390 }); await s.page.waitForTimeout(200); await s.page.setViewportSize({ width: 390, height: 844 });
+  check((await s.page.inputValue('#ls-hn')) === 'Typed, not saved', 'turning the phone loses nothing typed');
+  await s.page.fill('#ls-hn', '');
+  const small = await s.page.$('.ls-hols .ls-body > .link');
+  check(!!small && (await small.boundingBox()).height >= 36, '“Add public holidays for …” is at least 36 px high');
+  await s.page.click('#lv-sec-hols > summary');
   // colours → [r,g,b] through a canvas, so color-mix() and color() values read the same everywhere
   const lib = `window.__rgb = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return Array.from(x.getImageData(0, 0, 1, 1).data).slice(0, 3); };
     window.__lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
@@ -21,8 +38,8 @@ module.exports = async function (ctx) {
 
   for (const mode of ['light', 'dark']) {
     await q(m => document.documentElement.setAttribute('data-mode', m), mode);
-    const cards = await q(() => Array.from(document.querySelectorAll('main section.ls-card')).map(c => {
-      const bg = getComputedStyle(c).backgroundColor, h2 = c.querySelector('h2'), lead = c.querySelector('.ls-lead'), inp = c.querySelector('.find-in, .check, .field input:not([type=checkbox]):not([type=date])');
+    const cards = await q(() => Array.from(document.querySelectorAll('main details.ls-card')).map(c => {
+      const bg = getComputedStyle(c).backgroundColor, h2 = c.querySelector('summary b'), lead = c.querySelector('.ls-lead'), inp = c.querySelector('.find-in, .check, .field input:not([type=checkbox]):not([type=date])');
       const A = __rgb(bg);
       return { bg: A.join(','), h2: __ratio(__rgb(getComputedStyle(h2).color), A), lead: __ratio(__rgb(getComputedStyle(lead).color), A), icon: !!c.querySelector('.ls-ic svg'), text: !!lead.textContent.trim(),
         lighter: __lum(__rgb(getComputedStyle(inp).backgroundColor)) > __lum(A) };
@@ -35,20 +52,26 @@ module.exports = async function (ctx) {
   }
   await q(() => document.documentElement.setAttribute('data-mode', 'light'));
 
-  // nothing needs sideways scrolling, nothing is clipped
-  const fit = await q(() => ({
-    page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    cards: Array.from(document.querySelectorAll('.ls-card')).filter(c => c.scrollWidth > c.clientWidth + 1).length,
-    clipped: Array.from(document.querySelectorAll('main .ls-card input')).filter(i => i.offsetParent && !['checkbox', 'date'].includes(i.type) && !i.classList.contains('lr-msg') && i.value && i.scrollWidth > i.clientWidth + 1).map(i => i.className + '=' + i.value),
-    short: Array.from(document.querySelectorAll('main .ls-card .field input:not([type=checkbox]), main .ls-card .find-in')).filter(i => i.offsetParent && i.getBoundingClientRect().height < 43).map(i => i.className + '/' + i.tagName + '/' + Math.round(i.getBoundingClientRect().height)),
-    delPos: Array.from(document.querySelectorAll('.ls-row')).map(r => { const d = r.querySelector('.ls-del'); return d ? Math.round(r.getBoundingClientRect().right - d.getBoundingClientRect().right) : null; }).filter(x => x != null)
-  }));
+  // nothing needs sideways scrolling, nothing is clipped, in each section as it is opened
+  const fit = { page: 0, cards: 0, clipped: [], short: [], delPos: [] };
+  for (const k of KEYS) {
+    await open(k);
+    const f = await q(() => ({
+      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      cards: Array.from(document.querySelectorAll('.ls-card')).filter(c => c.scrollWidth > c.clientWidth + 1).length,
+      clipped: Array.from(document.querySelectorAll('main .ls-sec[open] input')).filter(i => i.offsetParent && !['checkbox', 'date'].includes(i.type) && !i.classList.contains('lr-msg') && i.value && i.scrollWidth > i.clientWidth + 1).map(i => i.className + '=' + i.value),
+      short: Array.from(document.querySelectorAll('main .ls-sec[open] .field input:not([type=checkbox]), main .ls-sec[open] .find-in')).filter(i => i.offsetParent && i.getBoundingClientRect().height < 43).map(i => i.className + '/' + i.tagName + '/' + Math.round(i.getBoundingClientRect().height)),
+      delPos: Array.from(document.querySelectorAll('.ls-sec[open] .ls-row')).map(r => { const d = r.querySelector('.ls-del'); return d && r.offsetParent ? Math.round(r.getBoundingClientRect().right - d.getBoundingClientRect().right) : null; }).filter(x => x != null)
+    }));
+    fit.page = Math.max(fit.page, f.page); fit.cards += f.cards; ['clipped', 'short', 'delPos'].forEach(x => fit[x].push(...f[x]));
+  }
   check(fit.page <= 0 && fit.cards === 0, 'at 390 px nothing needs sideways scrolling');
   check(fit.clipped.length === 0, 'no box cuts its text off at 390 px, dates included' + (fit.clipped.length ? ': ' + fit.clipped.join(' | ') : ''));
   check(fit.short.length === 0, 'text boxes, dropdowns and date boxes are all at least 44 px high' + (fit.short.length ? ': ' + fit.short.slice(0, 4).join(' | ') : ''));
   check(fit.delPos.length > 5 && new Set(fit.delPos).size === 1, 'the delete icon sits in the same place on every row');
 
   // school terms: grouped by school year, the current term, the next-term line
+  await open('terms');
   const years = [...new Set(TERMS.map(t => t.start.slice(0, 4)))].sort();
   const groups = await q(() => Array.from(document.querySelectorAll('.ls-year')).map(y => ({ y: y.dataset.y, names: Array.from(y.querySelectorAll('.ls-tn')).map(i => i.value), blocks: y.querySelectorAll('.ls-blk').length })));
   check(groups.map(g => g.y).join() === years.join() && groups.every(g => TERMS.filter(t => t.start.slice(0, 4) === g.y).map(t => t.name).join() === g.names.join()), 'terms are grouped under a heading per school year: ' + groups.map(g => g.y + ' (' + g.names.join(', ') + ')').join('; '));

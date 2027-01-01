@@ -258,7 +258,7 @@
   });
 
   window.SwapUI = {
-    actions: actions, button: button, takeBack: takeBack, card: card, askedOpen: askedOpen, askedWaits: askedWaits, doneWords: doneWords, top: top, lost: lost, passedLine: passedLine, clearFirst: clearFirst,
+    actions: actions, button: button, takeBack: takeBack, ordinary: ordinary, card: card, askedOpen: askedOpen, askedWaits: askedWaits, doneWords: doneWords, top: top, lost: lost, passedLine: passedLine, clearFirst: clearFirst,
     message: message, covered: covered, noNote: noNote, apartNote: apartNote, todos: todos, switchRow: switchRow,
     setHelpers: function (h) { help = h || {}; }
   };

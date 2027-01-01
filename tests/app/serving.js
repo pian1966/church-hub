@@ -537,6 +537,23 @@ module.exports = async function (ctx) {
     await noErr(s, 'a place taken over (' + mode + ')'); await finish(s);
   }
 
+  // …and in the window after Add days away, where the button is the ordinary one (step service-change-tell)
+  s = await serve(TIM, yes('team', d => { d['serveSwaps/tb'] = { fromId: 'p21', fromName: 'Made Up', toId: 'p14', toName: 'Tim Jacobs', toIds: ['p14', 'p19'], nos: [], serviceId: 'svT', positionId: 'door', status: 'taken', turn: Object.assign({}, d['assignments/tb'], { personId: 'p21' }) }; }), { date: '2031-02-20T08:00:00Z' });
+  await addAway(s, '2031-03-02'); await s.page.waitForSelector('#modal .aw-on');
+  await s.page.click('#modal .aw-on [data-s="declined"]'); await s.page.waitForSelector('#modal #cv-note'); const aw = await modal(s);
+  check(aw.includes('will be told and will find someone.') && !aw.includes('Ask everyone'), 'the window after Add days away: on a place taken over it doesn’t offer to ask everyone, which the database would refuse');
+  await s.page.click('#modal .dlg-foot .btn.main'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/tb'].status === 'declined' && told5(docs, 'declined').length === 1 && !/everyone in this position/.test(told5(docs, 'declined')[0].body) && !(await s.page.$('#modal .aw-on')), '…and the leader is never told that everyone was asked');
+  await noErr(s, 'days away on a place taken over'); await finish(s);
+
+  // Rosters → My serving (a church with Me switched off)
+  s = await session(TIM, yes('leader', d => { d['settings/church'].modules = Object.assign({}, d['settings/church'].modules, { me: false }); })); await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('rosters/mine'); await s.page.waitForSelector('[data-turn="tb"]'); const rm = '[data-turn="tb"]', rmBtns = () => s.page.$$eval(rm + ' button', l => l.map(b => b.textContent.trim()));
+  check(/Accepted/.test(await s.page.textContent(rm)) && j(await rmBtns()) === j([CANT]), 'Rosters → My serving: I can’t make it beside a place he said Yes to: ' + j(await rmBtns()));
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), '…and it fits a phone');
+  if ((await rmBtns()).length) { await s.page.click(rm + ' button'); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); }
+  check((await s.docsNow())['assignments/tb'].status === 'declined' && /Said no/.test(await s.page.textContent(rm)) && !(await rmBtns()).length, '…which works there too'); await finish(s);
+
   // Nobody could take it, and the church office put him down as coming after all: the leader is told, and the database is asked for nothing it refuses
   s = await serve(TIM, yes('next', d => { d['serveSwaps/tb'] = { mode: 'next', fromId: 'p14', fromName: 'Tim Jacobs', toId: '', toName: '', toIds: [], nos: [], chain: ['p19'], asked: ['p19'], before: [], untilMs: 1, teamId: 'welcome', serviceId: 'svT', positionId: 'door', status: 'needed', turn: Object.assign({}, d['assignments/tb']) }; }));
   await s.page.click(back('tb')); await s.page.waitForSelector('#modal #cv-note'); check((await modal(s)).includes('will be told and will find someone.'), 'a place nobody could take, and he then said Yes to: the window says his leader is told');

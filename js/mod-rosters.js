@@ -447,8 +447,10 @@
     H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body cv-wait"><div class="quiet-load" role="status"><svg class="busy-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg>' +
       '<p>' + T('Loading…') + '</p></div></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button></div>', T('Can’t make it?'));
   }
-  /** Does this turn's team ask anybody else (the next free person, or everyone)? One that tells its leader never needs the list. */
-  function asksOthers(a) { return chainOn(a) || (!!a.teamId && R.onDecline(team(a.teamId)) === 'team'); }
+  /** Does this turn's team ask anybody else (the next free person, or everyone)? One that tells its leader never needs the list. Nor does a place where the
+   *  database would refuse the request (SwapUI.ordinary: taken over from someone else, say): there the leader is told, and nobody is said to be asked. */
+  function asksOthers(a) { return SwapUI.ordinary(a) && asks(a); }
+  function asks(a) { return chainOn(a) || (!!a.teamId && R.onDecline(team(a.teamId)) === 'team'); }
   /** "I can't make it" in a team that tells its leader (or asks the whole team): no list of who is free, and one optional line. A team that tells its
    *  leader gets one sentence, the line and Send. A team that asks the whole team gets two choices: everyone in this position, or just the leader.
    *  The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
@@ -3537,7 +3539,7 @@
       var s = S.get('services', a.serviceId), po = pos(a.positionId);
       return '<div class="item svc-tint" data-turn="' + esc(a.id) + '" style="' + svcStyle(s) + '"><span class="grow"><b>' + esc(po.name + ' · ' + (team(po.teamId) || {}).name) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time + ' · ' + s.name) + '</small></span>' +
         (R.isCancelled(s) ? '<span class="tag grey">' + T('Cancelled') + '</span>' : a.status === 'pending' ? '<button class="btn small" data-act="rosters:reply" data-id="' + a.id + '" data-s="declined">' + T('I can’t make it') + '</button>' + SwapUI.button(a, 'btn small') + '<button class="btn small ok" data-act="rosters:reply" data-id="' + a.id + '" data-s="accepted">' + T('Yes') + '</button>' :
-          SwapUI.button(a, 'btn small') + '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + T(a.status === 'accepted' ? 'Accepted' : 'Said no') + '</span>') + '</div>';
+          SwapUI.takeBack(a, 'btn small') + SwapUI.button(a, 'btn small') + '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + T(a.status === 'accepted' ? 'Accepted' : 'Said no') + '</span>') + '</div>';
     }).join('') + '</div>' : '<p class="empty">' + T('You’re not on the roster in the coming weeks.') + '</p>';
     html += '<div class="grid2" style="margin-top:16px"><section class="panel"><h2>' + T('My departments') + '</h2>' + (sk.length ? sk.map(function (k) { var po = pos(k.positionId); if (!po) return ''; return '<p style="margin:6px 0">' + esc(po.name + ' · ' + (team(po.teamId) || {}).name) + ' <span class="svc-chips">' + Serving.skillSlots(k, po, S.settings()).map(svcChip).join('') + '<span class="svc-note">' + esc(T(Serving.freqShort(k.frequency))) + '</span></span></p>'; }).join('') : '<p class="muted">' + T('Not in a department yet – speak to the church office.') + '</p>') + '</section>' +
       '<section class="panel"><h2>' + T('Serve with family or friends') + '</h2><p class="muted" style="margin-top:0">' + T('Tell us who you’d like to serve with, and the roster will keep you together.') + '</p><a class="btn" href="#/rosters/together">' + T('Serving together') + '</a> <a class="btn" href="#/rosters/away">' + T('My away dates') + '</a></section></div>';

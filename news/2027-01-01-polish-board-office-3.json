@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["admin", "pastor"],
+  "app": "events",
+  "btn": ["Events", "Community board"],
+  "text": {
+    "en": "On <b>Events</b> and the <b>Community board</b>, the extra things you can do are now under ☰ at the top.",
+    "af": "By <b>Geleenthede</b> en die <b>Gemeenskapsbord</b> is die ekstra dinge wat jy kan doen nou onder ☰ bo-aan.",
+    "zu": "Ku-<b>Imicimbi</b> naku-<b>Ibhodi lomphakathi</b>, ezinye izinto ongazenza manje zingaphansi kuka-☰ phezulu.",
+    "xh": "Ku-<b>Imisitho</b> naku-<b>Ibhodi yoluntu</b>, ezinye izinto onokuzenza ngoku ziphantsi kuka-☰ phezulu.",
+    "st": "Ho <b>Diketsahalo</b> le <b>Boto ya setjhaba</b>, dintho tse ding tseo o ka di etsang jwale di tlasa ☰ kahodimo."
+  }
+}

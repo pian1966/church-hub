@@ -1469,7 +1469,7 @@ administration: it makes sure every church is prayed for.
   until it has seen every other one, never its own, never the same card two weeks running, and different churches see different
   cards in the same week. Nothing has to be stored: every phone works out the same answer. When a church joins or leaves, the
   round is reshuffled, so a card may come back a little early once (the office can keep a true history later).
-- *On unless a paying church turns it off.* Only Administrators can (Subscription → Churches to pray for, `support.cardsOff`),
+- *On unless a paying church turns it off.* Only Administrators can (Subscription → Churches, `support.cardsOff`),
   because it is the church leadership's decision. A church on the free "pray instead" plan can't (`Coffee.mayHideCards`) until it pays.
 - *Every church has a card and looks at it once a month* (`Coffee.cardCheck`: missing / due / ok; `prayerCard.updated` is the
   day it was saved or checked). Until then Home and the Pray page ask its Administrators: "Make our prayer card", or "Update

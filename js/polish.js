@@ -189,7 +189,7 @@ var Polish = (function () {
     document.addEventListener('keydown', function (ev) {
       var d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (!d || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
       var tab = ev.target.closest && ev.target.closest('nav.seg > a, nav.seg > button'), to = tab && (d > 0 ? tab.nextElementSibling : tab.previousElementSibling);
-      if (to) { ev.preventDefault(); to.focus(); }
+      if (to) { ev.preventDefault(); to.focus(); to.scrollIntoView({ block: 'nearest', inline: 'center' }); }   // one that stands half outside comes wholly into sight
     });
   }
 

@@ -866,11 +866,18 @@ var RosterCore = (function () {
    * too. Returns { personId: [plain-English reasons] }; everyone else is left out.
    */
   function overcommitted(data) {
+    var when = overcommittedWhen(data, true), out = {};
+    Object.keys(when).forEach(function (pid) { out[pid] = when[pid].map(function (x) { return x.why; }).filter(function (w, i, l) { return l.indexOf(w) === i; }); });
+    return out;
+  }
+  /** The same, with the day each reason lies on: { personId: [{ why, date }] }. Coming back too soon lies on the later of the two days, and is given every
+   *  time it happens (firstOnly: once for each commitment, as overcommitted() says it). For "in which month": not every month they serve in. */
+  function overcommittedWhen(data, firstOnly) {
     var svc = byId(data.services), pos = byId(data.positions), skillOf = {}, out = {}, lineup = {};
     (data.groups || []).forEach(function (g) { if (g.kind === 'lineup') lineup[g.id] = g; });
     var seatOf = function (a) { var l = a.lineupId && lineup[a.lineupId]; return !!l && (l.seats || []).some(function (s) { return s.id === a.personId && s.p === a.positionId; }); };
     (data.skills || []).forEach(function (k) { skillOf[k.personId + '|' + k.positionId] = k; });
-    function add(pid, why) { out[pid] = out[pid] || []; if (out[pid].indexOf(why) < 0) out[pid].push(why); }
+    function add(pid, why, date) { (out[pid] = out[pid] || []).push({ why: why, date: date }); }
     var staff = data.staffIds || [];
     var live = (data.assignments || []).filter(function (a) { return a.status !== 'declined' && a.personId && svc[a.serviceId] && staff.indexOf(a.personId) < 0; });
     // two positions at one service that conflict
@@ -884,12 +891,12 @@ var RosterCore = (function () {
       for (var i = 0; i < l.length; i++) for (var j = i + 1; j < l.length; j++) {
         var x = l[i], y = l[j];
         if (!conflict(pos, x.positionId, y.positionId) || (x.lineupId && x.lineupId === y.lineupId && seatOf(x) && seatOf(y))) continue;
-        add(x.personId, T('On {position} and {other} at one service, and they conflict', { position: (pos[x.positionId] || {}).name || '', other: (pos[y.positionId] || {}).name || '' }));
+        add(x.personId, T('On {position} and {other} at one service, and they conflict', { position: (pos[x.positionId] || {}).name || '', other: (pos[y.positionId] || {}).name || '' }), svc[x.serviceId].date);
       }
     });
     // at more than one service on a day, without having said yes to that
     var many = {}; (data.people || []).forEach(function (p) { if (p && p.serveMany === true) many[p.id] = 1; });
-    Object.keys(days).forEach(function (key) { var d = days[key]; if (Object.keys(d.s).length > 1 && !many[d.pid]) add(d.pid, T('At more than one service on one day, and hasn’t said yes to that')); });
+    Object.keys(days).forEach(function (key) { var d = days[key]; if (Object.keys(d.s).length > 1 && !many[d.pid]) add(d.pid, T('At more than one service on one day, and hasn’t said yes to that'), key.slice(d.pid.length + 1)); });
     // the same job again sooner than they asked for, within one commitment
     var turnsAt = {};
     live.forEach(function (a) {
@@ -907,8 +914,8 @@ var RosterCore = (function () {
       for (var i = 1; i < list.length; i++) {
         var gap = list[i].gap, days = daysBetween(list[i - 1].date, list[i].date);
         if (days < gap) {
-          add(list[i].pid, T('Only {n} days after they last served at {position} – they asked for one every {m} days', { n: days, position: (pos[list[i].pos] || {}).name || '', m: gap }));
-          break;
+          add(list[i].pid, T('Only {n} days after they last served at {position} – they asked for one every {m} days', { n: days, position: (pos[list[i].pos] || {}).name || '', m: gap }), list[i].date);
+          if (firstOnly) break;
         }
       }
     });
@@ -1797,7 +1804,7 @@ var RosterCore = (function () {
 
   return { pageLine: pageLine, pageTurn: pageTurn, pagesWant: pagesWant, pagesDiff: pagesDiff, SWAP_DAYS: SWAP_DAYS, swapUntil: swapUntil, swapTo: swapTo, swapDates: swapDates, swapHalf: swapHalf, swapStands: swapStands, swapFree: swapFree, draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
-    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, askedName: askedName, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, overcommittedWhen: overcommittedWhen, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, askedName: askedName, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, ymAdd: ymAdd, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, rosterOut: rosterOut, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, staleParts: staleParts, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,

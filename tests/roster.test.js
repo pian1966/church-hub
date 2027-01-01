@@ -1166,6 +1166,22 @@ console.log('Trainees in auto-fill');
     ok(noYes.m && noYes.m.length === 1 && /more than one service/.test(noYes.m[0]), 'without their yes: flagged once, for the second service – not for “how often”');
   }
 
+  console.log('Overcommitted: when (the month the reason lies in)');
+  {
+    // Fine in January; at two services on a February Sunday. And someone who came back too soon in January and again in February
+    const sv = [{ id: 'j1', date: '2027-01-03', time: '10:00' }, { id: 'j2', date: '2027-01-17', time: '10:00' }, { id: 'f1', date: '2027-02-14', time: '10:00' }, { id: 'f2', date: '2027-02-14', time: '17:00' }, { id: 'f3', date: '2027-02-21', time: '10:00' }];
+    const people = [P('v', 'Volunteer'), P('w', 'Weekly')], skills = [sk('v', 'tea', { frequency: 'fortnightly' }), sk('w', 'drums', { frequency: 'monthly' })];
+    const on = (serviceId, positionId, personId, status) => ({ id: serviceId + positionId + personId, serviceId, positionId, personId, status: status || 'pending' });
+    const d = { people, positions, skills, services: sv, assignments: [on('j1', 'tea', 'v'), on('f1', 'tea', 'v'), on('f2', 'tea', 'v'), on('j1', 'drums', 'w'), on('j2', 'drums', 'w'), on('f1', 'drums', 'w'), on('f3', 'drums', 'w')] };
+    const when = R.overcommittedWhen(d), months = id => (when[id] || []).map(x => R.monthOf(x.date)).filter((x, i, l) => l.indexOf(x) === i).join();
+    ok(months('v') === '2027-02', 'fine in January, two services on one Sunday in February: the reason lies in February only (' + months('v') + ')');
+    ok(months('w') === '2027-01,2027-02', 'too soon in January and again in February: a reason in each (' + months('w') + ')');
+    const said = R.overcommitted(d);
+    ok(said.w.length === 1 && /^Only 14 days/.test(said.w[0]) && said.v.length === 1, '…while overcommitted() says what it always said: the first of a kind');
+    ok(Object.keys(said).sort().join() === Object.keys(when).sort().join(), '…about the same people');
+    ok(!R.overcommittedWhen(Object.assign({}, d, { staffIds: ['v'] })).v && !R.overcommittedWhen(Object.assign({}, d, { assignments: [on('f1', 'tea', 'v'), on('f2', 'tea', 'v', 'declined')] })).v, '…never staff, and not for a place they said no to');
+  }
+
   console.log('Conflicts: the check before publishing (test 13)');
   {
     const as = [

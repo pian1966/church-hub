@@ -328,8 +328,8 @@
     // Adjustments
     h += '<section class="block"><h2>' + esc(T('Adjustments in {year}', { year: C.lyLabel(y, S) })) + '</h2><p class="muted" style="margin-top:0">' + T('Extra days or corrections (e.g. days carried over by agreement, or a public holiday worked).') + '</p>' +
       (adj.length ? '<div class="list">' + adj.map(function (a) { var t = typeOf(d, a.type); return '<div class="item"><span class="grow"><b>' + (a.days > 0 ? '+' : '') + C.fmtDays(a.days) + ' ' + esc(t.name) + '</b><small>' + esc(a.note || '') + '</small></span></div>'; }).join('') + '</div>' : '') +
-      (!isLeaveAdmin() ? '' : '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px"><label class="field" style="margin:0">' + T('Kind of leave') + '<select id="adj-t">' + d.types.filter(function (t) { return t.deducts && C.offered(d, st, t); }).map(function (t) { return '<option value="' + t.code + '">' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="field req" style="margin:0">' + T('Days (+ or −)') + '<input id="adj-d" type="number" step="0.5" style="width:100px"></label><label class="field grow" style="margin:0">' + T('Why') + '<input id="adj-n" placeholder="' + esc(T('e.g. Carried over by agreement')) + '"></label>' +
+      (!isLeaveAdmin() ? '' : '<div class="lv-adj"><label class="field">' + T('Kind of leave') + '<select id="adj-t">' + d.types.filter(function (t) { return t.deducts && C.offered(d, st, t); }).map(function (t) { return '<option value="' + t.code + '">' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field req">' + T('Days (+ or −)') + '<input id="adj-d" type="number" step="0.5"></label><label class="field why">' + T('Why') + '<input id="adj-n" placeholder="' + esc(T('e.g. Carried over by agreement')) + '"></label>' +
       '<button class="btn" data-act="leave:addadj" data-id="' + id + '" data-y="' + y + '">' + T('Add adjustment') + '</button></div>') + '</section>';
     return h;
   }

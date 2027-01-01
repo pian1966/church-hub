@@ -336,7 +336,10 @@
     return deceased(p) ? '<div class="deceased">' + html + '</div>' : html;
   }
 
+  /** Only for the person and the staff. Everyone else's phone holds no serving but their own (firestore.rules skills), a department leader's too, so a real
+   *  church never showed them more; the demo, one browser with everything in it, did. */
   function volunteerPanel(p, me) {
+    if (!me && !H.can('*') && !H.can('rosters.view')) return '';
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), pos = {};
     S.list('positions').forEach(function (x) { pos[x.id] = x; });
     var office = Hub.can('rosters.manage') || Hub.can('*');   // Keep apart is for the church office only, also on your own page

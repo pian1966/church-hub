@@ -977,4 +977,34 @@ module.exports = async function (ctx) {
     check(await s.page.evaluate(() => document.querySelector('.tip-box').hidden), '…and a second tap closes it');
     await finish(s);
   }
+
+  /* ---------- the demo church shows a leader and a volunteer what a real church would ---------- */
+  {
+    const open = async id => {
+      const context = await ctx.browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }), page = await context.newPage(), errs = [];
+      page.on('pageerror', e => errs.push(e.message)); await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+      const go = async r => { await page.goto(ctx.BASE + '?demo#/' + r); await page.waitForTimeout(150); };
+      await page.goto(ctx.BASE + '?demo'); await page.selectOption('#si-any', id); await page.click('[data-act="hub:signinany"]'); await page.waitForTimeout(150);
+      return { page, go, text: () => page.textContent('main'), end: async () => { check(!errs.length, 'the demo: no errors' + (errs.length ? ' ' + errs[0] : '')); await context.close(); } };
+    };
+    // a volunteer: nothing about how often somebody else serves, or with whom (a real volunteer's phone does not hold it)
+    let d = await open('p14'); await d.go('people/p/p10');
+    let t = await d.text(); check(/Jason/.test(t) && !/Every 2 weeks|Serves together with|Volunteering/.test(t), 'demo, a volunteer: another person’s page says nothing about their serving');
+    await d.go('people/p/p14'); check(/Volunteering/.test(await d.text()), '…their own page does'); await d.end();
+    for (const [id, who] of [['p01', 'an Administrator'], ['p02', 'a Pastor'], ['p04', 'Children’s ministry'], ['p05', 'a Roster coordinator']]) {
+      d = await open(id); await d.go('people/p/p10'); check(/Volunteering/.test(await d.text()) && /Every 2 weeks/.test(await d.text()), 'demo, ' + who + ': sees it, as before'); await d.end();
+    }
+    // a department's leader: their department's list is there
+    d = await open('p01');
+    await d.page.evaluate(() => { const w = Store.get('teams', 'worship'); Store.put('teams', Object.assign({}, w, { leaderIds: ['p14'], rosteredBy: 'leaders' })); });
+    check(await d.page.evaluate(() => Store.find('assignments', a => a.state !== 'published' || a.teamId !== (Store.get('positions', a.positionId) || {}).teamId || a.periodId !== RosterCore.monthOf((Store.get('services', a.serviceId) || {}).date)).length) === 0, 'demo: every scheduled position says its department, its month and that it is published');
+    await d.page.evaluate(() => { sessionStorage.setItem('hub_user', 'p14'); }); await d.page.goto('about:blank'); await d.go('rosters/team/worship'); await d.page.waitForSelector('main h1');
+    check(await d.page.evaluate(() => Hub.user().id === 'p14' && !!Store.get('teamPools', 'worship') && !Store.get('teamPools', 'welcome')), 'demo, a leader: the list of the department they lead is there, and no other');
+    t = await d.text(); check(/Band A/.test(t) && !/is no longer in/.test(t), '…no team card says somebody is no longer in their position');
+    const people = await d.page.evaluate(() => { const c = RosterCore.fromPool(Store.get('teamPools', 'worship'), { positions: Store.list('positions'), services: Store.list('services'), assignments: Store.list('assignments') }); return RosterCore.candidates(c, Store.get('services', 'sv3'), 'keys', {}).length; });
+    check(people >= 2, '…and there are people to choose from (' + people + ')');
+    const sent = await d.page.evaluate(() => { const a = Store.find('assignments', x => x.positionId === 'vocals' && x.personId === 'p22')[0]; return Store.leaderWrite({ turnId: a.id, name: 'Ayanda' }, 'Thank you for serving.').then(r => r.state); });
+    check(sent === 'sent', '…and a message to someone serving there can be sent (' + sent + ')');
+    await d.end();
+  }
 };

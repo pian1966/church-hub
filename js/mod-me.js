@@ -138,7 +138,7 @@
       '<button class="btn main" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'serve') + (H.isOn('rosters') ? SwapUI.lost() : '');
     if (clashes.length) html += '<div class="note warn"><div class="grow"><b>' + TN('You’re on the roster on {n} day you’re away', 'You’re on the roster on {n} days you’re away', clashes.length) + '</b><div class="list" style="margin-top:8px">' + clashes.map(function (a) {
       var s = service(a.serviceId);
-      return '<div class="item turn me-turn"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><span class="btns turn-ask">' + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + '</span></div>';
+      return '<div class="item turn me-turn"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><span class="btns turn-ask">' + (SwapUI.takeBack(a, 'btn small') || answerBtn(a, 'declined', 'btn small', T('I can’t make it'))) + '</span></div>';
     }).join('') + '</div></div></div>';
     html += list.length ? '<div class="list">' + list.map(function (a) {
       var first = LeaveCore.parse(a.every ? RosterCore.awayNext(a, H.today()).from : a.from);   // a day that repeats: the next time
@@ -156,10 +156,11 @@
    * "Are you away?". Volunteers never see drafts (upcomingTurns leaves them out). */
   function chip(x) { return '<span class="svc-chip" style="' + RosterServices.themeStyle(Serving.themeOf(x)) + '">' + esc(Serving.slotLabel(x.id, S.settings())) + '</span>'; }
   function slotOfTurn(s) { var id = Serving.slotOf(s); return Serving.savedSlots(S.settings()).filter(function (x) { return x.id === id; })[0] || { id: id, label: s.time || id, time: s.time }; }
-  /** Requests to take someone else's place that are for me. */
+  /** Requests to take someone else's place that are for me. Once the place is mine it is in Coming up, like any other. */
   function asksMe() {
-    var RH = window.RosterHelpers, td = H.today();
-    return S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return RH && RH.swapFor(x) && (x.swap ? SwapUI.askedOpen(x.id) : x.status === 'asked' || x.status === 'taken') && sv && sv.date >= td; })
+    var RH = window.RosterHelpers, td = H.today(), u = me();
+    var mineNow = function (x) { var a = x.status === 'taken' ? S.get('assignments', x.id) : null; return !!a && a.personId === u.id; };
+    return S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return !mineNow(x) && RH && RH.swapFor(x) && (x.swap ? SwapUI.askedOpen(x.id) : x.status === 'asked' || x.status === 'taken') && sv && sv.date >= td; })
       .sort(function (a, b) { return Serving.byWhen(service(a.serviceId), service(b.serviceId)); });
   }
   /** My turns still waiting for an answer, soonest first. */
@@ -191,6 +192,8 @@
   }
   function turnWhen(a) { var s = service(a.serviceId); return H.fmt(s.date, true) + ', ' + s.time + ' · ' + s.name; }
   function answerBtn(a, to, cls, label) { return '<button class="' + cls + '" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="' + to + '">' + label + '</button>'; }
+  /** On a place they said Yes to: I can't make it, and Swap where there is one – together, so that they stay side by side under the tag on a narrow phone. */
+  function afterYes(a) { var b = SwapUI.takeBack(a, 'btn small') + SwapUI.button(a, 'btn small'); return b ? '<span class="btns">' + b + '</span>' : ''; }
   function answerCard() {
     var list = cardTurns(); if (!list.length) return '';
     var a = list[0], s = service(a.serviceId), p = pos(a.positionId), tm = p && team(p.teamId), month = H.mon()[LeaveCore.parse(s.date).getMonth()];
@@ -270,7 +273,7 @@
           '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + TeamsUI.withLine(a) + learnLine(a) + planLink(a) + '</span>' +
           (RosterCore.isCancelled(s) ? '<span class="tag grey" title="' + esc(s.cancelReason || T('The service is not taking place this Sunday')) + '">' + T('Cancelled') + '</span>' :
             a.status === 'pending' ? '<span class="btns turn-ask">' + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + SwapUI.button(a, 'btn small') + '</span>' :
-            '<span class="sw-row"><span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>' + SwapUI.button(a, 'btn small') + '</span>') +
+            '<span class="sw-row"><span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>' + afterYes(a) + '</span>') +
           (RosterCore.isCancelled(s) ? (s.cancelReason ? '<small class="muted" style="flex-basis:100%">' + esc(s.cancelReason) + '</small>' : '') : swapBit(a) + (RH ? RH.crewCard(a) : '')) + '</div>';
       }).join('') + passed.map(function (x) {
         var sv = service(x.serviceId), p = pos(x.positionId);
@@ -368,7 +371,7 @@
   function swapBit(a) {
     var RH = window.RosterHelpers, sw = RH && RH.swapOf(a.id);
     if (a.status !== 'declined') return '';
-    if (!sw || sw.swap) return '';   // a request to swap has its own card at the top (js/swap-ui.js)
+    if (!sw || sw.swap || sw.status === 'taken') return '';   // a request to swap has its own card at the top (js/swap-ui.js); taken: how this place came to me, or went and came back – over
     if (sw.mode === 'next') {
       if (RH.scheduleDue) RH.scheduleDue();
       var line = RH.swapLine(sw), before = Math.max(0, (sw.asked || []).length - 1);

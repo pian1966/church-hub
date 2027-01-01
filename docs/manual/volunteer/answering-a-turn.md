@@ -42,7 +42,15 @@ If nobody can take your place, a line says so: *Nobody could take your place.* Y
 
 ## If you already said yes
 
-Open **Me → Serving**, tap **Add days away** and add the day, as on [Days away](#/volunteer/days-away). After **Save**, a window lists it with **I can't make it**. Tap it.
+You can take your yes back until the service starts.
+
+1. Open **Me → Serving**. The date is under **Coming up** and says *Accepted*.
+2. Tap **I can't make it** beside it. The same window opens, and says who will be told.
+3. Tap **Send**. The date now says *You can't make it*, and the church finds someone, as under *What happens next* above.
+
+![A date that says Accepted. I can't make it is ringed.](img/take-back-yes.png)
+
+If you are away that day, add it under **Add days away** too, as on [Days away](#/volunteer/days-away), so that you are not asked for another service.
 
 ## Swap a date
 

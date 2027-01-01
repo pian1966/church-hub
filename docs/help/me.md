@@ -62,7 +62,7 @@ Also asked: When am I on duty? My roster. What's my next turn? What's my schedul
 Open **Me**. If a request is waiting for your answer, it is at the top under **Can you serve?**: tap **Yes** or **I can't make it**.
 If more requests are waiting in the same month, **Yes to all in** that month answers them together; a line under the button says it answers your requests in that month only. Below it, **Coming up** shows
 your next scheduled positions; **All my serving** (or **Me → Serving**) shows them all, with **How I serve**. You also get a message in
-**Messages** when you're put on the roster. If you are learning a role, your scheduled position says who you are learning with.
+**Messages** when you're put on the roster. One you said yes to shows **Accepted**, with **I can't make it** beside it on **Me → Serving** in case you need to take your yes back. If you are learning a role, your scheduled position says who you are learning with.
 
 ## Can I put my serving dates in my phone's calendar?
 For: Everyone
@@ -79,12 +79,12 @@ office took you off. The entries are then in your calendar, which may copy them 
 
 ## I can't make a scheduled position I accepted. What do I do?
 For: Everyone
-Also asked: Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
+Also asked: Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come. Take back my yes. I said yes by mistake. Change my answer.
 
-Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Serving**, tap **Add days away**
-and add the day: Church & Trellis shows a window that lists the scheduled position with **I can't make it**. What happens next depends on your department's setting, **When someone can't make it**.
+Open **Me → Serving**. Under **Coming up**, tap **I can't make it** beside **Accepted** on that date. The button is there until the service starts, also on the card in **Messages**, and nothing changes until
+you tap **Send**. Afterwards the date says **You can't make it**. (If you have not answered yet, **I can't make it** is at the top of **Me** too.) What happens next depends on your department's setting, **When someone can't make it**.
 If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People who
-can do the same position and are free that day are then asked one at a time. While someone is being asked, **Me → Serving** shows how many were asked before them and says that this is still your place until someone says yes. If it is **Tell my leader**, the sheet says that your department leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone: add a line if you like, and tap **Send**. If it is **Ask everyone in this position**, you choose between **Ask everyone in this position** (the first to say yes takes your place) and **Just tell my leader** (**Just tell the church office** where the team has no leader), add a line if you like, and tap **Send**. You never see a list of who is free. Your department leader and the church office are
+can do the same position and are free that day are then asked one at a time. While someone is being asked, **Me → Serving** shows how many were asked before them and says that this is still your place until someone says yes; tap **I can come after all** if you can come. If it is **Tell my leader**, the sheet says that your department leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone: add a line if you like, and tap **Send**. If it is **Ask everyone in this position**, you choose between **Ask everyone in this position** (the first to say yes takes your place) and **Just tell my leader** (**Just tell the church office** where the team has no leader), add a line if you like, and tap **Send**. You never see a list of who is free. Your department leader and the church office are
 told. Whoever is asked answers with one tap: if they say **Yes, I'll do it**, the scheduled position is theirs and
 you're told. Only people who use Church & Trellis, who can do your position
 and are free that day, are asked.

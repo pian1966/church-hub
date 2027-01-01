@@ -1,5 +1,6 @@
 /* Church & Trellis – two people swap their dates: the screens (js/swap-ui.js).
- * Swap on a person's own scheduled position, the list of dates, the question before it is sent, the card for the person asked, the request that
+ * Swap on a person's own scheduled position, and I can't make it on one they said Yes to (takeBack: every screen that shows that button after a Yes
+ * takes it from here), the list of dates, the question before it is sent, the card for the person asked, the request that
  * waits (Take back), what the app took back by itself, and the notes to the church office and the department leaders.
  * Which dates, who may answer and why not are the Store's (docs/architecture/handover/swap-dates-screens-sonnet.md): nothing is worked out here,
  * and no screen ever says who is free or why someone else is not. The answer buttons are the ordinary rosters:takeyes / takeno (js/mod-rosters.js
@@ -27,6 +28,35 @@
   /** Only where the Store has a date to offer (none: no button, and never why); never on a date that was itself got by a swap. */
   function may(a) { var u = H.user(); return !!a && !!u && a.personId === u.id && !a.swapped && !(S.preview && S.preview()) && S.swapDates(a.id).length > 0; }
   function button(a, cls) { return may(a) ? '<button class="' + cls + ' sw-go" data-act="rosters:swapopen" data-id="' + esc(a.id) + '">' + T('Swap') + '</button>' : ''; }
+
+  /* ---------- I can't make it, after a Yes (step take-back-yes) ---------- */
+  /** Does the ordinary window (rosters:reply) fit? Not where it would ask others and the database would refuse the request: it keeps one record for
+   *  each place, and a new request may not go over the record by which the place came to this person, nor over one that ended with nobody
+   *  (firestore.rules serveSwaps). Then only the leader and the church office are told. And not for whoever rosters the church: for them nobody is ever
+   *  asked and the ordinary button has no window, so one tap by mistake would take back their Yes and tell the leader. */
+  function ordinary(a) {
+    var q = S.get('serveSwaps', a.id), mode = a.teamId ? RosterCore.onDecline(S.get('teams', a.teamId)) : 'leader', own = !!q && q.fromId === a.personId;
+    if (!H.isOn('messages')) return true;
+    if (manager()) return false;
+    if (!q || mode === 'leader') return true;
+    if (own && q.mode !== 'next') return q.status === 'asked' || q.status === 'declined';
+    return mode === 'next' && (own ? q.status === 'stopped' : q.status === 'taken' && q.toId === a.personId);
+  }
+  /** The button on a place this person said Yes to, until the service starts; '' on any other. It opens the same window as before answering. */
+  function takeBack(a, cls) {
+    var u = H.user(), sv = a && svc(a.serviceId);
+    if (!u || !sv || a.personId !== u.id || a.status !== 'accepted' || RosterCore.isDraft(a) || RosterCore.isCancelled(sv) || RosterCore.serviceMs(sv) <= Date.now()) return '';
+    return '<button class="' + cls + '" data-act="rosters:' + (ordinary(a) ? 'reply' : 'canttell') + '" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button>';
+  }
+  /** The window where nobody can be asked: who is told, one line for them if they like, and Send (rosters:declinego, which then asks nobody). */
+  function plainWindow(a) {
+    var tm = a.teamId ? S.get('teams', a.teamId) : null, sv = svc(a.serviceId), title = T('Can’t make it?'), crew = TeamsUI.withTeam(a);
+    var lead = ((tm || {}).leaderIds || []).map(function (id) { var p = S.get('people', id); return p ? H.name(p) : ''; }).filter(Boolean).join(', ');
+    H.modal(H.dialogHead(title, posName(a.positionId) + ' · ' + when(sv) + ' · ' + sv.name + (crew ? ' · ' + crew : '')) + '<div class="dlg-body"><p>' +
+      esc(!tm ? T('Your department leader and the church office will be told, and will find someone.') : lead ? T('Your department leader, {name}, will be told and will find someone.', { name: lead }) : T('The church office will be told and will find someone.')) + '</p>' +
+      '<label class="field">' + T('Anything to tell your leader? (only your leader and the church office see it)') + '<input type="text" id="cv-note" maxlength="300"></label></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:declinego" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', title);
+  }
 
   /* ---------- which date, then one question ---------- */
   function listWindow(turnId) {
@@ -203,6 +233,7 @@
         H.closeModal(); H.render(); refused(e);
       });
     },
+    canttell: function (el) { var a = S.get('assignments', el.dataset.id); if (a && a.status !== 'declined') plainWindow(a); },
     swapcant: function (el) { H.closeModal(); help.cant(el.dataset.id); },
     swapback: function (el) {
       el.disabled = true;
@@ -227,7 +258,7 @@
   });
 
   window.SwapUI = {
-    actions: actions, button: button, card: card, askedOpen: askedOpen, askedWaits: askedWaits, doneWords: doneWords, top: top, lost: lost, passedLine: passedLine, clearFirst: clearFirst,
+    actions: actions, button: button, takeBack: takeBack, card: card, askedOpen: askedOpen, askedWaits: askedWaits, doneWords: doneWords, top: top, lost: lost, passedLine: passedLine, clearFirst: clearFirst,
     message: message, covered: covered, noNote: noNote, apartNote: apartNote, todos: todos, switchRow: switchRow,
     setHelpers: function (h) { help = h || {}; }
   };

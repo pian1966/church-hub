@@ -123,6 +123,14 @@ module.exports = async function (ctx) {
   s = await as('p19', shared); check(await tap(s, 'takeyes'), 'the phone switched to Sam: he has the Yes'); docs = await s.docsNow();
   check(docs['assignments/xTim'].personId === 'p19' && docs['serveSwaps/xTim'].status === 'taken' && docs['serveSwaps/xTim'].toId === 'p19' && notes(docs, 'covered').length === 1 && /^Sam Peters is taking Tim Jacobs’s place/.test(notes(docs, 'covered')[0].title), '…and it is Sam who takes Tim’s place'); await finish(s);
 
+  // …and takes his own Yes back on that same phone (step take-back-yes): each sees only his own button, and the message is from the one who can't come
+  s = await as('p19', docs); await s.go('me/serve'); await s.settle();
+  const own = () => s.page.$$eval('#main .me-turn', e => e.map(x => x.dataset.turn + ':' + [...x.querySelectorAll('.sw-row button')].filter(b => b.dataset.s === 'declined').length).join());
+  check(await own() === 'xTim:1,ySam:1', 'a shared sign-in: Sam has I can’t make it on his two dates, the one he took over too (' + await own() + ')');
+  await s.page.click('#main .me-turn[data-turn="ySam"] [data-s="declined"]'); await s.page.click('#modal .dlg-foot .btn.main'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/ySam'].status === 'declined' && docs['assignments/xTim'].status === 'accepted' && notes(docs, 'declined').length === 1 && notes(docs, 'declined')[0].fromId === 'p19' && /^Sam Peters can’t serve/.test(notes(docs, 'declined')[0].body), '…and it is Sam who can’t come, on that date only'); await finish(s);
+  s = await as('p14', docs); await s.go('me/serve'); await s.settle(); check(await own() === '', '…with Tim’s name chosen, no button for Sam’s dates'); await finish(s);
+
   /* ---------- something changed a moment before the yes ---------- */
   s = await open(SAM, asked); await s.page.evaluate(() => { window.__fake.docs['assignments/xTim'].personId = 'p20'; });
   r = await call(s, 'swapYes', 'xTim'); docs = await s.docsNow();
@@ -298,6 +306,15 @@ module.exports = async function (ctx) {
   s = await phone(TIM, (() => { const d = copy(asked); d['assignments/xTim'].status = 'pending'; return d; })()); await see(s, 'me/serve');
   await click(s, '#main [data-act="rosters:reply"][data-id="xTim"][data-s="declined"]'); await click(s, '#modal [data-act="rosters:asknext"], #modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
   check(docs['assignments/xTim'].status === 'declined' && !(docs['serveSwaps/xTim'] || {}).swap && !(await s.page.evaluate(() => Store.swapsBack().length)), 'I can’t make it on a date he asked to swap: the request goes first, then the usual way, with nothing left to explain');
+  await finish(s);
+
+  // The same after a Yes (step take-back-yes): beside Swap, never more than two buttons; and a request that waits goes first there too
+  s = await phone(TIM, church()); await see(s, 'me/serve');
+  const two = await s.page.$eval('#main .me-turn[data-turn="xTim"]', r => [(r.querySelector('.tag') || {}).textContent].concat([...r.querySelectorAll('.sw-row button')].map(b => b.textContent.trim())).join('|'));
+  check(two === 'Accepted|I can’t make it|Swap', 'a date he said Yes to: Accepted, I can’t make it and Swap (' + two + ')'); await finish(s);
+  s = await phone(TIM, copy(asked)); await see(s, 'me/serve');
+  await click(s, '#main [data-act="rosters:reply"][data-id="xTim"][data-s="declined"]'); await click(s, '#modal [data-act="rosters:asknext"], #modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
+  check(docs['assignments/xTim'].status === 'declined' && !(docs['serveSwaps/xTim'] || {}).swap && !(await s.page.evaluate(() => Store.swapsBack().length)), 'he takes his Yes back while his request to swap waits: the request goes first, with nothing left to explain');
   await finish(s);
 
   /* ---------- the asker on their own list (a place keeps its list when it changes hands): never asked ---------- */

@@ -106,12 +106,12 @@ function makeSampleData() {
   var teams = [['welcome', 'Welcome'], ['worship', 'Worship'], ['tech', 'Technical'], ['kids', 'Children'], ['hosp', 'Hospitality'], ['word', 'Readings and prayers']]
     .map(function (t) { return { id: t[0], name: t[1] }; });
   var positions = [
-    ['door', 'welcome', 'Door', 2], ['greet', 'welcome', 'Greeter', 1], ['steward', 'welcome', 'Collection stewards', 4],
+    ['door', 'welcome', 'Door', 2], ['greet', 'welcome', 'Greeter', 1],
     ['keys', 'worship', 'Keys', 1], ['guitar', 'worship', 'Guitar', 1], ['vocals', 'worship', 'Vocals', 2],
     ['sound', 'tech', 'Sound desk', 1], ['proj', 'tech', 'Projection', 1],
     ['ss', 'kids', 'Sunday School', 2],
     ['tea', 'hosp', 'Tea & coffee', 2],
-    ['read', 'word', 'Reading', 2], ['prayer', 'word', 'Prayer', 1]
+    ['read', 'word', 'Reading', 1], ['prayer', 'word', 'Prayer', 1]
   ].map(function (p) { return { id: p[0], teamId: p[1], name: p[2], needed: p[3] }; });
   // Conflicts between positions (roster-conflicts-design.md, the owner's example): one person can't do both at the same service. Tea & coffee
   // conflicts with Vocals, Guitar and Greeter; Reading with Prayer and Sound desk. Saved on both positions, as the screens do.
@@ -124,7 +124,6 @@ function makeSampleData() {
   var skills = [
     S('p10', 'door'), S('p11', 'tea'), S('p19', 'door'), S('p20', 'door'), S('p23', 'door', 'monthly'), S('p25', 'greet'), S('p26', 'greet'), S('p09', 'greet'),
     S('p02', 'keys', 'monthly'), S('p15', 'keys'), S('p03', 'guitar'), S('p21', 'guitar'), S('p22', 'vocals'), S('p24', 'vocals'), S('p17', 'vocals'), S('p06', 'vocals'),
-    S('p10', 'steward'), S('p19', 'steward'), S('p23', 'steward', 'monthly'), S('p26', 'steward'), S('p09', 'steward', 'monthly'),
     S('p08', 'sound', 'weekly'), S('p14', 'sound'), S('p16', 'proj'), S('p26', 'proj'),
     S('p04', 'ss'), S('p17', 'ss'), S('p18', 'ss'), S('p09', 'ss'),
     S('p11', 'tea'), S('p24', 'tea', 'fortnightly', { pause: { '*': '' } }), S('p25', 'tea'),   // Elsa is taking a break with no end

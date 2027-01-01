@@ -314,14 +314,18 @@ await s.page.waitForFunction(() => {
   await s.page.click('[data-act="people:add"]'); await s.page.waitForTimeout(600);   // let the colours settle (they fade)
   const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(n => { n /= 255; return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const reqs = await s.page.$$eval('#modal .field.req', els => els.map(e => { const cs = getComputedStyle(e, '::after'), inp = e.querySelector('.find-in, input:not([type=hidden]), select, textarea'), ics = inp && getComputedStyle(inp); return { star: cs.content, mark: cs.color, page: getComputedStyle(document.querySelector('#modal .dialog')).backgroundColor, edge: ics ? ics.boxShadow : '', box: ics ? ics.backgroundColor : '', line: ics ? ics.borderColor : '' }; }));
-  check(reqs.length >= 2 && reqs.every(r => /\*/.test(r.star)), 'dark mode, 390 px: every compulsory box on Add person carries a * beside its label');
-  check(reqs.every(r => ratio(r.mark, r.page) >= 4.5 && ratio(r.mark, r.box) >= 4.5), '… and the * is readable (contrast at least 4.5 to 1 on the window and on the shaded box)');
-  check(reqs.every(r => r.edge && r.edge !== 'none' && r.box !== r.page && ratio(r.line, r.page) >= 3), '… and each box has a solid accent edge and a border that shows against the window, not colour shading alone');
-  check(/\*/.test(await s.page.textContent('#modal .req-key')), '… with a quiet key at the top saying what the * means');
+  const reqs = () => s.page.$$eval('#modal .field.req', els => els.map(e => { const inp = e.querySelector('.find-in, input:not([type=hidden]), select, textarea'), ics = inp && getComputedStyle(inp);
+    return { star: getComputedStyle(e, '::after').content, page: getComputedStyle(document.querySelector('#modal .dialog')).backgroundColor, edge: ics ? ics.boxShadow : '', box: ics ? ics.backgroundColor : '', line: ics ? ics.borderColor : '', said: !!inp && (inp.getAttribute('aria-required') === 'true' || inp.required) }; }));
+  const dark = await reqs();
+  check(dark.length >= 2 && dark.every(r => r.star === 'none'), 'dark mode, 390 px: the compulsory boxes on Add person are shaded, with no star');
+  const edge = r => (r.edge.match(/rgba?\([^)]*\)/) || [''])[0];
+  check(dark.every(r => r.edge && r.edge !== 'none' && r.box !== r.page && ratio(edge(r), r.box) >= 3 && ratio(r.line, r.page) >= 3), '… and each box has a solid accent edge and a border that shows against the window, not colour shading alone');
+  check(dark.every(r => r.said), '… and says to a screen reader that it must be filled in');
+  const key = await s.page.textContent('#modal .req-key');
+  check(/Shaded boxes must be filled in/.test(key) && !/\*/.test(key), '… with a quiet key at the top saying what the shading means');
   await s.page.evaluate(() => { document.documentElement.setAttribute('data-mode', 'light'); }); await s.page.waitForTimeout(600);
-  const lreq = await s.page.$$eval('#modal .field.req', els => els.map(e => { const cs = getComputedStyle(e, '::after'); return { mark: cs.color, page: getComputedStyle(document.querySelector('#modal .dialog')).backgroundColor, box: getComputedStyle(e.querySelector('input:not([type=hidden]), select, textarea')).backgroundColor }; }));
-  check(lreq.length === reqs.length && lreq.every(r => ratio(r.mark, r.page) >= 4.5 && ratio(r.mark, r.box) >= 4.5), 'light mode: the * is still readable');
+  const lreq = await reqs();
+  check(lreq.length === dark.length && lreq.every(r => r.star === 'none' && r.edge !== 'none' && r.box !== r.page && ratio(edge(r), r.box) >= 3), 'light mode: the shading and its edge are still clear');
   await finish(s);
 
   console.log('A lock label sits under its heading:');

@@ -11,25 +11,28 @@ module.exports = async function (ctx) {
   docs['leave/config'].terms = TERMS;
   const s = await session('linda.pillay@example.com', docs);
   await s.page.setViewportSize({ width: 390, height: 844 });
-  await s.go('leave/settings'); await s.page.waitForSelector('.ls-card');
+  await s.go('leave/settings'); await s.page.waitForSelector('main .list.sections');
   const q = (fn, arg) => s.page.evaluate(fn, arg);
   const KEYS = ['general', 'terms', 'cats', 'rules', 'kinds', 'hols'];
-  const open = k => s.page.click('#lv-sec-' + k + ':not([open]) > summary', { timeout: 2000 }).catch(() => {});
+  const open = async k => { await s.go('leave/settings/' + k); await s.page.waitForSelector('#lv-sec-' + k); };
 
-  // one row a section, with its name and what is set now; one open at a time
-  const rows = await q(() => Array.from(document.querySelectorAll('main details.ls-sec')).map(d => ({ k: d.dataset.sec, open: d.open, name: d.querySelector('summary b').textContent, now: d.querySelector('summary small').textContent.trim(), h: Math.round(d.querySelector('summary').getBoundingClientRect().height) })));
-  check(rows.map(r => r.k).join() === KEYS.join() && rows.every(r => !r.open && r.name && r.now && r.h >= 36), 'six rows, all closed, each with its name and what is set now: ' + rows.map(r => r.name + ' (' + r.now.slice(0, 30) + ')').join('; '));
-  await open('general'); await open('kinds'); await s.page.waitForTimeout(100);   // the browser tells of a toggle a moment later
-  check((await q(() => Array.from(document.querySelectorAll('.ls-sec[open]')).map(d => d.dataset.sec).join())) === 'kinds', 'opening a row closes the one that was open');
-  await s.go('leave/settings/hols'); await s.page.waitForTimeout(100);
-  check((await q(() => Array.from(document.querySelectorAll('.ls-sec[open]')).map(d => d.dataset.sec).join())) === 'hols', 'a link to a section opens it');
-  await open('hols');   // it is open: nothing to click
+  // the same list as Settings has: a row a section, with its coloured icon, name, what is set now and an arrow
+  const rows = await q(() => Array.from(document.querySelectorAll('main .list.sections > a.item')).map(a => ({ href: a.getAttribute('href'), icon: a.querySelector('.sec-ico').getAttribute('style'), svg: !!a.querySelector('.sec-ico svg'),
+    name: a.querySelector('.grow b').textContent, now: a.querySelector('.grow small').textContent.trim(), chev: !!a.querySelector('.chev'), h: Math.round(a.getBoundingClientRect().height) })));
+  check(rows.map(r => r.href).join() === KEYS.map(k => '#/leave/settings/' + k).join() && rows.every(r => r.svg && r.chev && r.name && r.now && r.h >= 44), 'six rows, as in Settings, each with its name and what is set now: ' + rows.map(r => r.name + ' (' + r.now.slice(0, 30) + ')').join('; '));
+  check(new Set(rows.map(r => r.icon)).size === rows.length, '…each icon in a colour of its own');
+  check(!(await s.page.$('main .ls-body')) && !!(await s.page.$('main a.crumb[href^="#/leave"]')) && await q(() => document.documentElement.scrollWidth <= 391), '…the list alone, with the way back to Leave, nothing wider than the phone');
+  await s.page.click('main .list.sections a[href="#/leave/settings/kinds"]'); await s.page.waitForSelector('#lv-sec-kinds');
+  check((await q(() => Array.from(document.querySelectorAll('main .ls-sec')).map(d => d.dataset.sec).join())) === 'kinds' && !(await s.page.$('main .list.sections')), 'a tap opens that section alone');
+  check((await s.page.textContent('main .page-head h1')).trim() === rows[4].name && !!(await s.page.$('main a.crumb[href="#/leave/settings"]')), '…with its name as the title and ‹ Settings above it');
+  await s.page.click('main a.crumb[href="#/leave/settings"]'); await s.page.waitForSelector('main .list.sections');
+  check((await q(() => document.querySelectorAll('main .list.sections > a.item').length)) === 6, '…which goes back to the list');
+  await open('hols');
   await s.page.fill('#ls-hn', 'Typed, not saved'); await s.page.setViewportSize({ width: 844, height: 390 }); await s.page.waitForTimeout(200); await s.page.setViewportSize({ width: 390, height: 844 });
   check((await s.page.inputValue('#ls-hn')) === 'Typed, not saved', 'turning the phone loses nothing typed');
   await s.page.fill('#ls-hn', '');
   const small = await s.page.$('.ls-hols .ls-body > .link');
   check(!!small && (await small.boundingBox()).height >= 36, '“Add public holidays for …” is at least 36 px high');
-  await s.page.click('#lv-sec-hols > summary');
   // colours → [r,g,b] through a canvas, so color-mix() and color() values read the same everywhere
   const lib = `window.__rgb = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return Array.from(x.getImageData(0, 0, 1, 1).data).slice(0, 3); };
     window.__lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
@@ -37,18 +40,20 @@ module.exports = async function (ctx) {
   await s.page.evaluate(lib);
 
   for (const mode of ['light', 'dark']) {
-    await q(m => document.documentElement.setAttribute('data-mode', m), mode);
-    const cards = await q(() => Array.from(document.querySelectorAll('main details.ls-card')).map(c => {
-      const bg = getComputedStyle(c).backgroundColor, h2 = c.querySelector('summary b'), lead = c.querySelector('.ls-lead'), inp = c.querySelector('.find-in, .check, .field input:not([type=checkbox]):not([type=date])');
-      const A = __rgb(bg);
-      return { bg: A.join(','), h2: __ratio(__rgb(getComputedStyle(h2).color), A), lead: __ratio(__rgb(getComputedStyle(lead).color), A), icon: !!c.querySelector('.ls-ic svg'), text: !!lead.textContent.trim(),
-        lighter: __lum(__rgb(getComputedStyle(inp).backgroundColor)) > __lum(A) };
-    }));
-    check(cards.length === 6, mode + ': the Settings page has six cards (General, School terms, Staff categories, Cover rules, Kinds of leave, Public holidays)');
-    check(new Set(cards.map(c => c.bg)).size === cards.length, mode + ': every card has its own tint');
-    check(cards.every(c => c.icon && c.text), mode + ': every card has an icon and a one-line explanation');
-    check(cards.every(c => c.h2 >= 4.5 && c.lead >= 4.5), mode + ': headings and explanations are readable on every tint (contrast ' + Math.min(...cards.map(c => Math.min(c.h2, c.lead))).toFixed(1) + ':1 or better)');
-    check(cards.every(c => c.lighter), mode + ': boxes sit on a lighter surface than their card');
+    const cards = [];
+    for (const k of KEYS) {
+      await open(k);
+      await q(m => document.documentElement.setAttribute('data-mode', m), mode);
+      cards.push(await q(() => {
+        const c = document.querySelector('main .ls-card'), bg = getComputedStyle(c).backgroundColor, lead = c.querySelector('.ls-lead'), inp = c.querySelector('.find-in, .check, .field input:not([type=checkbox]):not([type=date])');
+        const A = __rgb(bg);
+        return { bg: A.join(','), lead: __ratio(__rgb(getComputedStyle(lead).color), A), text: !!lead.textContent.trim(), lighter: __lum(__rgb(getComputedStyle(inp).backgroundColor)) > __lum(A) };
+      }));
+    }
+    check(new Set(cards.map(c => c.bg)).size === KEYS.length, mode + ': every section has its own tint');
+    check(cards.every(c => c.text), mode + ': every section has a one-line explanation');
+    check(cards.every(c => c.lead >= 4.5), mode + ': the explanations are readable on every tint (contrast ' + Math.min(...cards.map(c => c.lead)).toFixed(1) + ':1 or better)');
+    check(cards.every(c => c.lighter), mode + ': boxes sit on a lighter surface than their section');
   }
   await q(() => document.documentElement.setAttribute('data-mode', 'light'));
 
@@ -59,9 +64,9 @@ module.exports = async function (ctx) {
     const f = await q(() => ({
       page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       cards: Array.from(document.querySelectorAll('.ls-card')).filter(c => c.scrollWidth > c.clientWidth + 1).length,
-      clipped: Array.from(document.querySelectorAll('main .ls-sec[open] input')).filter(i => i.offsetParent && !['checkbox', 'date'].includes(i.type) && !i.classList.contains('lr-msg') && i.value && i.scrollWidth > i.clientWidth + 1).map(i => i.className + '=' + i.value),
-      short: Array.from(document.querySelectorAll('main .ls-sec[open] .field input:not([type=checkbox]), main .ls-sec[open] .find-in')).filter(i => i.offsetParent && i.getBoundingClientRect().height < 43).map(i => i.className + '/' + i.tagName + '/' + Math.round(i.getBoundingClientRect().height)),
-      delPos: Array.from(document.querySelectorAll('.ls-sec[open] .ls-row')).map(r => { const d = r.querySelector('.ls-del'); return d && r.offsetParent ? Math.round(r.getBoundingClientRect().right - d.getBoundingClientRect().right) : null; }).filter(x => x != null)
+      clipped: Array.from(document.querySelectorAll('main .ls-sec input')).filter(i => i.offsetParent && !['checkbox', 'date'].includes(i.type) && !i.classList.contains('lr-msg') && i.value && i.scrollWidth > i.clientWidth + 1).map(i => i.className + '=' + i.value),
+      short: Array.from(document.querySelectorAll('main .ls-sec .field input:not([type=checkbox]), main .ls-sec .find-in')).filter(i => i.offsetParent && i.getBoundingClientRect().height < 43).map(i => i.className + '/' + i.tagName + '/' + Math.round(i.getBoundingClientRect().height)),
+      delPos: Array.from(document.querySelectorAll('.ls-sec .ls-row')).map(r => { const d = r.querySelector('.ls-del'); return d && r.offsetParent ? Math.round(r.getBoundingClientRect().right - d.getBoundingClientRect().right) : null; }).filter(x => x != null)
     }));
     fit.page = Math.max(fit.page, f.page); fit.cards += f.cards; ['clipped', 'short', 'delPos'].forEach(x => fit[x].push(...f[x]));
   }

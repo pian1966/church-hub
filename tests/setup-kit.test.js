@@ -116,6 +116,8 @@ ok(Object.keys(K.NOT_SERVED).every(k => {
 
 // The page loads what it needs, and has been read for this version (see tests/versions.test.js)
 const html = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8');
+ok(/f\.req \? ' aria-required="true"'/.test(html), 'setup.html: a box that must be filled in says so to a screen reader too');
+ok(!/content:\s*'\*'/.test(html), 'setup.html: no star on it – shading only');
 ok(['../js/version.js', '../js/countries.js', '../js/qr.js', 'setup-kit.js', '../firestore.rules'].every(f => html.includes(f)), 'setup.html loads the version, countries, QR codes, this file and the rules');
 
 if (fails) { console.log('\n' + fails + ' setup tool test(s) FAILED'); process.exit(1); }

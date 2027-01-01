@@ -21,6 +21,11 @@ module.exports = async function (ctx) {
   check(await s.page.inputValue('#sp-cup') === '50', 'choosing the coffee-chain cup puts back the price we know (R50)');
   await s.page.click('[data-act="support:plan"][data-p="month"]'); await s.page.click('[data-act="support:cups"][data-n="2"]');
   check(/R150/.test(await s.page.textContent('.sp-total')), 'two gift coffees are added to the month’s coffee (R150)');
+  const wide = s.page.viewportSize(); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.waitForTimeout(200);
+  const pay = await s.page.evaluate(() => { const t = document.querySelector('.sp-total'), b = t.querySelector('.btn'); return { floats: /sticky|fixed/.test(getComputedStyle(t).position), full: b.getBoundingClientRect().width >= t.clientWidth - 50, h: b.getBoundingClientRect().height }; });
+  check(!pay.floats, 'on a phone the Pay card is part of the page: it covers nothing');
+  check(pay.full && pay.h >= 36, '…with the Pay button across the card');
+  await s.page.setViewportSize(wide);
   // Paying: until PayFast is live, a kind “opens very soon”; never any bank details
   await s.page.click('.sp-total [data-act="support:pay"]'); await s.page.waitForSelector('#modal .sp-thanks');
   t = await s.page.textContent('#modal');

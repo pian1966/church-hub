@@ -37,8 +37,9 @@
 .u-line { width: 100%; height: auto; display: block; }
 .u-axis { stroke: var(--line-strong); stroke-width: 1; } .u-ln { fill: none; stroke: var(--u-on); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .u-dot { fill: var(--surface); stroke: var(--u-on); stroke-width: 2; } .u-end { font-size: 12px; font-weight: 700; fill: var(--ink); }
-.u-nums { margin-top: 12px; font-size: 13px; } .u-nums summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
-.u-nums table { width: 100%; border-collapse: collapse; margin-top: 6px; } .u-nums th, .u-nums td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line-2); font-weight: 400; }
+.u-nums { margin-top: 12px; font-size: 13px; } .u-nums summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; min-height: 36px; display: flex; align-items: center; }
+.u-nums table { width: 100%; border-collapse: collapse; margin-top: 6px; } .u-nums th, .u-nums td { text-align: left; padding: 6px var(--s1); border-bottom: 1px solid var(--line-2); font-weight: 400; }
+.u-nums th:first-child, .u-nums td:first-child { padding-left: 0; } .u-nums th:last-child, .u-nums td:last-child { padding-right: 0; }
 .u-nums thead th { color: var(--muted); font-weight: 600; } .u-nums td:not(:first-child), .u-nums thead th:not(:first-child) { text-align: right; }
 .u-notOn { margin-bottom: 12px; }
 @media (prefers-reduced-motion: no-preference) { .u-track i, .u-col i, .u-stack i { transition: width .4s ease, height .4s ease; } }
@@ -76,7 +77,9 @@
 
 /* Usage → Database use (js/usage-database.js): one hue for the reads; a day it ran out is hatched and carries a cross, and is said in words */
 html[data-mode=dark] .u-grid, html[data-mode=dark] .ud-verdict { --u-on: #3FA89D; }
-.u-tabs { margin-bottom: 16px; }
+.u-tabs { margin-bottom: var(--s4); }
+/* A long button in other languages takes a second line rather than running off the phone */
+.u-old .btn { max-width: 100%; white-space: normal; text-align: left; }
 .ud-verdict { margin-bottom: 16px; border-left: 5px solid var(--line-strong); }
 .ud-verdict h2 { font-size: 20px; display: flex; align-items: center; gap: 10px; } .ud-verdict p { margin: 8px 0 0; max-width: 75ch; }
 .ud-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 16px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); }

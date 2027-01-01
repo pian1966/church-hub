@@ -1338,7 +1338,8 @@
    *  (draft or ready), so an open roster is never missed. Otherwise what is in view (viewMonth). state.pin: kept while a line's link moves the grid. */
   function openMonth(svcs) {
     if (state.pin) return state.pin;
-    var open = firstOpen();
+    // A draft just started for a month with no services yet is being made too: the card is about it, not about the months already out
+    var open = firstOpen() || (draftsOn() ? periods().map(function (x) { return x.id; }).filter(function (m) { return m >= H.today().slice(0, 7) && making(m); }).sort()[0] || '' : '');
     if (open && (!state.moved || svcs.length && svcs.every(function (s) { return R.monthOf(s.date) < open; }))) return open;
     return viewMonth(svcs);
   }
@@ -3629,6 +3630,7 @@
       if (manager()) { var g = nextGaps(); if (g && g.n) out.push({ text: TN('Fill {n} gap on the roster for {date}', 'Fill {n} gaps on the roster for {date}', g.n, { date: H.fmt(g.s.date) }), href: '#/rosters' }); }
       var oc = ConflictsUI.todo(); if (oc) out.push(oc);   // people who may be overcommitted (office and department leaders; counts only)
       var tg = TogetherUI.todo(); if (tg) out.push(tg);   // a private request about serving waits (the church office only; names nobody)
+      out.forEach(function (t) { if (t.href === '#/me/serve') t.tag = 'Me'; });   // named for the page it opens: a volunteer has no Rosters
       // A department's leader has marked it ready, in a month still a draft (the months and departments are on the roster team's phones already)
       if (manager() && draftsOn()) {
         var told = {}, thisMonth = R.monthOf(H.today());

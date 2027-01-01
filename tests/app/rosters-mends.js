@@ -62,6 +62,17 @@ module.exports = async function (ctx) {
   check(/Tap again to remove/.test(await s.page.textContent('#modal')), 'taking someone off asks: Tap again to remove');
   await finish(s);
 
+  /* ---------- walk-through 2, section 6: Start a draft for a month with no services yet – the card moves to that month ---------- */
+  {
+    const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('services/') || k.startsWith('assignments/') || k.startsWith('rosterPeriods/')).forEach(k => delete d[k]);
+    Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2027-01': { state: 'published', teams: {} }, 'services/svA': { date: '2027-01-17', time: '09:30', name: 'Morning service' } });
+    const ses = await session('linda.pillay@example.com', d, { date: '2027-01-05T09:00:00' }); await ses.go('rosters');
+    await ses.page.click('.ro-sum [data-act="rosters:startdraft"]'); await ses.settle(); await ses.page.waitForTimeout(200);
+    const head = (await ses.page.textContent('.ro-sum .ro-sum-title h2')).replace(/\s+/g, ' ').trim();
+    check(/February 2027 · Draft/.test(head) && !(await ses.page.$('.ro-sum [data-act="rosters:startdraft"]')), 'a draft started for a month with no services yet: the card is about that month (' + head + ')');
+    await finish(ses);
+  }
+
   /* ---------- walk-through 2, F11: the window to add someone, on a phone ---------- */
   s = await session('linda.pillay@example.com', drafts(d => {
     Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('blockouts/') || k.startsWith('away/')).forEach(k => delete d[k]);
@@ -74,6 +85,14 @@ module.exports = async function (ctx) {
   check(rows.some(r => /Serves together with/.test(r.text)) && rows.every(r => !r.cut), 'Add someone on a phone: the whole “Serves together with …” line can be read');
   check(rows.some(r => /Available/.test(r.text)) && rows.every(r => (r.text.match(/Available/g) || []).length <= 1), '…“Available” is said once in a row');
   check(await s.page.$eval('#modal .dlg-foot a[href="#/rosters/teams"] svg path', p => p.getAttribute('d')) === 'M5 12h14M13 6l6 6-6 6', '…and Volunteers and positions has an arrow, not a cross');
+  await finish(s);
+
+  /* ---------- walk-through 2, section 6: a volunteer's To do names the page they have ---------- */
+  s = await session('tim.jacobs@example.com', drafts(d => { d['services/svReq'] = { date: '2031-02-02', time: '09:30', name: 'Morning service' };
+    d['assignments/xReq'] = { serviceId: 'svReq', positionId: 'door', personId: 'p14', status: 'pending', state: 'published', teamId: 'welcome' }; }));
+  await s.go('home'); await s.page.waitForSelector('#home-todo li a[href="#/me/serve"]');
+  const tags = await s.page.$$eval('#home-todo li a[href="#/me/serve"] .tag', t => t.map(x => x.textContent));
+  check(tags.length > 0 && tags.every(t => t === 'Me'), 'To do: a serving request is marked Me, the page it opens, not Rosters (' + tags.join() + ')');
   await finish(s);
 
   /* ---------- “church office”, not “coordinator", for volunteers and department leaders ---------- */

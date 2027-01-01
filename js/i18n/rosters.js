@@ -357,9 +357,8 @@ I18n.rows([
     ["One fewer for {position}", "Een minder vir {position}", "Oyedwa ngaphansi ku-{position}", "Omnye ngaphantsi ku-{position}"],
     ["One more for {position}", "Een meer vir {position}", "Oyedwa ngaphezulu ku-{position}", "Omnye ngaphezulu ku-{position}"],
     ["Go to a date", "Gaan na ’n datum", "Iya osukwini", "Yiya kumhla"],
-    ['Take off the roster', 'Haal van die rooster af', 'Susa ohlelweni', 'Susa kuludwe'],
-    ['Mark “can’t make it”', 'Merk “kan nie kom nie”', 'Phawula ukuthi “angeke akwazi”', 'Phawula ukuthi “akanakukwazi”'],
-    ['Mark accepted', 'Merk aanvaar', 'Phawula ukuthi kwamukelwe', 'Phawula ukuthi kwamkelwe'],
+    ['Remove person', 'Verwyder persoon', 'Susa umuntu', 'Susa umntu'],   // zu, xh: needs a fluent speaker
+    ['{name} stays a volunteer', '{name} bly ’n vrywilliger', '{name} uhlala eyivolontiya', '{name} uhlala elivolontiya'],   // zu, xh: needs a fluent speaker
     ['Roster slot', 'Roosterplek', 'Indawo ohlelweni', 'Indawo kuludwe'],
     ['Already serving that day', 'Dien reeds daardie dag', 'Usevele ukhonza ngalolo suku', 'Sele ekhonza ngaloo mini'],
     ['Said no for that day', 'Het nee gesê vir daardie dag', 'Wenqabile ngalolo suku', 'Walile ngaloo mini'],

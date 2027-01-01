@@ -370,6 +370,23 @@ module.exports = async function (ctx) {
   await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.settle(); docs = await s.docsNow();
   check(!Object.values(docs).some(d => d.roster === 'off') && !(await s.page.$('.ro-late')) && !(await s.page.$('#modal .dialog')), 'Keep quiet: a single small correction goes in one tap, and nobody is told');
   await finish(s);
+  // The scheduled person's window on a phone: two answers of one width side by side, then the full-width rows
+  s = await session('linda.pillay@example.com', drafts(published)); await s.page.setViewportSize({ width: 390, height: 844 });
+  await goJan(s);
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
+    await s.page.evaluate(l => { Hub.closeModal(); I18n.set(l); Store.pref('lang', l); Hub.render(); }, lang);
+    await s.page.waitForTimeout(400); await s.settle();   // a language's words may arrive a moment later and draw the page again
+    await s.page.click('.chip[data-id="dTim"]');
+    await s.page.waitForSelector('#modal .slot-foot'); await s.page.waitForTimeout(350);   // the window has finished coming in
+    const box = await s.page.evaluate(() => {
+      const d = document.querySelector('#modal .dialog'), r = d.getBoundingClientRect(), rect = e => e.getBoundingClientRect();
+      return { answers: [...d.querySelectorAll('.slot-answers .btn')].map(rect).map(b => ({ w: b.width, top: b.top })), rows: [...d.querySelectorAll('.slot-row')].map(rect).map(b => b.height),
+        out: [...d.querySelectorAll('.slot-foot *')].filter(e => { const b = rect(e); return b.width && (b.left < r.left - 0.5 || b.right > r.right + 0.5); }).length + [...d.querySelectorAll('.slot-foot .btn')].filter(e => e.scrollWidth > e.clientWidth + 1).length + (d.scrollWidth > d.clientWidth + 1 ? 1 : 0) };
+    });
+    check(box.out === 0 && box.rows.length === 2 && box.rows.every(h => h >= 44), lang + ': nothing sticks out of the scheduled person’s window, and its rows are at least 44 px high');
+    if (lang === 'en') check(box.answers.length === 2 && Math.abs(box.answers[0].w - box.answers[1].w) < 1 && Math.abs(box.answers[0].top - box.answers[1].top) < 1, 'Can’t make it and Accepted are equal in width and side by side');
+  }
+  await finish(s);
 
   {
   // Don’t tell them says who will not be told before it does it (step 13b)

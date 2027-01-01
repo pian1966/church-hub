@@ -28,6 +28,7 @@ module.exports = async function (ctx) {
   };
   const carry = async s => { const d = await s.docsNow(); Object.keys(d).forEach(k => { if (d[k]) delete d[k]._at; }); return d; };
   const page = async s => (await s.page.textContent('main')) || '';
+  const done_ = async s => { await s.page.click('[data-act="order:done"]'); await s.page.waitForSelector('#modal #od-t', { state: 'detached' }); };
   const act = (s, a) => s.page.click('[data-act="order:' + a + '"]');
   const chip = (s, a, v) => s.page.click('[data-act="order:' + a + '"][data-v="' + v + '"]');
   const songs = async s => { const d = await s.docsNow(); return Object.keys(d).filter(k => /^songs\//.test(k) && d[k]).reduce((all, k) => all.concat(Object.keys(d[k].s).map(id => Object.assign({ id }, d[k].s[id]))), []); };
@@ -174,6 +175,62 @@ module.exports = async function (ctx) {
   check(/No CCLI licence number is filled in yet\./.test(await page(s)) && /Lanterns on the Water/.test(await s.page.textContent('.sg-table')), 'with no licence number the page says so and still lists the songs');
   await finish(s);
 
+  /* ---------- finding a song while its title is typed ---------- */
+  const typed = () => { const d = JSON.parse(JSON.stringify(made)); d['services/sv0'].order.push({ id: 'h3', k: 'song', t: 'Hillside Chorus (made up)', key: 'E', m: 4 }); return d; };
+  const titleBox = async (s, words) => { await s.page.fill('#od-t', ''); await s.page.type('#od-t', words); };
+  const offered = (s, which) => s.page.$$eval('#od-found .' + which + ' .sg-pick b', l => l.map(x => x.textContent));
+  s = await session('thandi.mokoena@example.com', typed());
+  await s.go('order/se2'); await s.page.waitForSelector('.od-item');
+  await act(s, 'add'); await s.page.waitForSelector('#modal #od-t');
+  await s.page.click('#od-kind [data-v="notices"]'); await s.page.type('#od-t', 'amaz');
+  check((await s.page.textContent('#od-found').catch(() => '')) === '', 'another kind of item: no song is offered');
+  await s.page.fill('#od-t', ''); await s.page.click('#od-kind [data-v="song"]'); await s.page.click('#od-lead [data-v="who"]'); await s.page.selectOption('#od-who', 'p22');
+  await titleBox(s, 'a');
+  check((await offered(s, 'sg-found')).length === 0, 'one letter: nothing yet');
+  await titleBox(s, 'AMAZ'); await s.page.waitForSelector('#od-found .sg-pick');
+  let row1 = await s.page.textContent('#od-found .sg-pick[data-id="a1"]');
+  check((await offered(s, 'sg-found')).join() === 'Amazing Grace' && /Ayanda Nkosi sings it in A/.test(row1) && /Sung \d+ times|Last sung|Sung once/.test(row1), 'part of a title: the song, with its key and when it was last sung');
+  await titleBox(s, 'water lant');
+  check((await offered(s, 'sg-found')).join() === 'Lanterns on the Water', 'words in any order, and from inside the title');
+  await titleBox(s, 'amaz'); await s.page.click('#od-found .sg-pick[data-id="a1"]');
+  check(await s.page.inputValue('#od-t') === 'Amazing Grace' && await s.page.inputValue('#od-key') === 'A' && /From the song library: Amazing Grace/.test(await s.page.textContent('#od-linked')) && !(await offered(s, 'sg-found')).length, 'one tap fills in the song, the key and the title');
+  await titleBox(s, 'hillsi');
+  check((await offered(s, 'sg-typed')).join() === 'Hillside Chorus (made up)' && !(await s.page.$('#od-linked .sg-linked')), 'a title typed in an earlier plan is offered too; an emptied box lets the song go');
+  await s.page.click('#od-found .sg-typed .sg-pick');
+  check(await s.page.inputValue('#od-t') === 'Hillside Chorus (made up)' && await s.page.inputValue('#od-key') === 'E', '…and fills in the title and its key');
+  await titleBox(s, 'A made-up new one');
+  check(/No song in the library matches that/.test(await s.page.textContent('#od-found')) && !!(await s.page.$('[data-act="order:song-new"]')) && !(await s.page.$('.sg-ss')), 'nothing found: Add to the library; no SongSelect while it is off');
+  await s.page.fill('#od-key', 'F'); await act(s, 'song-new'); await s.page.waitForSelector('#sg-nt');
+  check(await s.page.inputValue('#sg-nt') === 'A made-up new one', 'the new song starts with the words typed');
+  await s.page.fill('#sg-nby', 'A made-up writer'); await s.page.fill('#sg-nccli', '0000009'); await act(s, 'song-addsave'); await s.settle();
+  await s.page.waitForSelector('#od-linked .sg-linked');
+  const fresh = await songCalled(s, 'A made-up new one');
+  check(fresh && fresh.by === 'A made-up writer' && fresh.ccli === '0000009' && await s.page.inputValue('#od-key') === 'F', 'added to the library and put on the item; the key typed stays');
+  await done_(s); await act(s, 'save'); await s.settle();
+  let planned = (await s.docsNow())['services/se2'].order.filter(i => i.k === 'song' && i.t === 'A made-up new one')[0];
+  check(planned && planned.song === fresh.id, 'the plan keeps the new song');
+  await act(s, 'add'); await s.page.waitForSelector('#modal #od-t'); await s.page.click('#od-kind [data-v="song"]');
+  await titleBox(s, 'Anything at all'); await done_(s);
+  check(/Anything at all/.test(await page(s)), 'any title can still be typed, with no song chosen');
+  await finish(s);
+
+  // SongSelect, once Set up says the church has it; the licence and the rest stay
+  s = await session('linda.pillay@example.com', typed());
+  await s.go('order/setup'); await s.page.waitForSelector('.sg-set');
+  check(!(await s.page.isChecked('.sg-set [data-s="songselect"]')), 'Our church has SongSelect is off at first');
+  await s.page.check('.sg-set [data-s="songselect"]'); await act(s, 'song-setsave'); await s.settle();
+  set = (await s.docsNow())['settings/church'];
+  check(set.ccli.songselect === true && set.ccli.licence === '0000000' && set.ccli.kinds.join() === 'digital' && (set.musicTeams || []).join() === 'worship', 'switched on, beside the licence: every other box stays');
+  await s.go('order/se2'); await s.page.waitForSelector('.od-item'); await act(s, 'add'); await s.page.waitForSelector('#modal #od-t'); await s.page.click('#od-kind [data-v="song"]');
+  await titleBox(s, 'made up tune'); await s.page.waitForSelector('.sg-ss');
+  const a = await s.page.$eval('.sg-ss', x => [x.textContent, x.href, x.target, x.rel, x.title, x === x.parentNode.querySelector('.sg-ss:last-of-type'), x.nextElementSibling.textContent]);
+  check(/Look for “made up tune” on SongSelect/.test(a[0]) && a[1] === 'https://songselect.ccli.com/' && a[2] === '_blank' && /noopener/.test(a[3]) && /copies the words/.test(a[4]) && /Download the ChordPro file there/.test(a[6]), 'the last line: SongSelect’s front page in a new tab, and what to do there');
+  await s.page.evaluate(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: w => { window.__copied = w; return Promise.resolve(); } } }); document.querySelector('.sg-ss').addEventListener('click', e => e.preventDefault()); });
+  await s.page.click('.sg-ss');
+  check(await s.page.evaluate(() => window.__copied) === 'made up tune', 'the words typed are copied');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await finish(s);
+
   /* ---------- a Pastor picks a song for a plan ---------- */
   s = await session('thandi.mokoena@example.com', JSON.parse(JSON.stringify(made)));
   await s.go('order/se2'); await s.page.waitForSelector('.od-item');
@@ -311,6 +368,9 @@ module.exports = async function (ctx) {
     await s.go('order/se2'); await s.page.waitForSelector('.od-item'); await act(s, 'add'); await s.page.waitForSelector('#modal #od-t');
     await s.page.click('#od-kind [data-v="song"]'); await act(s, 'picksong'); await s.page.waitForSelector('.sg-pick'); await fits(lang + ' choose a song');
     await s.page.click('.sg-pick[data-id="a1"]'); await s.page.waitForSelector('#modal .sg-linked'); await fits(lang + ' item with a song');
+    await s.page.fill('#od-t', ''); await s.page.type('#od-t', 'a made-up tune with a very long name'); await s.page.waitForSelector('[data-act="order:song-new"]');
+    await fits(lang + ' title search, nothing found'); await act(s, 'song-new'); await s.page.waitForSelector('#sg-nt'); await fits(lang + ' new song in the item window');
+    await s.page.fill('#od-t', ''); await s.page.type('#od-t', 'ma'); await s.page.waitForSelector('#od-found .sg-pick'); await fits(lang + ' title search');
     await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   }
   await s.page.evaluate(async () => { await I18n.set('en'); document.body.style.letterSpacing = ''; });

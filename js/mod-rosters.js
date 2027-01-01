@@ -4315,7 +4315,22 @@
       }
     }, serviceActions, TeamsUI.actions, ConflictsUI.actions, TogetherUI.actions, SwapUI.actions)
   });
-  if (window.TodayUI) TodayUI.join(MOD);   // Serving today (js/today-ui.js): its page, the link to it and its card on Home
+  if (window.TodayUI) TodayUI.join(MOD);
+  /** Service plan's "Add someone to the roster" (js/mod-order.js): this page's own "Add someone" window for that service and position, with all its
+   *  checks and its own request to the person. may: who may change that roster today, the church office or the department's leader. */
+  window.RosterDoor = {
+    may: function (sid, pid) {
+      var s = S.get('services', sid), po = pos(pid);
+      if (!s || !po || !H.isOn('rosters') || S.preview() || R.isCancelled(s) || s.date < H.today()) return false;
+      return manager() || H.can('rosters.leaderEdit', po.teamId, R.monthOf(s.date));
+    },
+    add: function (sid, pid) {
+      if (!this.may(sid, pid)) return;
+      if (manager()) { MOD.actions.assign({ dataset: { s: sid, p: pid } }); return; }
+      MOD.actions.lteam({ dataset: { id: pos(pid).teamId } });   // which of their departments the picker is for
+      MOD.actions.lassign({ dataset: { s: sid, p: pid } });
+    }
+  };   // Serving today (js/today-ui.js): its page, the link to it and its card on Home
   TeamsUI.setHelpers({ tell: tell, untell: untell, toldText: toldText, held: held, lateMode: lateMode });   // putting a team on a date tells people exactly as one person does
   ConflictsUI.setHelpers({ monthName: monthName, back: function (deptId) { var t = team(deptId); return !t || backHere(t); } });
   TogetherUI.setHelpers({ openGroup: function (id) { var g = S.get('groups', id); if (g) groupDialog(g, g.kind); } });   // from the church office's note in Messages

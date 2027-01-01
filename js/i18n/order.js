@@ -55,6 +55,29 @@ I18n.rows([
     ['A position', '’n Posisie', 'Isikhundla', 'Isikhundla'],   // needs a fluent speaker,
     ['A person', '’n Persoon', 'Umuntu', 'Umntu'],   // needs a fluent speaker,
     ['A visitor', '’n Besoeker', 'Isivakashi', 'Undwendwe'],   // needs a fluent speaker,
+    ['Add this name', 'Voeg hierdie naam by', 'Engeza leli gama', 'Yongeza eli gama'],   // needs a fluent speaker,
+    ['{name} was added to {item}', '{name} is by {item} gevoeg', 'U-{name} wengezwe ku-{item}', 'U-{name} wongezwe kwi-{item}'],   // needs a fluent speaker,
+    ['{name} was taken off {item}', '{name} is van {item} afgehaal', 'U-{name} ususiwe ku-{item}', 'U-{name} ususiwe kwi-{item}'],   // needs a fluent speaker,
+    ['Someone was added to {item}', 'Iemand is by {item} gevoeg', 'Kukhona owengezwe ku-{item}', 'Kukho umntu owongezwe kwi-{item}'],   // needs a fluent speaker,
+    ['Someone was taken off {item}', 'Iemand is van {item} afgehaal', 'Kukhona osusiwe ku-{item}', 'Kukho umntu osusiwe kwi-{item}'],   // needs a fluent speaker,
+    ['Also serving', 'Dien ook', 'Abanye abakhonzayo', 'Abanye abakhonzayo'],   // needs a fluent speaker
+    ['Add someone to the roster', 'Voeg iemand by die rooster', 'Engeza umuntu erosteni', 'Yongeza umntu kwirosta'],   // needs a fluent speaker
+    ['Add someone to the roster: {position}', 'Voeg iemand by die rooster: {position}', 'Engeza umuntu erosteni: {position}', 'Yongeza umntu kwirosta: {position}'],   // needs a fluent speaker
+    ['This month’s roster is still a draft. Names from it show here once it is published.', 'Hierdie maand se rooster is nog ’n konsep. Name daaruit wys hier sodra dit gepubliseer is.', 'Irosta yale nyanga iseluhlaka. Amagama avela kuyo azovela lapha uma seyishicilelwe.', 'Irosta yale nyanga iselulwimbo lokuqala. Amagama akuyo aya kuvela apha yakuba ipapashiwe.'],   // needs a fluent speaker
+    ['Fill in positions from the roster', 'Vul posisies uit die rooster in', 'Gcwalisa izikhundla ezivela erosteni', 'Gcwalisa izikhundla ezivela kwirosta'],   // needs a fluent speaker
+    ['People in a position come from the roster. Ask the church office to add someone.', 'Die mense in ’n posisie kom uit die rooster. Vra die kerkkantoor om iemand by te voeg.', 'Abantu abasesikhundleni bavela erosteni. Cela ihhovisi lebandla lengeze umuntu.', 'Abantu abakwisikhundla bavela kwirosta. Cela iofisi yecawa yongeze umntu.'],   // needs a fluent speaker
+    ['A person or visitor added by name is only in the plan, not on the roster.', '’n Persoon of besoeker wat by naam bygevoeg is, is net in die plan, nie op die rooster nie.', 'Umuntu noma isivakashi esengezwe ngegama sisohlelweni kuphela, hhayi erosteni.', 'Umntu okanye undwendwe olongezwe ngegama lukwisicwangciso kuphela, hayi kwirosta.'],   // needs a fluent speaker
+    ['Nothing more to fill in: no position fits clearly.', 'Niks meer om in te vul nie: geen posisie pas duidelik nie.', 'Akukho okunye okungagcwaliswa: asikho isikhundla esifaneleka ngokucacile.', 'Akukho nto yimbi yokugcwalisa: akukho sikhundla sifanela ngokucacileyo.'],   // needs a fluent speaker
+    ['Filled in. Check them, then save.', 'Ingevul. Kyk dit na en stoor dan.', 'Sekugcwalisiwe. Kuhlole, bese ugcina.', 'Kugcwalisiwe. Kukhangele, uze ugcine.'],   // needs a fluent speaker
+    ['No song in the library matches that.', 'Geen lied in die biblioteek pas daarby nie.', 'Ayikho ingoma elabhulali ehambisana nalokho.', 'Akukho ngoma kwithala ehambelana naloo nto.'],   // needs a fluent speaker
+    ['Typed in earlier plans', 'In vroeëre planne getik', 'Athayiphiwe ezinhlelweni zangaphambili', 'Achwetheziwe kwizicwangciso zangaphambili'],   // needs a fluent speaker
+    ['Add “{song}” to the library', 'Voeg “{song}” by die biblioteek', 'Engeza “{song}” elabhulali', 'Yongeza “{song}” kwithala'],   // needs a fluent speaker
+    ['Added to the library', 'By die biblioteek gevoeg', 'Yengeziwe elabhulali', 'Yongeziwe kwithala'],   // needs a fluent speaker
+    ['Look for “{song}” on SongSelect', 'Soek “{song}” op SongSelect', 'Funa “{song}” ku-SongSelect', 'Khangela “{song}” kwi-SongSelect'],   // needs a fluent speaker
+    ['Opens SongSelect and copies the words: paste them into its search.', 'Maak SongSelect oop en kopieer die woorde: plak dit in sy soekblokkie.', 'Ivula i-SongSelect ikopishe amagama: wanamathisele lapho usesha khona.', 'Ivula i-SongSelect ikope amagama: wancamathisele apho ukhangela khona.'],   // needs a fluent speaker
+    ['Download the ChordPro file there, then bring it in under Songs.', 'Laai die ChordPro-lêer daar af en bring dit dan onder Liedere in.', 'Landa ifayela le-ChordPro lapho, bese ulingenisa ngaphansi kwethi Izingoma.', 'Khuphela ifayile ye-ChordPro apho, uze uyingenise phantsi kweZingoma.'],   // needs a fluent speaker
+    ['Copied: paste it into SongSelect’s search.', 'Gekopieer: plak dit in SongSelect se soekblokkie.', 'Kukopishiwe: kunamathisele ekusesheni kwe-SongSelect.', 'Kukotshiwe: kuncamathisele ekukhangeleni kwe-SongSelect.'],   // needs a fluent speaker
+    ['Our church has SongSelect', 'Ons kerk het SongSelect', 'Ibandla lethu line-SongSelect', 'Icawa yethu ine-SongSelect'],   // needs a fluent speaker
     ['Everyone serving can read this. Nothing private here.', 'Almal wat dien, kan dit lees. Niks privaats hier nie.', 'Wonke umuntu okhonzayo angakufunda lokhu. Akukho okuyimfihlo lapha.', 'Wonke umntu okhonzayo angakufunda oku. Akukho nto yabucala apha.'],   // needs a fluent speaker,
     ['Item', 'Item', 'Into', 'Into'],   // needs a fluent speaker,
     ['See the plan', 'Sien die plan', 'Bona uhlelo', 'Bona isicwangciso'],   // needs a fluent speaker,

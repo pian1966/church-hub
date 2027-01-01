@@ -3,14 +3,19 @@
  * The rules of it (pure: no DOM, no Store, no network), for js/mod-order.js. Tested: tests/order.test.js.
  *
  * Kept on the dated service's own record, services/{id}:
- *   order:    at most 40 items, in order: { id, k, t, m, pos | who | name, song, key, ref, note, team }
+ *   order:    at most 40 items, in order: { id, k, t, m, pos | who | name, also, song, key, ref, note, team }
  *             k = the kind (KINDS), t = title (80), m = minutes (0–180). Who leads is one of: pos = a roster position's id (the
- *             name comes from the roster), who = a person's id, name = typed, for a visitor (60). song = a song's id, key = its key,
+ *             name comes from the roster), who = a person's id, name = typed, for a visitor (60). also = up to 11 more who lead it, each
+ *             exactly one of { pos }, { who } or { name }; read them all with leaders(), never pos, who or name alone. An older app that
+ *             saves a plan drops also. song = a song's id, key = its key,
  *             ref = a Bible reference (60), note (300; everyone serving can read it), team: true = not for the congregation.
  *             id, k, t and m are always there; the others only when they hold something.
  *   orderOk:  { at, by }: the green light, sent to the people serving. Absent = a draft.
  *   orderLog: what changed since then, newest first, at most 30: { at, by, id, c, a, b } (see diff)
  *   pattern:  true = "our usual plan" for its regular service, with communion or without.
+ *
+ * A NEW plan takes its positions from the roster by itself: fill() gives each item nobody leads the position whose name clearly fits its
+ * kind (fitting; the usual words in all five languages), never a guess. A saved plan is only filled when someone asks for it.
  *
  * PLAIN TEXT: titles, names, references and notes are what people typed, and every label, sentence and link made here holds them
  * as they are. A screen must escape each one (esc) before it goes on a page, the links too.
@@ -26,7 +31,7 @@ var Order = (function () {
   function serving() { return typeof Serving !== 'undefined' ? Serving : require('./serving.js'); }
   function roster() { return typeof RosterCore !== 'undefined' ? RosterCore : require('./roster.js'); }
 
-  var MAX_ITEMS = 40, MAX_LOG = 30, MAX_MIN = 180, ID = 80;
+  var MAX_ITEMS = 40, MAX_LOG = 30, MAX_MIN = 180, MAX_ALSO = 11, ID = 80;
   var KINDS = { welcome: TX('Welcome'), song: TX('Song'), reading: TX('Reading'), prayer: TX('Prayer'), sermon: TX('Sermon'), notices: TX('Notices'),
     offering: TX('Offering'), communion: TX('Communion'), other: TX('Other') };
   var NIV = { code: 'NIV', name: 'New International Version', link: '' };
@@ -41,6 +46,43 @@ var Order = (function () {
     return s;
   }
 
+  /* ---------- who leads ---------- */
+  /** One answer to who leads → { pos }, { who } or { name }; null when there is none. */
+  function oneLeader(x) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+    var p = text(x.pos, ID); if (p) return { pos: p };
+    var w = text(x.who, ID); if (w) return { who: w };
+    var n = text(x.name, 60); return n ? { name: n } : null;
+  }
+  /** Who leads an item, in one text: 'pos:<id>', 'who:<id>', 'name:<typed>' or ''. */
+  function leader(x) { return x.pos ? 'pos:' + x.pos : x.who ? 'who:' + x.who : x.name ? 'name:' + x.name : ''; }
+  /** All who lead an item, the first first, each there once: the item's own pos, who or name, then its also. */
+  function leaders(x) {
+    var seen = {}, out = [];
+    if (!x || typeof x !== 'object') return out;
+    [x].concat(Array.isArray(x.also) ? x.also : []).forEach(function (y) {
+      var l = oneLeader(y), k = l && leader(l);
+      if (l && !has(seen, k) && out.length <= MAX_ALSO) { seen[k] = 1; out.push(l); }
+    });
+    return out;
+  }
+  /** The first of those named as a person (their own key for a song is suggested), or ''. */
+  function firstWho(x) { var l = leaders(x).filter(function (y) { return y.who; })[0]; return l ? l.who : ''; }
+  /** The order with this person taken off every item (their information is being deleted): whoever was next moves up; nothing else is touched. */
+  function without(order, personId) {
+    return (Array.isArray(order) ? order : []).map(function (x) {
+      var all = leaders(x), rest = all.filter(function (l) { return l.who !== personId; });
+      if (!x || (rest.length === all.length && !(personId && x.who === personId))) return x;
+      var o = {};
+      Object.keys(x).forEach(function (k) { if (['pos', 'who', 'name', 'also'].indexOf(k) < 0) o[k] = x[k]; });
+      if (rest.length) Object.keys(rest[0]).forEach(function (k) { o[k] = rest[0][k]; });
+      if (rest.length > 1) o.also = rest.slice(1);
+      return o;
+    });
+  }
+  /** Is one of the roster positions an item names this one? */
+  function namesPos(x, posId) { return !!posId && leaders(x).some(function (l) { return l.pos === posId; }); }
+
   /* ---------- the items ---------- */
   /** An order as it may be kept: the limits above, every id there once, boxes we don't know left out. Not a list = []. */
   function clean(order) {
@@ -51,7 +93,9 @@ var Order = (function () {
       ids[id] = 1;
       var o = { id: id, k: has(KINDS, x.k) ? x.k : 'other', t: text(x.t, 80), m: m > 0 ? Math.min(m, MAX_MIN) : 0 };
       var put = function (k, v) { if (v) o[k] = v; return !!v; };
-      if (!put('pos', text(x.pos, ID)) && !put('who', text(x.who, ID))) put('name', text(x.name, 60));
+      var all = leaders(x);
+      if (all.length) Object.keys(all[0]).forEach(function (k) { put(k, all[0][k]); });   // the first is taken away: the next moves up
+      if (all.length > 1) o.also = all.slice(1);
       put('song', text(x.song, ID)); put('key', text(x.key, 10)); put('ref', text(x.ref, 60)); put('note', text(x.note, 300, true));
       if (x.team === true) o.team = true;
       return o;
@@ -86,7 +130,10 @@ var Order = (function () {
   /** An order used again for another day: kind, title, minutes, position and team stay; the rest is emptied; new ids.
    *  A song's or the sermon's title goes too: it was that week's song or sermon. */
   function reuse(order) {
-    return clean(clean(order).map(function (x) { return { k: x.k, t: x.k === 'song' || x.k === 'sermon' ? '' : x.t, m: x.m, pos: x.pos, team: x.team }; }));
+    return clean(clean(order).map(function (x) {
+      var roles = leaders(x).filter(function (l) { return l.pos; });
+      return { k: x.k, t: x.k === 'song' || x.k === 'sermon' ? '' : x.t, m: x.m, pos: roles[0] && roles[0].pos, also: roles.slice(1), team: x.team };
+    }));
   }
   /**
    * What a new order starts with → { items, from }: from = the service it came from, or null for the built-in starter.
@@ -104,6 +151,43 @@ var Order = (function () {
     return { items: from ? reuse(from.order) : starter(communion), from: from };
   }
 
+  /* ---------- filling in from the roster ----------
+   * Which position leads which kind of item is worked out from the position's own name, with the usual words in all five languages. Only
+   * the positions the caller says this service has, and only a clear match: in each list, exactly one position, else nothing. The first list
+   * that finds any decides. Communion takes every communion position (Serving.isCommunion). */
+  var NEVER_LEADS = /\b(sound|slides?|projection|projector|record\w*|video|stream\w*|camera|tech\w*|klank|skyfies|kids?|children\w*|child|youth|sunday school|creche|kinder\w*|jeug|sondagskool|abantwana|izingane|bana|bacha|practice|rehearsal)\b/;
+  var FITS = {
+    reading: [/\b(readers?|readings?|lessons?|scripture|lesers?|voorlesers?|skriflesers?|skriflesing|lesing|abafundi|umfundi|ukufunda|isifundo|izifundo|ufundo|mmadi|babadi|dipalo|ho bala)\b/],
+    prayer: [/\b(intercessors?|intercessions?|voorbidders?|voorbidding|intersessie|abakhulekeli|umkhulekeli|abathandazeli|umthandazeli|barapelli|morapelli)\b/,
+      /\b(prayers?|gebed|gebede|umkhuleko|umthandazo|imithandazo|thapelo|dithapelo)\b/, /\b(ministry|counsel\w*|after|healing|bediening)\b/],
+    sermon: [/\b(preachers?|preaching|sermon|speaker|predikers?|preek|prediking|spreker|umshumayeli|abashumayeli|intshumayelo|ukushumayela|moboleri|baboleri|thero)\b/],
+    offering: [/\b(collectors?|collections?|offertory|offerings?|kollekte|kollektes|kollektant\w*|offergawes?|umnikelo|iminikelo|nyehelo|dinyehelo)\b/, null, /\b(count\w*|tellers?|tel|bank\w*)\b/],
+    song: [/\b(singers?|vocals?|vocalists?|choir|sangers?|koor|abaculi|umculi|abahlabeleli|umhlabeleli|ikhwaya|ikwayala|iimvumi|imvumi|sebini|dibini|khwaere)\b/,
+      /\b(worship lead\w*|song leader|music leader|aanbiddingsleier|lofprysingsleier|sangleier|umholi wokudumisa|umholi wokukhonza|umholi womculo|inkokeli yokunqula|inkokeli yomculo|moetapele wa thoriso|moetapele wa mmino|moetapele wa borapedi)\b/],
+    welcome: [/\b(service leader|service lead|leader of the service|liturgist|presider|diensleier|liturg|umholi wenkonzo|inkokeli yenkonzo|moetapele wa tshebeletso)\b/]
+  };
+  function plain(name) { return String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' '); }
+  /** The ids of the positions that clearly fit a kind of item. positions: those this service has, [{ id, name, communion }]. */
+  function fitting(kind, positions) {
+    var S = serving(), list = (positions || []).filter(function (p) { return p && p.id; });
+    if (kind === 'communion') return list.filter(function (p) { return S.isCommunion(p); }).map(function (p) { return p.id; });
+    var f = FITS[kind]; if (!f) return [];
+    list = list.filter(function (p) { var n = plain(p.name); return !S.isCommunion(p) && !NEVER_LEADS.test(n) && !(f[2] && f[2].test(n)); });
+    for (var i = 0; i < 2 && f[i]; i++) {
+      var hit = list.filter(function (p) { return f[i].test(plain(p.name)); });
+      if (hit.length) return hit.length === 1 ? [hit[0].id] : [];
+    }
+    return [];
+  }
+  /** The order with every item nobody leads given the position that fits it, where one clearly does. Nothing else changes. */
+  function fill(order, positions) {
+    return clean(clean(order).map(function (x) {
+      if (leaders(x).length) return x;
+      var ids = fitting(x.k, positions); if (!ids.length) return x;
+      return Object.assign({}, x, { pos: ids[0], also: ids.slice(1).map(function (id) { return { pos: id }; }) });
+    }));
+  }
+
   /* ---------- times ---------- */
   function clock(min) { var x = min % 1440, h = Math.floor(x / 60), m = x % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
   /** When each item starts, from the service's start time ('10:00') → { items: [{ id, at: '10:05', m }], end: '11:15', minutes: 75 }.
@@ -115,8 +199,6 @@ var Order = (function () {
   }
 
   /* ---------- what changed ---------- */
-  /** Who leads an item, in one text: 'pos:<id>', 'who:<id>', 'name:<typed>' or ''. */
-  function leader(x) { return x.pos ? 'pos:' + x.pos : x.who ? 'who:' + x.who : x.name ? 'name:' + x.name : ''; }
   /** An item's name as the log keeps it: its title, or {song} / {song 3} for one without, which each reader sees in their language. */
   function coded(x, list) { var n = list ? nth(x, list) : 0; return x.t ? x.t + (n ? ' ' + n : '') : '{' + x.k + (n ? ' ' + n : '') + '}'; }
   function decoded(s) {
@@ -139,7 +221,8 @@ var Order = (function () {
   /**
    * What changed between two orders → one entry for each change, { id: the item, c, a, b } (a = before, b = after):
    *   'added' (b its name), 'removed' (a its name), 'moved' (b = the id of the item it now follows, '' = first; a = that item's name),
-   *   'song', 'key', 'ref', 'who' (who leads: leader()), 'minutes', 'title' (or, for an item without one, its kind),
+   *   'song', 'key', 'ref', 'who' (who leads: leader(); one for one, or one for none), 'minutes', 'title' (or, for an item without one, its kind),
+   *   'joined' (b = leader() of one added where several lead) and 'left' (a = of one taken off), one entry for each person or position,
    *   'note' (a and b stay empty: the log never repeats a note).
    * An item that only shifted because another was added, removed or moved is not a change; nor is "not for the congregation".
    */
@@ -153,7 +236,12 @@ var Order = (function () {
       if (!keep[y.id]) add(y.id, 'moved', prev ? coded(prev, B) : '', prev ? prev.id : '');
       if (coded(x) !== coded(y)) add(y.id, 'title', coded(x), coded(y));
       ['song', 'key', 'ref'].forEach(function (k) { if ((x[k] || '') !== (y[k] || '')) add(y.id, k, x[k] || '', y[k] || ''); });
-      if (leader(x) !== leader(y)) add(y.id, 'who', leader(x), leader(y));
+      var was = leaders(x).map(leader), is = leaders(y).map(leader);
+      if (was.length < 2 && is.length < 2) { if (was[0] !== is[0]) add(y.id, 'who', was[0] || '', is[0] || ''); }
+      else {
+        was.forEach(function (k) { if (is.indexOf(k) < 0) add(y.id, 'left', k, ''); });
+        is.forEach(function (k) { if (was.indexOf(k) < 0) add(y.id, 'joined', '', k); });
+      }
       if (x.m !== y.m) add(y.id, 'minutes', x.m, y.m);
       if ((x.note || '') !== (y.note || '')) add(y.id, 'note', '', '');
     });
@@ -167,13 +255,18 @@ var Order = (function () {
   }
   /**
    * One change in a plain sentence ("Song 3 is now in G"); '' for one we don't know. order = the order as it is now.
-   * names(kind, id), if given, says what a 'song', a position ('pos': who holds it) or a person ('who') is called; '' = not known here.
+   * names(kind, id), if given, says what a 'song', a position ('pos': who holds it; 'role': what it is called) or a person ('who') is called;
+   * '' = not known here.
    */
   function words(change, order, names) {
     var c = change || {}, list = clean(order);
     var find = function (id) { return id ? list.filter(function (x) { return x.id === id; })[0] : null; };
     var called = function (kind, id) { return (names && id && names(kind, id)) || ''; };
     var it = find(c.id), item = it ? label(it, list) : T('An item since taken out');
+    var named = function (v, role) {
+      var p = /^(pos|who|name):([^]*)$/.exec(String(v || ''));
+      return !p ? '' : p[1] === 'name' ? p[2] : p[1] === 'pos' && role ? called('role', p[2]) || called('pos', p[2]) : called(p[1], p[2]);
+    };
     switch (c.c) {
       case 'added': return T('{item} was added', { item: it ? item : decoded(c.b) });
       case 'removed': return T('{item} was taken out', { item: decoded(c.a) });
@@ -188,8 +281,14 @@ var Order = (function () {
       case 'ref': return c.b ? T('The passage for {item} is now {ref}', { item: item, ref: c.b }) : T('{item} has no passage now', { item: item });
       case 'who':
         if (!c.b) return T('Nobody is named to lead {item} now', { item: item });
-        var p = /^(pos|who|name):([^]*)$/.exec(String(c.b)), name = !p ? '' : p[1] === 'name' ? p[2] : called(p[1], p[2]);
+        var name = named(c.b);
         return name ? T('{name} now leads {item}', { name: name, item: item }) : T('Who leads {item} has changed', { item: item });
+      case 'joined':
+        var on = named(c.b, true);
+        return on ? T('{name} was added to {item}', { name: on, item: item }) : T('Someone was added to {item}', { item: item });
+      case 'left':
+        var off = named(c.a, true);
+        return off ? T('{name} was taken off {item}', { name: off, item: item }) : T('Someone was taken off {item}', { item: item });
       case 'minutes': return +c.b ? T('{item} is now {n} min long', { item: item, n: c.b }) : T('{item} has no set length now', { item: item });
       case 'title': return T('{before} is now called {item}', { before: decoded(c.a), item: decoded(c.b) });
       case 'note': return T('The note for {item} has changed', { item: item });
@@ -207,7 +306,7 @@ var Order = (function () {
     (turns || []).forEach(function (a) {
       if (a && a.positionId && me.indexOf(a.personId) >= 0 && a.status !== 'declined' && !roster().isDraft(a) && (!serviceId || a.serviceId === serviceId)) held[a.positionId] = 1;
     });
-    return clean(order).filter(function (x) { return x.pos ? has(held, x.pos) : !!x.who && me.indexOf(x.who) >= 0; });
+    return clean(order).filter(function (x) { return leaders(x).some(function (l) { return l.pos ? has(held, l.pos) : !!l.who && me.indexOf(l.who) >= 0; }); });
   }
   /** What the congregation may see: [] until it is sent; never an item for the team only, and of the others only these boxes
    *  (so never a note, whatever is added to an item later). */
@@ -215,7 +314,7 @@ var Order = (function () {
     if (state(service) !== 'ready') return [];
     return clean(service.order).filter(function (x) { return !x.team; }).map(function (x) {
       var o = {};
-      ['id', 'k', 't', 'pos', 'who', 'name', 'song', 'ref'].forEach(function (k) { if (has(x, k)) o[k] = x[k]; });
+      ['id', 'k', 't', 'pos', 'who', 'name', 'also', 'song', 'ref'].forEach(function (k) { if (has(x, k)) o[k] = x[k]; });
       return o;
     });
   }
@@ -254,7 +353,7 @@ var Order = (function () {
    *  order for that position are dropped; if there is no room for them all, the oldest tick goes. */
   function ticked(turn, item, order, on) {
     var r = tickRef(item && item.ref, turn), end = tickEnd(turn);
-    var there = clean(order).filter(function (x) { return x.ref && turn && x.pos === turn.positionId; }).map(function (x) { return tickRef(x.ref, turn); });
+    var there = clean(order).filter(function (x) { return x.ref && turn && namesPos(x, turn.positionId); }).map(function (x) { return tickRef(x.ref, turn); });
     var list = ticks(turn).filter(function (x) { return x !== r && there.indexOf(x) >= 0; });
     if (on && r) list.unshift(r);
     while (list.length > 1 && (list.join('|') + end).length > 60) list.pop();
@@ -267,11 +366,11 @@ var Order = (function () {
    * "Have you practised…?" (js/notes.js), so nobody is asked who has no button. Whose position it is, and the day, are the caller's to check.
    */
   function mayTick(turn, item, service) {
-    return !!turn && !!item && !!service && item.k === 'reading' && !!item.ref && !!item.pos && item.pos === turn.positionId && turn.serviceId === service.id &&
+    return !!turn && !!item && !!service && item.k === 'reading' && !!item.ref && namesPos(item, turn.positionId) && turn.serviceId === service.id &&
       turn.status === 'accepted' && !roster().isDraft(turn) && state(service) === 'ready' && !roster().isCancelled(service);
   }
 
   return { KINDS: KINDS, MAX_ITEMS: MAX_ITEMS, MAX_LOG: MAX_LOG, clean: clean, state: state, label: label, starter: starter, reuse: reuse, startFrom: startFrom, times: times,
-    leader: leader, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised, ticked: ticked, mayTick: mayTick };
+    fill: fill, leader: leader, leaders: leaders, firstWho: firstWho, without: without, namesPos: namesPos, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised, ticked: ticked, mayTick: mayTick };
 })();
 if (typeof module !== 'undefined') module.exports = Order;

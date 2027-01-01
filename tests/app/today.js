@@ -29,6 +29,7 @@ module.exports = async function (ctx) {
     if (more) more(d);
     return d;
   };
+  const emailOf = async (d, id) => d['people/' + id].email.toLowerCase();
   const wait = async (s, fn, arg) => { for (let i = 0; i < 100; i++) { if (await s.page.evaluate(fn, arg)) return true; await s.page.waitForTimeout(50); } return false; };
   const open = async s => { await s.go('rosters/today'); await wait(s, () => !!document.querySelector('.td-svc, main .empty')); };
   /** What the page shows: per service, per department, per position. */
@@ -207,7 +208,17 @@ module.exports = async function (ctx) {
   check(m && m.to.join() === 'p20,p04' && m.groupId === 'children' && m.audience === 'Kavi G.' && m.note.to.join() === 'p20,p04', 'Send to both: to the person and the children’s minister, both on the queue note');
   await refusedNow(s); check(!(await quiet(s)), '…and the leader’s screen still says nothing about age');
   check(!/"(minor|under18|birthDate|age)"/.test(await s.page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)))), '…nor is anything about it kept on the phone');
+  const sentDocs = await s.docsNow();
   await finish(s);
+  // What arrives is headed with what it is about, never with the reader's own name (walk-through 2, F7)
+  const heads = {};
+  for (const [who, email] of [['the person written to', await emailOf(sentDocs, 'p22')], ['the children’s minister, who has a copy', await emailOf(sentDocs, 'p04')]]) {
+    const r = await session(email, sentDocs, AT); await r.go('messages'); await wait(r, () => !!document.querySelector('.msg-top b'));
+    heads[who] = await r.page.$$eval('.msg-top b', b => b.map(x => x.textContent));
+    await finish(r);
+  }
+  check(heads['the person written to'].join() === 'Projection · Sun 5 Jan, 09:30', 'the person reads the position, date and time at the top (' + heads['the person written to'] + ')');
+  check(heads['the children’s minister, who has a copy'].includes('Sound desk · Sun 5 Jan, 09:30'), '…and so does whoever has a copy (' + heads['the children’s minister, who has a copy'] + ')');
 
   s = await session('tim.jacobs@example.com', led(d => { young(d); Object.assign(d['settings/church'], { childMinisterIds: ['p14'], secretaryIds: [], seniorPastorId: '' }); }), AT);
   await open(s); await press(s, 'tSound'); await s.page.fill('#td-words', 'Hello'); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-say').textContent);

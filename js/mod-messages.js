@@ -101,6 +101,13 @@
     if (unknown) out.push(unknown === 1 ? T('one other person') : T('{n} other people in this conversation', { n: unknown }));
     return out;
   }
+  /** What a department leader's message, or an answer to it, is about: "Keys · Sun 7 Feb, 10:00", from the scheduled position it carries.
+   *  '' for any other message, and when this phone no longer holds that position. */
+  function ledHead(m) {
+    var f = m.about === 'turn' ? m : m.replyTo ? firstOf(m) : null, a = f && S.get('assignments', f.aboutId);
+    var s = a && S.get('services', a.serviceId), po = a && S.get('positions', a.positionId);
+    return s && po ? po.name + ' · ' + H.fmt(s.date) + ', ' + s.time : '';
+  }
   /** For the person who gets a copy: why. Only the one the church made responsible for children is told that somebody is under 18. */
   var WHY = {
     children: function (x) { return T('You get a copy because {name} is under 18 and you are a children’s minister.', x); },
@@ -145,7 +152,7 @@
       var pc = m.about === 'petty' && window.PettyUI ? PettyUI.note(m) : m.kind === 'visits' && window.VisitsUI ? VisitsUI.note(m) : null;   // Petty cash (js/mod-petty.js): in the reader's language, with the way to it
       var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'lifeAsk' ? lifeAskPart(m) : m.about === 'teamAsk' && window.TeamsUI ? TeamsUI.askNote(m) : m.about === 'overcommitted' && window.ConflictsUI ? ConflictsUI.overNote(m) : (m.about === 'together' || m.about === 'togetherTell' || m.about === 'apartAsk') && window.TogetherUI ? TogetherUI.note(m) : m.about === 'unmatched' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>' : m.about === 'newLeader' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small soft" href="#/rosters/team/' + encodeURIComponent(m.aboutId) + '">' + T('Open your department') + '</a></p>' : m.about === 'leaveCheck' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/leave/check">' + T('See which') + '</a></p>' : (m.about === 'boardEnded' || m.about === 'marketEnded') && window.CommunityUI ? CommunityUI.endedNote(m) : m.about === 'cardReview' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/support/answers">' + T('Look back') + '</a></p>' : m.about === 'order' ? orderPart(m) : m.about === 'swapNo' ? SwapUI.noNote(m) : m.about === 'swapApart' ? SwapUI.apartNote(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
         : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
-      return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : m.about === 'lifeAsk' ? T('Asking to join a group') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
+      return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : m.about === 'lifeAsk' ? T('Asking to join a group') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : ledHead(m) || m.title || audName(m.kind, m.audience)) + '</b></div>' +
         '<div class="msg-who">' + (m.kind === 'visits' ? T('From {name}', { name: 'Church & Trellis' }) : T('From {name}', { name: esc(m.fromId === 'robot' ? 'Church & Trellis' : sender(m)) }) + ' · ' + T('To {who}', { who: audLong(m) })) + '</div>' +
         whyCopy(m) + replyContext(m) + (roster || '<p class="msg-body">' + bodyHtml(m.body) + '</p>') + '<div class="msg-foot">' + reply + '<span class="msg-time">' + esc(when(m.createdAt)) + '</span></div></article>';
     }).join('') + '</section>';
@@ -618,7 +625,7 @@
     return html + '<section class="msg-chat">' + list.map(function (m) {
       var s = Msg.seen(m), mine = m.fromId === u.id;
       // Your own messages are bubbles on the right with ticks by the time; others' (Administrators and Pastors see all) on the left
-      return '<article class="msg ' + (mine ? 'out' : 'in') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.title || audName(m.kind, m.audience)) + '</b>' +
+      return '<article class="msg ' + (mine ? 'out' : 'in') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(ledHead(m) || m.title || audName(m.kind, m.audience)) + '</b>' +
         (Msg.mayDelete(m, who()) ? H.menu('⋯', ['<button class="menu-danger" data-act="messages:del" data-id="' + esc(m.id) + '">' + H.icon(H.ICON.trash, 16) + T('Delete the message') + '</button>'], 'row-menu', T('Delete the message')) : '') + '</div>' +
         '<div class="msg-who">' + (mine ? '' : T('From {name}', { name: esc(sender(m)) }) + ' · ') + T('To {who}', { who: audLong(m) }) + '</div>' +
         '<p class="msg-body">' + bodyHtml(m.body) + '</p>' +

@@ -6,13 +6,12 @@
 .sg-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .sg-chip[aria-pressed="true"], .sg-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .sg-back { margin: 0 0 8px; }
-.sg-back a { text-decoration: none; font-weight: 600; display: inline-block; padding: 6px 0; }
-.sg-top { margin-bottom: 12px; }
+.sg-back a { text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; min-height: 36px; }
 
 /* ---------- the list ---------- */
 .sg-search { margin-bottom: 8px; }
 .sg-filters { margin-bottom: 12px; }
-.sg-filters summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.sg-filters summary { cursor: pointer; font-weight: 600; padding: 7px 0; }
 .sg-filters h3 { margin: 8px 0 4px; font-size: 14px; }
 .sg-cards { display: grid; gap: 10px; }
 .panel.sg-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 12px 16px; text-decoration: none; color: inherit; }
@@ -30,7 +29,7 @@
 .sg-head .tag { white-space: normal; }
 .sg-chartbox h3 { margin: 4px 0; font-size: 14px; }
 .sg-capos { margin-bottom: 10px; }
-.sg-capos summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.sg-capos summary { cursor: pointer; font-weight: 600; padding: 7px 0; }
 .sg-order { margin-bottom: 10px; }
 .sg-singers .tag { margin: 0 4px 6px 0; white-space: normal; }
 .sg-facts { margin: 0; display: grid; gap: 8px; }
@@ -79,7 +78,8 @@
 .sg-imp-head { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 .sg-imp-head > div { min-width: 0; overflow-wrap: anywhere; }
 .sg-imp h3 { margin: 0; font-size: 16px; }
-.sg-peek summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.sg-peek summary { cursor: pointer; font-weight: 600; padding: 7px 0; }
+#sg-form .mic-btn { width: 36px; height: 36px; }   /* the microphone beside a singer's name */
 
 /* ---------- choosing a song, the report, Set up ---------- */
 .sg-picks .sg-pick { width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--line-2); cursor: pointer; font: inherit; color: inherit; padding: 10px 4px; }

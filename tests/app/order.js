@@ -38,7 +38,7 @@ module.exports = async function (ctx) {
   await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
   t = await page(s);
   check(/Starts from the built-in plan/.test(t) && /17:00/.test(t) && /Expected end/.test(t) && !(await s.page.$('[data-act="order:send"]')), 'an empty plan starts from the built-in one and says so; no Send before it is saved');
-  check((await s.page.$$('.page-head .btn.primary')).length === 1, 'one main button: Save');
+  check((await s.page.$$('.page-head .btn.main')).length === 1, 'one main button: Save');
   await edit(s, 'Welcome');
   check(/Everyone serving can read this\. Nothing private here\./.test(await s.page.textContent('#modal')), 'the note box says who can read it');
   await s.page.click('#od-lead [data-v="pos"]'); await s.page.selectOption('#od-pos', 'door'); await s.page.fill('#od-note', 'Only the team reads this note'); await done(s);
@@ -49,13 +49,14 @@ module.exports = async function (ctx) {
   await s.page.click('#od-kind [data-v="other"]'); await s.page.fill('#od-t', 'Team huddle'); await s.page.check('#od-team'); await done(s);
   let l = await labels(s);
   check(l[l.length - 1] === 'Team huddle', 'an item added at the end');
-  await row(s, 'Team huddle').locator('[data-act="order:up"]').click();
+  check((await row(s, 'Team huddle').locator('[data-act="order:edit"]').isVisible()) && !(await row(s, 'Team huddle').locator('[data-act="order:up"]').isVisible()) && !(await row(s, 'Team huddle').locator('[data-act="order:drop"]').isVisible()), 'a row shows Change; Move and Remove wait behind its ⋯');
+  await row(s, 'Team huddle').locator('.row-menu > summary').click(); await row(s, 'Team huddle').locator('[data-act="order:up"]').click();
   l = await labels(s);
   check(l[l.length - 2] === 'Team huddle', '…and moved up with the button');
   await s.page.focus('.od-item:nth-child(1) .od-grip'); await s.page.keyboard.press('ArrowDown');
   l = await labels(s);
   check(l[1] === 'Welcome', 'the handle moves it too (arrow keys)');
-  await s.page.click('.od-item:nth-child(2) [data-act="order:up"]');
+  await s.page.click('.od-item:nth-child(2) .row-menu > summary'); await s.page.click('.od-item:nth-child(2) [data-act="order:up"]');
   check(await writes(s) === 0, 'nothing is written while the plan is being put together');
   await act(s, 'save'); await s.settle();
   let x = await svc(s);
@@ -150,7 +151,7 @@ module.exports = async function (ctx) {
   /* ---------- changes after sending ---------- */
   s = await session('thandi.mokoena@example.com', JSON.parse(JSON.stringify(sent)));
   await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
-  check(!(await s.page.$('.page-head .btn.primary')), 'sent and unchanged: no main button');
+  check(!(await s.page.$('.page-head .btn.main')), 'sent and unchanged: no main button');
   await edit(s, 'Sermon'); await s.page.fill('#od-ref', 'Luke 15:11-32'); await done(s);
   await act(s, 'save'); await s.page.waitForSelector('[data-act="order:tell"]');
   check(/The passage for Sermon is now Luke 15:11-32/.test(await s.page.textContent('#modal')), 'Save says in words what changed');
@@ -315,7 +316,7 @@ module.exports = async function (ctx) {
   check((await svc(s)).order.some(i => i.key === 'C') && /Key: D/.test(await row(s, 'Amazing Grace').textContent()) && !!(await s.page.$('[data-act="order:save"]:not([disabled])')), 'what is changed while a Save is on its way stays, to be saved next');
   await act(s, 'save'); await act(s, 'quiet'); await s.settle(); x = await svc(s);
   check(x.order.some(i => i.key === 'D'), '…and is');
-  while (await s.page.$('[data-act="order:drop"]')) await s.page.click('[data-act="order:drop"]');
+  while (await s.page.$('[data-act="order:drop"]')) { await s.page.click('.od-item:nth-child(1) .row-menu > summary'); await s.page.click('.od-item:nth-child(1) [data-act="order:drop"]'); }
   await act(s, 'save'); await s.page.waitForSelector('#modal .dlg-foot');
   check(/Only the pastors and the church office can empty a plan/.test(await s.page.textContent('#modal')) && (await svc(s)).order.length === x.order.length, 'she can’t empty a plan that was sent, and is told so');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await act(s, 'discard'); if (await s.page.$('[data-act="order:save"]')) await act(s, 'discard');
@@ -325,7 +326,7 @@ module.exports = async function (ctx) {
   /* ---------- emptying a sent plan asks first (a Pastor) ---------- */
   s = await session('thandi.mokoena@example.com', JSON.parse(JSON.stringify(sent)));
   await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
-  while (await s.page.$('[data-act="order:drop"]')) await s.page.click('[data-act="order:drop"]');
+  while (await s.page.$('[data-act="order:drop"]')) { await s.page.click('.od-item:nth-child(1) .row-menu > summary'); await s.page.click('.od-item:nth-child(1) [data-act="order:drop"]'); }
   await act(s, 'save'); await s.page.waitForSelector('#modal .od-changes');
   t = await s.page.textContent('#modal');
   check(/The plan is empty now/.test(t) && /Amazing Grace was taken out/.test(t) && !(await s.page.$('[data-act="order:tell"]')) && !!(await svc(s)).orderOk, 'emptying a sent plan asks first and lists what goes');

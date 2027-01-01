@@ -125,10 +125,14 @@
     var list = [['', TX('Services')]];
     if (songsAllowed()) list.push(['songs', TX('Songs')]);
     if (H.can('settings.manage')) list.push(['setup', TX('Set up')]);
-    return list.length < 2 ? '' : '<nav class="seg">' + list.map(function (x) { return '<a href="#/order' + (x[0] ? '/' + x[0] : '') + '"' + (on === x[0] ? ' class="on"' : '') + '>' + T(x[1]) + '</a>'; }).join('') + '</nav>';
+    return list.length < 2 ? '' : '<nav class="seg od-tabs">' + list.map(function (x) { return '<a href="#/order' + (x[0] ? '/' + x[0] : '') + '"' + (on === x[0] ? ' class="on"' : '') + '>' + T(x[1]) + '</a>'; }).join('') + '</nav>';
   }
-  function head(on) {
-    return '<div class="page-head"><div><h1>' + T('Service plan') + '</h1><p class="lead">' + T('What happens in each service, and who leads it.') + '</p></div></div>' + tabs(on);
+  function head(on, btns) {
+    return '<div class="page-head"><div><h1>' + T('Service plan') + '</h1><p class="lead">' + T('What happens in each service, and who leads it.') + '</p></div>' + (btns ? '<div class="btns sg-top">' + btns + '</div>' : '') + '</div>' + tabs(on);
+  }
+  /** A page opened from ☰ (Import songs, CCLI report): a way back above its own title, and no tabs. */
+  function subHead(title) {
+    return '<p class="od-back"><a href="#/order/songs">‹ ' + T('Songs') + '</a></p><div class="page-head"><div><h1>' + title + '</h1></div></div>';
   }
 
   /* ---------- the coming services ---------- */
@@ -137,13 +141,13 @@
     var list = services().filter(function (s) { return s.date >= today && (can || O.state(s) === 'ready'); }).sort(V.byWhen);
     var shown = showAll ? list : list.slice(0, 8);
     var empty = can ? '<section class="panel"><p class="empty">' + T('There are no coming services yet. They come from Rosters.') + '</p>' +
-      (H.isOn('rosters') ? '<a class="btn" href="#/rosters">' + T('Open Rosters') + '</a>' : '') + '</section>' :
+      (H.isOn('rosters') ? '<a class="btn soft" href="#/rosters">' + T('Open Rosters') + '</a>' : '') + '</section>' :
       '<section class="panel"><p class="empty">' + T('Nothing has been sent yet. A service’s plan appears here once it is sent to the people serving.') + '</p></section>';
     return head('') + (list.length ? '<div class="od-cards">' + shown.map(function (s) {
       var part = O.state(s) === 'ready' || can ? myPart(s, O.clean(s.order)) : '';
       return '<a class="panel od-card" href="#/order/' + esc(s.id) + '"><span class="od-when"><b>' + esc(H.fmt(s.date)) + '</b><span>' + esc(s.time) + ' · ' + esc(s.name) + '</span></span>' + chip(s) +
         (part ? '<span class="od-part">' + T('Your part') + ': ' + esc(part) + '</span>' : '') + '</a>';
-    }).join('') + '</div>' + (list.length > shown.length ? '<button class="btn ghost" data-act="order:all">' + T('Show all {n}', { n: list.length }) + '</button>' : '') : empty);
+    }).join('') + '</div>' + (list.length > shown.length ? '<button class="btn quiet" data-act="order:all">' + T('Show all {n}', { n: list.length }) + '</button>' : '') : empty);
   }
 
   /* ---------- one service ---------- */
@@ -165,7 +169,11 @@
     var label = O.label(x, items), kind = x.t && x.t.toLowerCase() !== T(O.KINDS[x.k]).toLowerCase() ? T(O.KINDS[x.k]) : '';
     var who = leaderText(x, s, !can && !full(s));
     var more = [x.ref ? passage(x.ref, s) : '', x.key && full(s) ? esc(T('Key: {key}', { key: x.key })) : ''].filter(Boolean).join(' · ');
-    var btn = function (act, icon, name, off) { return '<button type="button" class="icon-btn ghost" data-act="order:' + act + '" data-id="' + esc(x.id) + '" aria-label="' + esc(name + ': ' + label) + '" title="' + esc(name) + '"' + (off ? ' disabled' : '') + '>' + H.icon(icon, 18) + '</button>'; };
+    var acts = function () {
+      var it = function (act, icon, name, off) { return '<button type="button" data-act="order:' + act + '" data-id="' + esc(x.id) + '"' + (off ? ' disabled' : '') + '>' + H.icon(icon, 16) + esc(name) + '</button>'; };
+      return '<button type="button" class="icon-btn ghost" data-act="order:edit" data-id="' + esc(x.id) + '" aria-label="' + esc(T('Change') + ': ' + label) + '" title="' + esc(T('Change')) + '">' + H.icon(PEN, 18) + '</button>' +
+        H.menu('⋯', [it('up', UP, T('Move up'), i === 0), it('down', DOWN, T('Move down'), i === items.length - 1), it('drop', H.ICON.x, T('Remove'))], 'row-menu keep', T('More') + ': ' + label);
+    };
     return '<li class="od-item' + (mine ? ' mine' : '') + (x.team ? ' team' : '') + '" data-sort="' + esc(x.id) + '">' +
       (can ? '<button type="button" class="od-grip" aria-label="' + esc(T('Drag to move {item}', { item: label })) + '" title="' + esc(T('Drag to move')) + '">' + H.icon(GRIP, 18) + '</button>' : '') +
       '<span class="od-at">' + esc(at) + '</span><div class="od-main"><b>' + esc(label) + '</b>' + (kind ? ' <span class="muted small">' + esc(kind) + '</span>' : '') +
@@ -173,7 +181,7 @@
       tickHtml(x, s, can) +
       (x.note && full(s) ? '<p class="od-note">' + esc(x.note) + '</p>' : '') +
       (mine ? '<span class="tag od-mine">' + T('Your part') + '</span>' : '') + (x.team ? ' <span class="tag grey">' + T('Not for the congregation') + '</span>' : '') + '</div>' +
-      (can ? '<div class="od-acts">' + btn('up', UP, T('Move up'), i === 0) + btn('down', DOWN, T('Move down'), i === items.length - 1) + btn('edit', PEN, T('Change')) + btn('drop', H.ICON.x, T('Remove')) + '</div>' : '') + '</li>';
+      (can ? '<div class="od-acts">' + acts() + '</div>' : '') + '</li>';
   }
   /** "Changed since it was sent": the newest word on each thing that changed. */
   function logHtml(s) {
@@ -200,8 +208,8 @@
     var mine = {}; myItems(s, items).forEach(function (x) { mine[x.id] = 1; });
     var off = R.isCancelled(s), upcoming = s.date >= H.today();
 
-    var main = !can ? '' : d.dirty || d.fresh ? '<button class="btn primary" data-act="order:save"' + (d.saving ? ' disabled>' + T('Saving…') : '>' + T('Save')) + '</button>' :
-      st === 'draft' && !off && upcoming && sender() ? '<button class="btn primary" data-act="order:send">' + T('Send to the people serving') + '</button>' : '';
+    var main = !can ? '' : d.dirty || d.fresh ? '<button class="btn main" data-act="order:save"' + (d.saving ? ' disabled>' + T('Saving…') : '>' + T('Save')) + '</button>' :
+      st === 'draft' && !off && upcoming && sender() ? '<button class="btn main" data-act="order:send">' + T('Send to the people serving') + '</button>' : '';
     var more = [];
     if (items.length) more.push('<button class="btn ghost" data-act="order:print" data-id="' + esc(s.id) + '">' + T('Print for the congregation') + '</button>');
     if (items.length && all) more.push('<button class="btn ghost" data-act="order:runsheet" data-id="' + esc(s.id) + '">' + T('Print the run sheet') + '</button>');
@@ -213,7 +221,7 @@
     if (can) more.push('<button class="btn ghost" data-act="order:startfrom">' + T('Start from…') + '</button>');
     // The words are for the planners, the people serving and the music team (js/stand.js asks the same)
     var stand = window.Stand && items.some(function (x) { return x.k === 'song'; }) && !(can && d.dirty) && st !== 'none' && (all || (st === 'ready' && songsAllowed())) ? '<a class="btn" href="#/order/stand/' + esc(s.id) + '">' + T('Music stand') + '</a>' : '';
-    var btns = main + (can && d.dirty && !d.saving ? '<button class="btn ghost" data-act="order:discard">' + T('Discard changes') + '</button>' : '') + stand + (more.length ? H.menu(T('More'), more, 'keep') : '');
+    var btns = main + (can && d.dirty && !d.saving ? '<button class="btn" data-act="order:discard">' + T('Discard changes') + '</button>' : '') + stand + (more.length ? H.menu(T('More'), more, 'keep') : '');
 
     var status = '';
     if (can) {
@@ -232,7 +240,7 @@
       (all && st === 'ready' ? logHtml(s) : '') +
       '<section class="panel od-list">' + (items.length ? '<ol class="od-items">' + items.map(function (x, i) { return row(x, s, items, at[x.id] || '', !!mine[x.id], can, i); }).join('') + '</ol>' :
         '<p class="empty">' + T('Nothing in this plan yet.') + '</p>') +
-      (can ? '<button class="btn" data-act="order:add"' + (items.length >= O.MAX_ITEMS ? ' disabled' : '') + '>' + T('Add an item') + '</button>' : '') +
+      (can ? '<button class="btn soft" data-act="order:add"' + (items.length >= O.MAX_ITEMS ? ' disabled' : '') + '>' + T('Add an item') + '</button>' : '') +
       (items.length && times.end ? '<p class="od-end">' + esc(T('Expected end: {time}', { time: times.end })) + '</p>' : '') + '</section>';
   }
 
@@ -265,12 +273,12 @@
     var cur = draft && service(draft.id); if (!cur || draft.saving) return;
     if (JSON.stringify(O.clean(cur.order)) !== draft.base) {
       dialog(T('Someone else changed this plan'), '<p>' + T('It changed while you were working on it. Which should be kept?') + '</p>',
-        '<button class="btn" data-act="order:theirs">' + T('Show theirs') + '</button><button class="btn primary" data-act="order:minewins">' + T('Save mine') + '</button>');
+        '<button class="btn" data-act="order:theirs">' + T('Show theirs') + '</button><button class="btn main" data-act="order:minewins">' + T('Save mine') + '</button>');
       return;
     }
     var emptied = !draft.items.length;
     if (O.state(cur) === 'ready' && emptied && !sender()) {
-      dialog(T('This plan was sent'), '<p>' + T('Only the pastors and the church office can empty a plan that was sent. Leave at least one item in it.') + '</p>', '<button class="btn primary" data-act="hub:close">' + T('Keep working') + '</button>', when(cur));
+      dialog(T('This plan was sent'), '<p>' + T('Only the pastors and the church office can empty a plan that was sent. Leave at least one item in it.') + '</p>', '<button class="btn main" data-act="hub:close">' + T('Keep working') + '</button>', when(cur));
       return;
     }
     if (O.state(cur) === 'ready') {
@@ -278,8 +286,8 @@
       if (lines.length) {
         // Emptied: nobody can be told in the plan itself, as it goes from their screens; so one plain question
         dialog(T('What changed'), (emptied ? '<p>' + T('The plan is empty now. The people serving will no longer see it.') + '</p>' : '') + '<ul class="od-changes">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>',
-          emptied ? '<button class="btn" data-act="hub:close">' + T('Keep working') + '</button><button class="btn primary" data-act="order:quiet">' + T('Save the empty plan') + '</button>' :
-          '<button class="btn" data-act="order:quiet">' + T('Keep quiet') + '</button><button class="btn primary" data-act="order:tell">' + T('Tell the people serving') + '</button>', when(cur));
+          emptied ? '<button class="btn" data-act="hub:close">' + T('Keep working') + '</button><button class="btn main" data-act="order:quiet">' + T('Save the empty plan') + '</button>' :
+          '<button class="btn" data-act="order:quiet">' + T('Keep quiet') + '</button><button class="btn main" data-act="order:tell">' + T('Tell the people serving') + '</button>', when(cur));
         return;
       }
     }
@@ -295,7 +303,7 @@
     history.replaceState(null, '', here);
     setTimeout(function () {
       dialog(T('Leave without saving?'), '<p>' + T('You have changes that are not saved.') + '</p>',
-        '<button class="btn" data-act="order:leave">' + T('Leave without saving') + '</button><button class="btn primary" data-act="hub:close">' + T('Keep working') + '</button>');
+        '<button class="btn" data-act="order:leave">' + T('Leave without saving') + '</button><button class="btn main" data-act="hub:close">' + T('Keep working') + '</button>');
     }, 0);
   });
 
@@ -340,7 +348,7 @@
       '<label class="field">' + T('Note') + '<textarea id="od-note" rows="3" maxlength="300">' + esc(x.note || '') + '</textarea></label>' +
       '<p class="hint">' + T('Everyone serving can read this. Nothing private here.') + '</p>' +
       '<label class="check"><input type="checkbox" id="od-team"' + (x.team ? ' checked' : '') + '><span>' + T('Not for the congregation') + '</span></label>',
-      cancelBtn() + '<button class="btn primary" data-act="order:done">' + (isNew ? T('Add') : T('Done')) + '</button>');
+      cancelBtn() + '<button class="btn main" data-act="order:done">' + (isNew ? T('Add') : T('Done')) + '</button>');
   }
   function pressed(id) { var b = document.querySelector('#' + id + ' [aria-pressed="true"]'); return b ? b.dataset.v : ''; }
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
@@ -428,7 +436,7 @@
       '<h2>' + T('A different one for a service') + '</h2>' + V.slots(st).map(function (slot) {
         var own = at[slot.id] || null;
         return '<details class="od-slot"><summary>' + esc(V.slotLabel(slot.id, st) + ' · ' + (own ? own.name || own.code : T('Same as the church'))) + '</summary>' + bibleChoice(slot.id, own, true) + '</details>';
-      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn primary" data-act="order:setsave">' + T('Save') + '</button></section>' + plannersPanel() + (window.SongsUI ? window.SongsUI.setup() : '') + slidesPanel();
+      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn soft od-setsave" data-act="order:setsave">' + T('Save') + '</button></section>' + plannersPanel() + (window.SongsUI ? window.SongsUI.setup() : '') + slidesPanel();
   }
 
   /* ---------- Set up: the slides ---------- */
@@ -438,7 +446,7 @@
       '<p><a href="https://github.com/' + esc(ChurchHubVersion.repo) + '/blob/main/docs/SERVICE-SLIDES.md" target="_blank" rel="noopener">' + T('How to set up the slides') + '</a></p>' +
       V.slots(st).map(function (slot) {
         return '<label class="field">' + esc(V.slotLabel(slot.id, st)) + '<input data-slot="' + esc(slot.id) + '" type="url" inputmode="url" maxlength="500" placeholder="https://docs.google.com/presentation/d/…" value="' + esc(links[slot.id] || '') + '"></label>';
-      }).join('') + '<p class="note bad" id="od-slides-err" role="alert" hidden></p><button class="btn" data-act="order:slidessave">' + T('Save the links') + '</button></section>';
+      }).join('') + '<p class="note bad" id="od-slides-err" role="alert" hidden></p><button class="btn soft" data-act="order:slidessave">' + T('Save the links') + '</button></section>';
   }
 
   /* ---------- Set up: the service planners (as the keepers of the Community board: js/community-ui.js) ---------- */
@@ -448,7 +456,7 @@
     var list = plannerIds().map(personName).filter(Boolean).sort();
     return '<section class="panel od-planners"><h2>' + T('Service planners') + '</h2><p class="hint">' + T('They put a plan together just as the church office does: songs, readings, times and notes. They never send it, and can’t change a date, a time or a cancellation.') + '</p>' +
       '<p>' + (list.length ? list.map(function (n) { return '<span class="tag">' + esc(n) + '</span>'; }).join(' ') : '<span class="muted">' + T('Nobody yet: only the pastors and the church office plan.') + '</span>') + '</p>' +
-      '<button class="btn" data-act="order:planners">' + T('Choose service planners') + '</button></section>';
+      '<button class="btn soft" data-act="order:planners">' + T('Choose service planners') + '</button></section>';
   }
   function plannersDialog() {
     if (S.preview() || !H.can('settings.manage')) return;
@@ -460,7 +468,7 @@
     var pick = S.find('people', function (p) { return alive(p) && ids.indexOf(p.id) < 0 && (p.category === 'Church Partner' || p.category === 'Staff' || (p.appRole && p.appRole !== 'member' && p.appRole !== 'none')); });
     dialog(T('Service planners'), '<div class="list" id="od-planner-list">' + (rows || '<p class="empty">' + T('Nobody yet: only the pastors and the church office plan.') + '</p>') + '</div><div class="od-find">' +
       (window.CareUI && CareUI.finder ? CareUI.finder('od-planners', pick, 'order:plannerin', {}, null, T('Add a planner: type part of their name')) : '') + '</div>',
-      '<button class="btn primary" data-act="hub:close">' + T('Done') + '</button>', T('Service plan'));
+      '<button class="btn main" data-act="hub:close">' + T('Done') + '</button>', T('Service plan'));
   }
   function setPlanners(ids, what) {
     if (S.preview() || !H.can('settings.manage')) return;
@@ -491,8 +499,12 @@
     var p = (parts && parts[0]) || '';
     if (draft && !draft.dirty && draft.id !== p) draft = null;
     if (p === 'setup' && H.can('settings.manage')) return setupPage();
-    if (p === 'songs' && songsAllowed()) return head('songs') + window.SongsUI.render(parts.slice(1));
-    if (p === 'ccli' && songsAllowed() && planner()) return head('songs') + window.SongsUI.report();
+    if (p === 'songs' && songsAllowed()) {
+      var body = window.SongsUI.render(parts.slice(1));
+      if (parts[1] === 'import' && H.can('order.songs')) return subHead(T('Import songs')) + body;
+      return head('songs', parts[1] ? '' : window.SongsUI.buttons()) + body;
+    }
+    if (p === 'ccli' && songsAllowed() && planner()) return subHead(T('CCLI report')) + window.SongsUI.report();
     var s = service(p === 'stand' ? parts[1] : p);
     if (s && (planner() || O.state(s) === 'ready')) return p === 'stand' && window.Stand ? window.Stand.render(s.id) : servicePage(s);
     return listPage();
@@ -504,7 +516,7 @@
     if (i < 0 || j < 0 || j >= list.length) return;
     list.splice(j, 0, list.splice(i, 1)[0]);
     changed(list);
-    var again = document.querySelector('[data-act="order:' + (by < 0 ? 'up' : 'down') + '"][data-id="' + CSS.escape(id) + '"]'); if (again && !again.disabled) again.focus();
+    var again = document.querySelector('.od-item[data-sort="' + CSS.escape(id) + '"] .row-menu > summary'); if (again) again.focus();
   }
   if (window.Polish) Polish.sortable({ handle: '.od-grip', item: 'li.od-item', done: function (ids) {
     if (!draft) return;
@@ -562,7 +574,7 @@
       send: function () {
         var s = draft && service(draft.id); if (!s || !sender()) return;
         dialog(T('Send to the people serving'), '<p>' + esc(T('Send the plan for {service} to the people serving?', { service: when(s) })) + '</p>' +
-          '<p class="hint">' + T('They can then see it, and it shows on Home and in Messages. No email is sent.') + '</p>', cancelBtn() + '<button class="btn primary" data-act="order:sendyes">' + T('Send') + '</button>');
+          '<p class="hint">' + T('They can then see it, and it shows on Home and in Messages. No email is sent.') + '</p>', cancelBtn() + '<button class="btn main" data-act="order:sendyes">' + T('Send') + '</button>');
       },
       sendyes: function () {
         var cur = draft && service(draft.id); H.closeModal();

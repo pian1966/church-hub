@@ -73,6 +73,20 @@ module.exports = async function (ctx) {
     await finish(ses);
   }
 
+  /* ---------- the card's “may be overcommitted” line: only a reason in the months the card names ---------- */
+  for (const [day, want] of [['2031-02-02', ''], ['2031-01-12', '1 person may be overcommitted']]) {
+    const ses = await session('linda.pillay@example.com', drafts(d => {
+      Object.keys(d).filter(k => k.startsWith('assignments/') && k !== 'assignments/dTim' || k.startsWith('services/') && k !== 'services/svJan').forEach(k => delete d[k]);
+      for (const [id, time, pos] of [['svA', '09:30', 'door'], ['svB', '17:00', 'tea']]) {
+        d['services/' + id] = { date: day, time, name: 'Service' };
+        d['assignments/x' + id] = { serviceId: id, positionId: pos, personId: 'p14', status: 'pending', state: day < '2031-02' ? 'draft' : 'published', teamId: 'welcome' };
+      }
+    })); await goJan(ses);
+    const got = await ses.page.evaluate(() => (document.querySelector('.ro-sum .ro-line[data-line="over"]') || {}).textContent || '');
+    check(got.replace(/[^\w ]/g, '').trim() === want, 'two services on ' + day + ', January’s card: ' + (want || 'nobody is counted') + ' (' + got + ')');
+    await finish(ses);
+  }
+
   /* ---------- walk-through 2, F11: the window to add someone, on a phone ---------- */
   s = await session('linda.pillay@example.com', drafts(d => {
     Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('blockouts/') || k.startsWith('away/')).forEach(k => delete d[k]);

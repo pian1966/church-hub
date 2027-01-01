@@ -1698,9 +1698,12 @@
     var late = lateBar(); if (late) lines += '<li class="ro-line" data-line="late">' + late + '</li>';
     var wait = unanswered();
     if (wait.length) lines += '<li class="ro-line" data-line="unanswered"><span class="grow"><b>' + esc(TN('{n} person hasn’t answered', '{n} people haven’t answered', wait.length)) + '</b></span><button class="btn soft small" data-act="rosters:remind">' + H.icon(BELL, 16) + T('Remind them') + '</button></li>';
-    var flagged = null, over = 0, seen = {};
-    ed.assignments.concat(state.preview ? state.preview.assignments : []).forEach(function (a) {
+    // A person counts only when the reason lies in the months this card names, not for another month's
+    var flagged = null, over = 0, seen = {}, named = namedMonths(ym), with_ = ed.assignments.concat(state.preview ? state.preview.assignments : []);
+    var when = R.overcommittedWhen(Object.assign({}, ed, { assignments: with_ }));
+    with_.forEach(function (a) {
       if (a.status === 'declined' || !view.over[a.personId] || ids.indexOf(a.serviceId) < 0 || seen[a.personId]) return;
+      if (!(when[a.personId] || []).some(function (w) { return w.date >= t && named.indexOf(R.monthOf(w.date)) >= 0; })) return;
       var s = S.get('services', a.serviceId); if (!s || s.date < t) return;
       seen[a.personId] = true; over++; flagged = flagged || a;
     });

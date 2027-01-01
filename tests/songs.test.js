@@ -119,5 +119,28 @@ const nokey = S.importText('{title: X}\n{comment: Capo 2nd fret}\n[G]La [D]la [G
 ok(nokey.ask && nokey.ask.capo === 2 && nokey.ask.choices[0].key === '' && codes(S.capoAnswer(nokey, 'shapes')) === 'no-key,capo-tab' && /like A\./.test(S.capoAnswer(nokey, 'shapes').problems[0].text), '“Capo 2nd fret” in a comment is a capo too; tab is not moved, and that is said');
 ok(S.importText('{title: X}\n{capo: 0}\n[G]La').ask === null && S.importText('{title: X}\n{capo: 3}\nLa').ask === null && S.capoAsk(shapes.song.cp).capo === 2 && S.capoAsk('') === null, 'no capo, or no chords: nothing to ask');
 
+console.log('Finding a song while its title is typed');
+{
+  const lib = [
+    { id: 'a', t: 'Amazing Grace', by: 'John Newton', cp: '[G]A[C]mazing grace how sweet the sound' },
+    { id: 'b', t: 'Be Thou My Vision', tags: ['guidance'] },
+    { id: 'c', t: 'Great Is Thy Faithfulness', cp: 'Morning by morning new mercies' },
+    { id: 'd', t: 'Nkosi Sikelel’ iAfrika' }, { id: 'e', t: 'Hóly, Holy' }
+  ].concat(Array.from({ length: 12 }, (_, i) => ({ id: 'x' + i, t: 'Zion song ' + String.fromCharCode(65 + i) })));
+  const ids = q => S.find(lib, [], q).songs.map(x => x.id).join();
+  ok(ids('mazi') === 'a' && ids('GRACE amaz') === 'a' && ids('holy ho') === 'e' && ids('sikelel iafr') === 'd', 'any part of a title, whatever the capitals, accents and commas');
+  ok(ids('mercies') === 'c' && ids('guidan') === 'b' && ids('newt') === 'a', 'by its words, tags or writers too');
+  ok(ids('a') === '' && ids('  ') === '' && ids('zz') === '' && S.find(lib, [], 'zion').songs.length === 8, 'from 2 letters, 8 at the most');
+  ok(ids('gr') === 'c,a' && ids('great') === 'c', 'a title that starts with it comes first');
+  const plans = [
+    { id: 's1', date: '2026-01-04', order: [{ k: 'song', t: 'Rock of my heart', key: 'D' }, { k: 'song', t: 'Amazing grace' }, { k: 'song', t: 'Amazing Grace (verses)', song: 'a' }, { k: 'reading', t: 'Rock passage' }] },
+    { id: 's2', date: '2026-03-01', order: [{ k: 'song', t: 'rock of my heart', key: 'E' }, { k: 'song', t: 'Rock on', song: 'gone' }] },
+    { id: 's3', date: '2026-04-01', order: [{ k: 'song', t: 'Rock typed today' }] }
+  ];
+  const f = S.find(lib, plans, 'rock', 's3');
+  ok(same(f.typed, [{ t: 'rock of my heart', key: 'E' }, { t: 'Rock on', key: '' }]) && !f.songs.length && !f.exact, 'titles typed in other plans that are not in the library, the newest first, once each');
+  ok(!S.find(lib, plans, 'amazing', 's3').typed.length && S.find(lib, [], 'amazing grace').exact && !S.find(lib, [], 'amazing').exact, 'a library song’s title is not offered twice, and is known as there already');
+}
+
 if (fails) { console.log('\n' + fails + ' song test(s) FAILED'); process.exit(1); }
 console.log('\nAll song tests passed');

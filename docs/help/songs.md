@@ -44,13 +44,26 @@ file there and bring it in here.
 
 ## How do I put a song from the library into a service plan?
 For: Pastors, Roster coordinators, Administrators, service planners
-Also asked: Add a song to Sunday. Which key? Choose a song. Set list for the band. Print the songs.
+Also asked: Add a song to Sunday. Which key? Choose a song. Search while typing. I only know part of the name. Set list for the band. Print the songs.
 
-Open the service in **Service plan**, add or change a song item, and tap **Choose a song**. If the item says who leads and
-their key for that song is known, that key is filled in; you can change it. Save the item, then **Save** the plan. **Take the link off**
-keeps the title and key but no longer counts the song from the library.
+Open the service in **Service plan**, add or change a song item, and start typing under **Title**: any part of the title, the words or a
+tag. Tap the song you mean; its key and title are filled in. Titles typed in earlier plans are offered too, and you can type any title
+without choosing. **Choose a song** shows the whole library. If the item says who leads and their key for that song is known, that key
+is filled in; you can change it. Tap **Done**, then **Save** the plan. **Take the link off** keeps the title and key but no longer counts
+the song from the library.
+
+If the song is not in the library, the people who keep the songs can tap **Add “…” to the library** under the results, fill in the
+writers and CCLI number if they know them, and tap **Add to the library**.
 
 For the band, use **Print the set list** or **Download the set list** on the service's page (they may be under ☰).
+
+## Can I search SongSelect?
+For: Pastors, Roster coordinators, Administrators, service planners
+Also asked: CCLI SongSelect. Find a new song. Download a chord chart. Our church has SongSelect.
+
+Church & Trellis cannot search SongSelect for you. An Administrator can tick **Our church has SongSelect** under **Set up** and tap
+**Save the song settings**. Then, under the Title box of a song item, **Look for “…” on SongSelect** opens SongSelect in a new tab and
+copies what you typed: paste it into its search box. Download the ChordPro file there, then bring it in under **Songs**.
 
 ## How do I make the CCLI report?
 For: Pastors, Roster coordinators, Administrators, service planners

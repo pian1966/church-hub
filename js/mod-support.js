@@ -123,7 +123,8 @@
 
   /* ---------- the page ---------- */
   function tabs(on) {
-    return '<nav class="seg sp-tabs">' + [['', 'Choose a plan'], ['pray', 'Churches to pray for'], ['card', 'Prayer card for your church']].map(function (t) {
+    // Short names, so that the three fit on a phone; the pages keep their own headings
+    return '<nav class="seg sp-tabs">' + [['', TX('Plan')], ['pray', TX('Churches')], ['card', TX('Prayer card')]].map(function (t) {
       return '<a href="#/support' + (t[0] ? '/' + t[0] : '') + '" class="' + (on === t[0] ? 'on' : '') + '"' + (on === t[0] ? ' aria-current="page"' : '') + '>' + T(t[1]) + '</a>';
     }).join('') + '</nav>';
   }
@@ -206,9 +207,9 @@
       : '<span class="sp-total-n">' + esc(C.money(q.total, q.currency)) + '<small>' + esc(q.per === 'year' ? T('a year') : T('a month')) + '</small></span>' +
         '<small>' + esc(TN1(q.coffees)) + (q.gift ? ' + ' + esc(T('a gift of {amount}', { amount: C.money(q.gift, q.currency) })) : '') + ' · ' + esc(T('for {who}', { who: who })) + '</small>') + '</div>' +
       (admin() ? (pray
-        ? (pledged() ? '<a class="btn primary" href="#/support/pray">' + T('See who we pray for') + '</a>' : '<button class="btn primary" data-act="support:promise">' + T('Make our promise') + '</button>')
-        : q.total > 0 ? '<button class="btn primary" data-act="support:pay">' + esc(T('Pay {amount}', { amount: C.money(q.total, q.currency) })) + '</button>'
-        : '<button class="btn primary" data-act="support:needprice">' + T('Pay') + '</button>') : '') + '</section>';
+        ? (pledged() ? '<a class="btn soft" href="#/support/pray">' + T('See who we pray for') + '</a>' : '<button class="btn soft" data-act="support:promise">' + T('Make our promise') + '</button>')
+        : q.total > 0 ? '<button class="btn soft" data-act="support:pay">' + esc(T('Pay {amount}', { amount: C.money(q.total, q.currency) })) + '</button>'
+        : '<button class="btn soft" data-act="support:needprice">' + T('Pay') + '</button>') : '') + '</section>';
   }
   function renderChoose() {
     var s = choice();
@@ -224,7 +225,7 @@
     if (!inCircle()) top = '<section class="sp-circle-intro"><div class="sp-circle-art" aria-hidden="true">' + circleArt() + '</div><div><h2>' + T('The prayer circle') + '</h2>' +
       '<p>' + T('Churches around the world praying for each other. Every week Church & Trellis shows your church another church, with a photo and one or two things to pray for – and other churches pray for you.') + '</p>' +
       '<p>' + T('Your church has turned off the weekly prayer card on Home. Other churches still pray for you.') + '</p>' +
-      (admin() ? '<div class="btns"><button class="btn primary" data-act="support:cardson">' + T('Show the weekly prayer card again') + '</button></div>' : '') + '</div></section>';
+      (admin() ? '<div class="btns"><button class="btn soft" data-act="support:cardson">' + T('Show the weekly prayer card again') + '</button></div>' : '') + '</div></section>';
     var body = '';
     if (inCircle() && p) body = '<section class="sp-month"><p class="sp-kicker">' + esc(T('This week, {church} prays for', { church: st().churchName || T('our church') })) + '</p>' + prayerCard(p, { big: true }) +
       '<div class="sp-month-foot"><p>' + T('Pray for them in a Sunday service, a prayer meeting or a Care Group – or simply on your own this week.') + '</p>' + prayedBtn() + '</div></section>';
@@ -284,7 +285,7 @@
     var missing = ck.state === 'missing';
     return '<section class="panel sp-nudge' + (home ? ' sp-home' : '') + '"><div class="sp-home-h">' + H.icon(PRAY, 18) + '<h2>' + T(missing ? 'Make your church’s prayer card' : 'Time to look at your prayer card') + '</h2></div>' +
       '<p>' + T(missing ? 'Every church that uses Church & Trellis has a prayer card – a photo and two things to pray for – so that other churches can pray for you. It takes two minutes.' : 'Once a month, every church checks its prayer card, so other churches pray for what matters to you now. Change it, or keep it as it is.') + '</p>' +
-      '<div class="btns"><a class="btn primary" href="#/support/card">' + T(missing ? 'Make our prayer card' : 'Update the prayer card') + '</a>' +
+      '<div class="btns"><a class="btn soft" href="#/support/card">' + T(missing ? 'Make our prayer card' : 'Update the prayer card') + '</a>' +
       (missing ? '' : '<button class="btn" data-act="support:keepcard">' + T('Keep it as it is') + '</button>') + '</div></section>';
   }
   function circleArt() {
@@ -319,7 +320,7 @@
       }).join('') +
       '<p class="hint">' + T('Pray for things, not people by name. Don’t include phone numbers, email addresses or anything that could put someone at risk.') + '</p>' +
       '<label class="set-row"><span class="set-l"><b>' + T('We’d be grateful for help paying') + '</b><small>' + T('Churches that pay for another church will see your card.') + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" id="sp-help"' + (c.needsHelp ? ' checked' : '') + ' aria-label="' + esc(T('We’d be grateful for help paying')) + '"></span></label>' +
-      (admin() ? '<div class="btns"><button class="btn primary" data-act="support:savecard">' + T('Save the prayer card') + '</button></div>' : '') + '</section>';
+      (admin() ? '<div class="btns"><button class="btn soft" data-act="support:savecard">' + T('Save the prayer card') + '</button></div>' : '') + '</section>';
     var preview = '<section class="sp-preview"><p class="sp-kicker">' + T('How other churches see it') + '</p><div id="sp-prev">' + prayerCard(ourCard(), { big: true }) + '</div>' +
       (S.isLive() && !st().demo && !circleLive() ? '<p class="hint">' + T('Kept in your own church’s settings until Church & Trellis opens to other churches.') + '</p>' : '') + '</section>';
     var out = officePanel();
@@ -413,7 +414,7 @@
     var c = document.getElementById('sp-contact');
     if (c) { c.value = contact; c.addEventListener('input', function () { contact = c.value; }); }
   }
-  function officeButton(act, label, main) { return '<button class="btn' + (main ? ' primary' : '') + '" data-act="support:' + act + '"' + (sending ? ' disabled' : '') + '>' + label + '</button>'; }
+  function officeButton(act, label, main) { return '<button class="btn' + (main ? ' soft' : '') + '" data-act="support:' + act + '"' + (sending ? ' disabled' : '') + '>' + label + '</button>'; }
   /** The button that gets the card to the office: from a browser, sign in first, or Send. */
   function sendButtons(email) {
     if (!S.officeCanSignIn()) return '<p class="note info">' + T('Send it from a browser – the Android app can’t send it yet.') + '</p>';
@@ -512,7 +513,7 @@
     if (c) c.addEventListener('input', function () { regv.contact = c.value; keep(); var to = document.getElementById('sp-regto'); if (to) to.textContent = c.value.trim() || c.placeholder; });
     keep();
   }
-  function regButton(act, label, main) { return '<button class="btn' + (main ? ' primary' : '') + '" data-act="support:' + act + '"' + (regv.busy ? ' disabled' : '') + '>' + label + '</button>'; }
+  function regButton(act, label, main) { return '<button class="btn' + (main ? ' soft' : '') + '" data-act="support:' + act + '"' + (regv.busy ? ' disabled' : '') + '>' + label + '</button>'; }
   function regIn(label, main) {
     return S.officeCanSignIn() ? '<div class="btns">' + regButton('regin', label, main) + '</div>' : '<p class="note info">' + T('Do this from a browser – the Android app can’t do it yet.') + '</p>';
   }
@@ -631,7 +632,7 @@
       '<p class="sp-vow">' + T('Each month, we will pray for a church Church & Trellis shows us – in a service, a prayer meeting or a Care Group – as part of the worldwide family of God.') + '</p>' +
       '<p class="hint">' + T('“Pray for each other.” – James 5:16') + '</p>' +
       '<label class="check"><input type="checkbox" id="sp-vow-ok"><span>' + T('We promise, on behalf of our church.') + '</span></label>' +
-      '<div class="btns"><button class="btn primary" data-act="support:vow">' + T('Make our promise') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div></div>', T('Your church’s promise'));
+      '<div class="btns"><button class="btn main" data-act="support:vow">' + T('Make our promise') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div></div>', T('Your church’s promise'));
   }
   /** The Pay button on the plan builder: what was chosen on the page. */
   function payChosen() {
@@ -668,9 +669,9 @@
       (link
         ? '<p class="sp-ways" aria-label="' + esc(T('Ways to pay')) + '"><span>' + T('Card') + '</span><span>' + T('Instant EFT') + '</span><span>' + T('SnapScan') + '</span></p>' +
           (o.currency !== 'ZAR' ? '<p class="note info">' + esc(T('PayFast takes payment in rand. You’ll see the amount in rand on the next page, and your bank changes it from {currency}.', { currency: o.currency })) + '</p>' : '') +
-          '<div class="btns"><button class="btn primary" data-act="support:gopay" data-href="' + esc(link) + '">' + T('Continue to PayFast') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div>'
+          '<div class="btns"><button class="btn main" data-act="support:gopay" data-href="' + esc(link) + '">' + T('Continue to PayFast') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div>'
         : '<p class="sp-vow">' + T('Paying online opens very soon.') + '</p><p>' + T('Thank you for wanting to give. Please come back to this page in a few days – nothing is locked meanwhile.') + '</p>' +
-          '<div class="btns"><button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>') +
+          '<div class="btns"><button class="btn main" data-act="hub:close">' + T('Close') + '</button></div>') +
       '<p class="hint">' + T('Church & Trellis never sees your card or your bank details.') + '</p></div>', T('Thank you!'));
   }
   /** A payment that was started but never came back from PayFast (a closed tab, a lost signal): did it go through? */
@@ -698,7 +699,7 @@
       '<h2>' + T('Your coffee keeps Church & Trellis going – for your church, and for churches that can’t pay.') + '</h2>' +
       (t.amount ? '<p>' + esc(T('{amount}, through PayFast.', { amount: t.amount })) + (t.until ? ' ' + esc(T('Paid until {date}. Thank you!', { date: H.fmt(t.until, true) })) : '') + '</p>' : '') +
       '<p class="hint">' + T('PayFast emails you a receipt.') + '</p>' +
-      '<div class="btns"><a class="btn primary" href="#/home">' + T('Home') + '</a><a class="btn" href="#/support">' + T('Subscription') + '</a></div></div></section>';
+      '<div class="btns"><a class="btn soft" href="#/home">' + T('Home') + '</a><a class="btn" href="#/support">' + T('Subscription') + '</a></div></div></section>';
   }
   /** One-tap gift coffees: [+1] [+2] [+5] … on the subscription card and Home. */
   /* ---------- answers to prayer, in June and December (Store.cardReview says what is asked; cardReviewSave keeps the answers) ---------- */
@@ -823,9 +824,9 @@
   /** Send to the prayer circle: the answers ticked and not sent yet, and the sign-in they need. */
   function sendPanel() {
     var sh = ans.review.share, n = sh.toSend, demo = st().demo, can = !demo && S.officeCanSignIn(), name = askName(), email = ans.email;
-    var signIn = function (main) { return '<div class="btns"><button class="btn' + (main ? ' primary' : '') + '" data-act="support:thanksin">' + T('Sign in to send') + '</button></div>'; };
+    var signIn = function (main) { return '<div class="btns"><button class="btn' + (main ? ' soft' : '') + '" data-act="support:thanksin">' + T('Sign in to send') + '</button></div>'; };
     var ask = name ? '<p class="note info">' + esc(T('Ask {name} to open Answers to prayer and tap Send', { name: name })) + '</p>' : '';
-    var send = function () { return '<div class="btns"><button class="btn primary" data-act="support:thankssend"' + (ans.sending ? ' disabled' : '') + '>' + T('Send to the prayer circle') + '</button></div>'; };
+    var send = function () { return '<div class="btns"><button class="btn soft" data-act="support:thankssend"' + (ans.sending ? ' disabled' : '') + '>' + T('Send to the prayer circle') + '</button></div>'; };
     var reach = ans.status && ans.status.state === 'unreachable' ? '<p class="note warn">' + T('Couldn’t reach the office – please try again later') + '</p>' : '';
     var body = '';
     if (n) {
@@ -930,13 +931,13 @@
     if (v.thanked !== null) return '<section class="sp-amen-panel"><span class="sp-amen-art">' + H.icon(PRAY, 44) + '</span>' +
       '<h2 tabindex="-1" id="sp-amen">' + T(v.thanked ? 'Thanks be to God!' : 'Thank you for praying') + '</h2>' +
       '<p>' + T(v.thanked ? 'Thank you for looking back and giving thanks. May these answers encourage your church to keep praying.' : 'God hears every prayer, also those we are still waiting on. Thank you for looking back – keep on praying.') + '</p>' +
-      '<div class="btns"><a class="btn' + (ready ? '' : ' primary') + '" href="#/home">' + T('Home') + '</a><button class="btn" data-act="support:ansagain">' + T('Change an answer') + '</button></div></section>' + panel +
+      '<div class="btns"><a class="btn' + (ready ? '' : ' soft') + '" href="#/home">' + T('Home') + '</a><button class="btn" data-act="support:ansagain">' + T('Change an answer') + '</button></div></section>' + panel +
       (share ? '<ul class="sp-sent">' + v.review.items.filter(function (x) { return x.share.stand !== 'no' && x.share.stand !== 'ready'; }).map(function (x) { return '<li><p>' + esc(x.point) + '</p>' + standLine(x) + '</li>'; }).join('') + '</ul>' : '');
     if (!v.review) return '<section class="panel"><h2>' + T('Answers to prayer') + '</h2><p class="empty">' + T('There is nothing to look back on just now. We’ll ask again in June and December.') + '</p><div class="btns"><a class="btn" href="#/support/card">' + T('Prayer card for your church') + '</a></div></section>';
     return '<h2 class="sp-ans-h">' + T('Answers to prayer') + '</h2><p class="sp-ans-lead">' + T('Take a quiet moment to look back: which of these prayers has God answered?') + '</p>' +
       panel + '<ol class="sp-qs">' + (function (t) { return v.review.items.map(function (x, n) { return answerCard(x, n, t); }).join(''); })(share ? ticks() : null) + '</ol>' +
       '<p class="hint" id="sp-ans-hint">' + T('You may leave any of them blank.') + ' ' + T('Pray for things, not people by name. Don’t include phone numbers, email addresses or anything that could put someone at risk.') + '</p>' +
-      '<div class="btns"><button class="btn' + (ready ? '' : ' primary') + '" data-act="support:ansdone"' + (v.saving ? ' disabled' : '') + '>' + T('Done') + '</button></div>';
+      '<div class="btns"><button class="btn' + (ready ? '' : ' soft') + '" data-act="support:ansdone"' + (v.saving ? ' disabled' : '') + '>' + T('Done') + '</button></div>';
   }
   function typeThanks(e) {
     var t = e.target; if (!ans || !t.matches('textarea[data-k]')) return;
@@ -979,8 +980,8 @@
     if (!S.cardReviewAsked()) return nudge;
     return '<section class="panel sp-nudge sp-home sp-review"><div class="sp-home-h">' + H.icon(PRAY, 18) + '<h2>' + T('Answers to prayer') + '</h2></div>' +
       '<p>' + T('Look back at your church’s prayer points from the last six months. Were any of them answered?') + '</p>' +
-      '<div class="btns"><a class="btn primary" href="#/support/answers">' + T('Look back') + '</a></div>' +
-      (nudge ? nudge.replace(/^<section class="[^"]*">/, '<div class="sp-also">').replace(/<\/section>$/, '</div>').replace('btn primary', 'btn') : '') + '</section>';
+      '<div class="btns"><a class="btn soft" href="#/support/answers">' + T('Look back') + '</a></div>' +
+      (nudge ? nudge.replace(/^<section class="[^"]*">/, '<div class="sp-also">').replace(/<\/section>$/, '</div>').replace('btn soft', 'btn') : '') + '</section>';
   }
   function giftChips() {
     var c = myCup();
@@ -1005,7 +1006,7 @@
     return '<section class="sp-status sp-st-' + stt.state + (compact ? ' compact' : '') + '"><div class="sp-status-top">' + cupArt(C.kind(c.kind).art, compact ? 52 : 64) +
       '<div class="grow"><p class="sp-kicker">' + esc(sub.plan === 'year' ? T('Ten coffees a year') : T('One coffee a month')) + '</p><h2>' + esc(statusLine(stt, sub)) + '</h2>' +
       '<p class="sp-status-amt">' + esc(T('Next payment: {amount}', { amount: C.money(n.total, n.currency) })) + (g ? ' + ' + esc(T('a gift of {amount}', { amount: C.money(g, n.currency) })) : '') + '</p></div></div>' +
-      (admin() ? giftChips() + '<div class="btns">' + '<button class="btn primary" data-act="support:paynext">' + esc(T('Pay {amount}', { amount: C.money(n.total + g, n.currency) })) + '</button>' +
+      (admin() ? giftChips() + '<div class="btns">' + '<button class="btn soft" data-act="support:paynext">' + esc(T('Pay {amount}', { amount: C.money(n.total + g, n.currency) })) + '</button>' +
         (hol.ok && urgent ? '<button class="btn" data-act="support:holiday">' + T('Take a payment holiday') + '</button>' : '') +
         (compact ? '<a class="btn" href="#/support">' + T('Subscription') + '</a>' : H.menu(T('More'), [(hol.ok && urgent ? '' : '<button data-act="support:holiday">' + T('Take a payment holiday') + '</button>'),
           '<button data-act="support:gift">' + T('Give a one-off gift') + '</button>', '<button data-act="support:prayinstead">' + T('Pray instead') + '</button>'].filter(Boolean))) + '</div>' : '') +
@@ -1021,13 +1022,13 @@
     if (ok.ok) body = '<p class="sp-vow">' + T('Skip this month’s coffee, free – no questions asked.') + '</p>' +
       '<p>' + esc(T('Your next coffee moves to {date}. Church & Trellis keeps working exactly as before.', { date: H.fmt(trial.paidUntil, true) })) + '</p>' +
       '<p class="hint">' + T('Take a payment holiday whenever you need one, as often as you need.') + '</p>' +
-      '<div class="btns"><button class="btn primary" data-act="support:takehol">' + T('Take a payment holiday') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div>';
+      '<div class="btns"><button class="btn main" data-act="support:takehol">' + T('Take a payment holiday') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div>';
     else if (ok.why === 'year') body = '<p class="sp-vow">' + T('Payment holidays are for churches that give one coffee a month.') + '</p>' +
       '<p>' + esc(T('Switch to one coffee a month, and you can skip a month, free, whenever you need. Your year stays paid until {date}; after that it’s one coffee a month.', { date: until })) + '</p>' +
-      '<div class="btns"><button class="btn primary" data-act="support:monthly">' + T('Switch to one coffee a month') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div>';
+      '<div class="btns"><button class="btn main" data-act="support:monthly">' + T('Switch to one coffee a month') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div>';
     else body = '<p class="sp-vow">' + esc(T('Your church is paid until {date}.', { date: until })) + '</p>' +
       '<p>' + T('When your next coffee is due, you can skip it here with a payment holiday – free, no questions asked.') + '</p>' +
-      '<div class="btns"><button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>';
+      '<div class="btns"><button class="btn main" data-act="hub:close">' + T('Close') + '</button></div>';
     H.modal(H.dialogHead(T('A payment holiday'), sub.plan === 'year' ? T('Ten coffees a year') : T('One coffee a month')) + '<div class="dlg-body sp-hol">' +
       '<div class="sp-hol-art" aria-hidden="true">' + cupArt(C.kind(myCup().kind).art, 72) + '<span class="sp-zz">z<span>z</span><span>z</span></span></div>' + body +
       (stt.state === 'late' ? '<p class="hint">' + T('Nothing is ever locked or deleted for being late.') + '</p>' : '') + '</div>', T('A payment holiday'));
@@ -1040,7 +1041,7 @@
         return '<button class="sp-gg" data-act="support:giftn" data-n="' + n + '">' + '<span class="sp-gc-cup" aria-hidden="true"></span><b>' + esc(TN1(n)) + '</b><small>' + esc(C.money(C.giftOf(n, c.price, cu), cu)) + '</small></button>';
       }).join('') + '</div>' +
       '<label class="field sp-other"><span>' + T('Or any amount') + '</span><span class="sp-money"><span>' + esc(C.currency(cu).sym.trim()) + '</span><input id="sp-giftamt" inputmode="decimal" autocomplete="off"></span></label>' +
-      '<div class="btns"><button class="btn primary" data-act="support:giftamt">' + T('Give this amount') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div></div>', T('Give a one-off gift'));
+      '<div class="btns"><button class="btn main" data-act="support:giftamt">' + T('Give this amount') + '</button><button class="btn" data-act="hub:close">' + T('Not now') + '</button></div></div>', T('Give a one-off gift'));
   }
   function TN1(n) { return n === 1 ? T('1 coffee') : T('{n} coffees', { n: n }); }
 

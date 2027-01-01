@@ -318,6 +318,12 @@ module.exports = async function (ctx) {
   await s.settle(); t = flat(await s.text());
   check(t.includes('2 people ask to join Friday group') && !!(await s.page.$('a[href="#/life/lgF"]')), 'Home: a line under To do – “2 people ask to join Friday group” – opens that group');
   check((await s.page.textContent('aside a[href="#/groups"] .badge').catch(() => '')).trim() === '2', '…and the Groups entry has a badge for requests waiting');
+  await s.go('groups'); await s.page.waitForSelector('.groups-tabs');
+  check((await s.page.textContent('.groups-tabs a[href="#/groups/all"] .badge').catch(() => '')).trim() === '2', '… the All groups tab shows the number waiting too');
+  await s.page.click('.groups-tabs a[href="#/groups/all"]'); await s.page.waitForTimeout(500);
+  const waiting = await s.page.evaluate(() => ({ at: location.hash, options: [...document.querySelectorAll('.groups-kind option')].map(x => x.value + ':' + x.textContent) }));
+  check(waiting.options.length ? waiting.options.some(o => o.startsWith('life:') && o.endsWith('(2)')) : waiting.at === '#/life', '… and in the box the number stands beside that kind of group (with one kind there is no box): ' + (waiting.options.join(', ') || waiting.at));
+  await s.go('home');
   await s.page.click('a[href="#/life/lgF"]'); await s.page.waitForSelector('.my-life[data-g="lgF"] .lf-ask'); await s.settle();
   t = flat(await s.page.textContent('.my-life[data-g="lgF"]'));
   check(t.includes('Megan Smith') && t.includes('Back again, with a note.') && t.includes('Sam Peters') && /\w{3} \d+ \w{3} \d{4}/.test(t) && !t.includes('Someone Else'), 'the group’s panel lists who is asking: name, note and date');

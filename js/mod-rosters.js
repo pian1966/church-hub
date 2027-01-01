@@ -1603,6 +1603,26 @@
    * arriving, the app's own saves) builds the grid afresh and at its top left corner, so the rosters module's after() marks it and
    * brings it into view again. Once the person has taken over, the view is theirs: only the mark is put back. */
   var mark = null, markTimer = null;
+  /* The roster stays where the person had it when it is drawn again (someone added or taken off, a change arriving): the grid scrolls by itself
+   * inside the page, and a new one starts at its top left corner. Across is kept only while the first service is the same one. The page is
+   * moved too, so that lines that come or go above the grid don't shift it, after a change made in a window over the grid (holdSteady) and
+   * whenever the grid fills the screen; otherwise what the person opens above the grid may push it down, as on any page. */
+  var kept = null, steadyTo = 0;
+  function holdSteady() { steadyTo = Date.now() + 2000; }   // also for the redraw once it is saved
+  function firstShown() { var th = document.querySelector('#ro-wrap thead th.svc-col'); return th ? th.dataset.s : ''; }
+  function keepPlace() {
+    var w = document.getElementById('ro-wrap'); kept = null;
+    if (!w || !/^#\/rosters$/.test(location.hash)) return;
+    var top = w.getBoundingClientRect().top;
+    kept = { down: w.scrollTop, across: w.scrollLeft, first: firstShown(), top: top <= 120 || Date.now() < steadyTo ? top : null };
+  }
+  function putBack() {
+    var k = kept, w = document.getElementById('ro-wrap'); kept = null; if (!k || !w) return;
+    w.scrollTop = k.down; if (k.first === firstShown()) w.scrollLeft = k.across;
+    if (k.top === null || (mark && !mark.hands)) return;   // showMark brings its place into view instead
+    var level = function () { if (w.isConnected) window.scrollBy(0, w.getBoundingClientRect().top - k.top); };
+    level(); requestAnimationFrame(level);   // again before it is shown: js/polish.js still folds buttons above the grid after this
+  }
   function showMark() {
     var el = mark && mark.find(); if (!el) return;
     el.classList.add('ro-found');
@@ -3427,8 +3447,8 @@
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(function () { S.awake(remindTick); }, 15 * 60000); },
-    beforeRender: function () { if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!/^#\/rosters\/setup/.test(location.hash)) state.dept = state.deptAt = ''; if (!onPage()) { state.others = false; state.week = null; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
-    after: function () { showMark(); },   // a redraw while something is still marked in the grid (showAt)
+    beforeRender: function () { keepPlace(); if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!/^#\/rosters\/setup/.test(location.hash)) state.dept = state.deptAt = ''; if (!onPage()) { state.others = false; state.week = null; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
+    after: function () { putBack(); showMark(); },   // a redraw while something is still marked in the grid (showAt)
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {
       if (manager()) { var g = nextGaps(); return g ? (g.n ? TN('{n} gap on {date}', '{n} gaps on {date}', g.n, { date: H.fmt(g.s.date) }) : T('All filled for {date}', { date: H.fmt(g.s.date) })) : T('No services planned'); }
@@ -3811,11 +3831,11 @@
         state.preview.assignments = state.preview.assignments.filter(function (x) { if (x.id !== el.dataset.id) return true; state.preview.dropped[dropKey(x)] = true; return false; });
         H.closeModal(); H.render();
       },
-      status: function (el) { var a = S.get('assignments', el.dataset.id); a.status = el.dataset.s; S.put('assignments', a, 'Roster status changed'); H.closeModal(); H.render(); },
+      status: function (el) { var a = S.get('assignments', el.dataset.id); a.status = el.dataset.s; S.put('assignments', a, 'Roster status changed'); H.closeModal(); holdSteady(); H.render(); },
       remove: function (el) {
         if (!H.confirmBtn(el, T('Tap again to remove'))) return;
         var a = S.get('assignments', el.dataset.id), r = untell(a);
-        S.remove('assignments', el.dataset.id, 'Removed from roster'); H.closeModal(); H.render();
+        S.remove('assignments', el.dataset.id, 'Removed from roster'); H.closeModal(); holdSteady(); H.render();
         if (a) H.toast(T('Taken off the roster') + untoldText(r, person(a.personId)));
       },
       change: function (el) { var a = S.get('assignments', el.dataset.id); if (a) assignDialog(a.serviceId, a.positionId, false, a.id); },
@@ -3872,7 +3892,7 @@
         tell([added], 'ask');
         if (old) { untold = untell(old); S.remove('assignments', old.id, 'Changed who serves on the roster'); }
         var tg = R.groupsOf(d, who, 'together').filter(function (g) { return g.strength === 'must'; })[0];
-        H.closeModal(); refill(); H.render();
+        H.closeModal(); refill(); holdSteady(); H.render();
         if (old) H.toast(T('Changed to {name} – waiting for their reply', { name: H.name(person(who)) }) + untoldText(untold, person(old.personId)));
         else H.toast(tg ? T('Added. {name} always serves with {names} – use “{button}” to place them too.', { button: fillWord(fillMonths(openMonth(inView()))), name: H.name(person(who)), names: tg.memberIds.filter(function (m) { return m !== who; }).map(function (m) { return H.name(person(m)); }).join(', ') }) : T('Added – waiting for their reply'));
       },

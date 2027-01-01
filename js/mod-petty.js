@@ -108,7 +108,7 @@
       (f.waiting.count ? '<p class="pc-small">' + T('Waiting for approval: {amount}', { amount: money(f.waiting.total) }) + '</p>' : '') +
       (seesAll() && f.owed.count ? '<p class="pc-small">' + T('To pay back: {amount}', { amount: money(f.owed.total) }) + '</p>' : '') +
       (f.slipToAdd && seesAll() ? '<p class="pc-small">' + TN('{n} slip still to come', '{n} slips still to come', f.slipToAdd) + '</p>' : '') +
-      '<div class="pc-tin-f">' + (mineTin ? '<button class="btn small primary" data-act="petty:spend" data-tin="' + esc(t.id) + '">' + T('Record a spend') + '</button>' : '') +
+      '<div class="pc-tin-f">' + (mineTin ? '<button class="btn small soft" data-act="petty:spend" data-tin="' + esc(t.id) + '">' + T('Record a spend') + '</button>' : '') +
       (boss() ? '<button class="btn small" data-act="petty:topup" data-tin="' + esc(t.id) + '">' + T('Top up') + '</button>' : '') + '</div></li>';
   }
 
@@ -117,17 +117,19 @@
     spend: 'M12 5v14M5 12h14', topup: 'M12 19V5M6 11l6-6 6 6', move: 'M4 8h15l-4-4M20 16H5l4 4', tins: 'M4 7h16v12H4zM4 11h16M10 15h4',
     gear: 'M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4'
   };
-  /** The page's actions as cards: only what this person may do. With no tins yet, the empty page offers Make a tin instead. */
-  function actions() {
-    var n = tins().length, out = [];
-    function add(act, icon, title, hint, main) {
-      out.push('<button type="button" class="pc-act' + (main ? ' main' : '') + '" data-act="petty:' + act + '">' + H.icon(icon, 24) + '<span><b>' + title + '</b><small>' + hint + '</small></span></button>');
-    }
-    if (usable().length) add('spend', ICONS.spend, T('Record a spend'), T('Take cash or claim back'), true);
-    if (boss() && n) add('topup', ICONS.topup, T('Top up a wallet'), T('Add cash to a wallet'));
-    if (boss() && n > 1) add('transfer', ICONS.move, T('Move cash'), T('From one wallet to another'));
-    if (boss() && n) add('tins', ICONS.tins, T('Manage wallets'), T('Names, floats and people'));
-    return out.length ? '<div class="pc-acts">' + out.join('') + '</div>' : '';
+  /** The heading's buttons (docs/DESIGN-SYSTEM.md): Record a spend is the main one, Top up the one beside it, the rest behind ☰ – each only
+   *  for who may. With no wallets yet, the empty page offers Make a wallet instead. */
+  function actions(approver) {
+    var n = tins().length, btns = '', more = [];
+    function b(cls, act, icon, label) { return '<button type="button" class="btn' + cls + '" data-act="petty:' + act + '">' + H.icon(icon, 18) + label + '</button>'; }
+    if (usable().length) btns += b(' main', 'spend', ICONS.spend, T('Record a spend'));
+    if (boss() && n) btns += b('', 'topup', ICONS.topup, T('Top up'));
+    if (approver) more.push('<a class="btn" href="#/petty/reports">' + T('Reports') + '</a>');
+    if (boss() && n > 1) more.push(b('', 'transfer', ICONS.move, T('Move cash')));
+    if (boss() && n) more.push(b('', 'tins', ICONS.tins, T('Manage wallets')));
+    if (admin() || senior()) more.push(b('', 'settings', ICONS.gear, T('Petty cash settings')));
+    if (more.length) btns += H.menu(T('More'), more, 'keep');
+    return btns ? '<div class="btns">' + btns + '</div>' : '';
   }
   function render(parts) {
     setTimeout(keepNames, 0);   // the names kept with the records (after drawing: it may write a few)
@@ -135,14 +137,13 @@
     if ((tab === 'waiting' || tab === 'month' || tab === 'summary' || tab === 'reports') && !approver) tab = '';
     if (tab === 'summary') return summaryPage(parts[1], parts[2]);
     var ts = tins(), mineList = mineToFinish();
-    var html = '<div class="page-head pc-head"><div><h1>' + T('Petty cash') + '</h1><p class="lead">' + T('Small spends from the church’s cash wallets – with a photo of every slip.') + '</p></div>' +
-      (admin() || senior() ? '<div class="pc-gear"><button type="button" class="icon-btn" data-act="petty:settings" aria-label="' + T('Petty cash settings') + '" title="' + T('Petty cash settings') + '">' + H.icon(ICONS.gear, 20) + '</button></div>' : '') + '</div>' + actions();
+    // Reports is behind ☰: a way back above its title, and no tabs
+    if (tab === 'reports') return reportsPage('<a class="crumb" href="#/petty">' + H.icon(H.ICON.back, 16) + T('Petty cash') + '</a><div class="page-head pc-head"><div><h1>' + T('Reports') + '</h1></div></div>');
+    var html = '<div class="page-head pc-head"><div><h1>' + T('Petty cash') + '</h1><p class="lead">' + T('Small spends from the church’s cash wallets – with a photo of every slip.') + '</p></div>' + actions(approver) + '</div>';
     html += '<nav class="seg"><a href="#/petty"' + (tab === '' ? ' class="on"' : '') + '>' + T('Wallets') + '</a>' +
-      (approver ? '<a href="#/petty/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (todo ? ' <span class="badge">' + todo + '</span>' : '') + '</a>' : '') +
+      (approver ? '<a href="#/petty/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting') + (todo ? ' <span class="badge">' + todo + '</span>' : '') + '</a>' : '') +
       '<a href="#/petty/spends"' + (tab === 'spends' ? ' class="on"' : '') + '>' + (approver ? T('All spends') : T('My spends')) + '</a>' +
-      (approver ? '<a href="#/petty/month"' + (tab === 'month' ? ' class="on"' : '') + '>' + T('Month end') + (monthTodo() ? ' <span class="badge">' + monthTodo() + '</span>' : '') + '</a>' : '') +
-      (approver ? '<a href="#/petty/reports"' + (tab === 'reports' ? ' class="on"' : '') + '>' + T('Reports') + '</a>' : '') + '</nav>';
-    if (tab === 'reports') return reportsPage(html);
+      (approver ? '<a href="#/petty/month"' + (tab === 'month' ? ' class="on"' : '') + '>' + T('Month end') + (monthTodo() ? ' <span class="badge">' + monthTodo() + '</span>' : '') + '</a>' : '') + '</nav>';
     if (tab === 'month') return html + monthTab();
     if (tab === 'waiting') {
       var wt = entries().filter(function (e) { return e.status === 'waiting'; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -156,7 +157,7 @@
     }
     if (!ts.length) {
       return html + '<div class="empty pc-empty"><p>' + (boss() ? T('There are no wallets yet. Make the first one, then top it up.') : T('There is no wallet for you yet. Ask the Keeper to set one up.')) + '</p>' +
-        (boss() ? '<button class="btn primary" data-act="petty:tinform">' + T('Make a wallet') + '</button>' : '') + '</div>';
+        (boss() ? '<button class="btn main" data-act="petty:tinform">' + T('Make a wallet') + '</button>' : '') + '</div>';
     }
     if (mineList.length) html += '<section class="pc-need"><h2>' + T('Waiting for you') + '</h2>' + list(mineList) + '</section>';
     if (approver) {
@@ -373,7 +374,7 @@
     var low = m.petty === 'low', x = low ? S.get('pettyTins', m.aboutId) : S.get('pettyEntries', m.aboutId);
     var w = !x ? null : !low ? noteText(m.petty, x) : typeof x.low === 'number' && (x.cash || 0) < x.low ? noteText('low', x)
       : { title: T('A petty cash wallet is low'), body: T('It has been topped up since.') };
-    var open = !low && x ? '<button class="btn small primary" data-act="petty:open" data-id="' + esc(x.id) + '">' + T('Open it') + '</button>' : '<a class="btn small" href="#/petty">' + T('Open Petty cash') + '</a>';
+    var open = !low && x ? '<button class="btn small soft" data-act="petty:open" data-id="' + esc(x.id) + '">' + T('Open it') + '</button>' : '<a class="btn small" href="#/petty">' + T('Open Petty cash') + '</a>';
     return { title: w ? w.title : m.title, body: w ? w.body : m.body, open: open };
   }
   if (typeof window !== 'undefined') window.PettyUI = { note: noteFor };
@@ -448,7 +449,7 @@
       return '<li class="pc-tin" style="--c:' + c + '"><div class="pc-tin-h"><b>' + esc(t.name) + '</b><span class="pc-kind">' + (t.kind === 'personal' ? T('Personal') : T('Shared')) + '</span></div>' +
         '<p class="pc-small pc-lock">' + (t.closedTo ? T('Closed up to {month}', { month: mname(t.closedTo) }) : T('Not closed yet')) + '</p>' +
         '<p class="pc-small">' + (last ? (open ? TN('{n} spend to finish first', '{n} spends to finish first', open) : T('{month} is ready to count.', { month: mname(last) })) : T('Nothing to close yet.')) + '</p>' +
-        '<div class="pc-tin-f">' + (keeper() && last ? '<button class="btn small primary" data-act="petty:monthend" data-tin="' + esc(t.id) + '">' + T('Count the cash…') + '</button>' : '') + '</div></li>';
+        '<div class="pc-tin-f">' + (keeper() && last ? '<button class="btn small soft" data-act="petty:monthend" data-tin="' + esc(t.id) + '">' + T('Count the cash…') + '</button>' : '') + '</div></li>';
     }).join('');
     var rows = ms.filter(function (m) { return !!S.get('pettyTins', m.tin); }).map(function (m) {
       var t = tinOf(m.tin), mine = mayConfirm(m);
@@ -526,11 +527,12 @@
     var t = S.get('pettyTins', tinId);
     if (!t || !/^\d{4}-\d{2}$/.test(m || '')) return '<div class="empty pc-empty"><p>' + T('This wallet no longer exists.') + '</p><a class="btn" href="#/petty/month">' + T('Month end') + '</a></div>';
     var sum = P.monthSummary(t, entries(), m), rec = monthOfTin(tinId, m), adj = adjustOf(tinId, m), conf = rec && mayConfirm(rec);
-    var print = '<button class="btn' + (conf ? '' : ' primary') + '" data-act="petty:print" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Print') + '</button>';
-    var down = '<button class="btn ghost" data-act="petty:csv" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Download as a spreadsheet') + '</button>';
-    var html = '<div class="page-head pc-head"><div><h1>' + esc(t.name) + ' · ' + esc(mname(m)) + '</h1><p class="lead">' + T('Month summary') + '</p></div><div class="btns">' +
-      H.menu(T('More'), conf ? [print, down] : [down]) + (conf ? '<button class="btn primary" data-act="petty:confirm" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Confirm the count…') + '</button>' : print) + '</div></div>';
-    html += '<p class="pc-back-link"><a href="#/petty/month">‹ ' + T('Month end') + '</a></p>';
+    var print = '<button class="btn' + (conf ? '' : ' main') + '" data-act="petty:print" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Print') + '</button>';
+    var down = '<button class="btn" data-act="petty:csv" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Download as a spreadsheet') + '</button>';
+    var html = '<a class="crumb" href="#/petty/month">' + H.icon(H.ICON.back, 16) + T('Month end') + '</a>' +
+      '<div class="page-head pc-head"><div><h1>' + esc(t.name) + ' · ' + esc(mname(m)) + '</h1><p class="lead">' + T('Month summary') + '</p></div><div class="btns">' +
+      (conf ? '<button class="btn main" data-act="petty:confirm" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Confirm the count…') + '</button>' : '') + print +
+      H.menu(T('More'), [down], 'keep') + '</div></div>';
     if (rec) {
       html += '<section class="pc-closed"><p class="pc-lockhead">' + T('This month is closed.') + '</p><dl class="pc-dl">' +
         line(T('Counted by'), esc(personName(rec.closedBy)) + ' · ' + esc(H.fmt(String(rec.closedAt || '').slice(0, 10), true))) +
@@ -663,8 +665,8 @@
     if (!r) return html + '<p class="pc-err" role="alert">' + T('Choose a first and a last date, in that order.') + '</p>';
     var head = '<div class="pc-rhead"><div><h2>' + esc(tinName()) + ' · ' + esc(T(WHICH_NAMES[rp.which])) + '</h2><p class="muted">' + esc(span(n.range.from, n.range.to)) + '</p></div>';
     if (!r.rows.length) return html + head + '</div><div class="empty pc-empty"><p>' + T('Nothing to report for this choice.') + '</p></div>';
-    html += head + '<div class="btns">' + H.menu(T('More'), ['<button class="btn ghost" data-act="petty:rcsv">' + T('Download as a spreadsheet') + '</button>']) +
-      '<button class="btn primary" data-act="petty:rprint">' + T('Print') + '</button></div></div>';
+    html += head + '<div class="btns"><button class="btn main" data-act="petty:rprint">' + T('Print') + '</button>' +
+      H.menu(T('More'), ['<button class="btn" data-act="petty:rcsv">' + T('Download as a spreadsheet') + '</button>'], 'keep') + '</div></div>';
     html += '<dl class="pc-figs">' + reportFigures(r).map(function (f) { return fig(f[0], f[1], f[3]); }).join('') + '</dl>';
     html += reportNotes(r).map(function (t) { return '<p class="pc-rnote">' + esc(t) + '</p>'; }).join('');
     html += '<div class="pc-two">' + totalsBox(T('Spent by category'), byCategory(r)) + totalsBox(T('Spent by person'), byPerson(r)) + '</div>';

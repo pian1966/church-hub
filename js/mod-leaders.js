@@ -110,7 +110,7 @@
     var bs = bodies(), edit = manager(), soon = told() ? endingSoon() : [];
     return (soon.length ? '<div class="note warn"><b>' + TN('{n} term of office ends soon', '{n} terms of office end soon', soon.length) + '</b><ul style="margin:6px 0 0;padding-left:18px">' + soon.map(function (x) { return '<li data-own-words>' + esc(endingLine(x)) + '</li>'; }).join('') + '</ul></div>' : '') +
       '<div class="page-head"><div><h1>' + T('Leadership') + '</h1><p class="lead">' + T('The church’s leadership groups – who serves on each, with their role, title and portfolios.') + '</p></div></div>' + certsCard() +
-      (edit ? '<section class="panel"><h2>' + T('Add a leadership group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="lb-new" maxlength="80" placeholder="' + esc(T('e.g. Church Council')) + '"></label><button class="btn primary" data-act="leaders:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' : '') +
+      (edit ? '<section class="panel"><h2>' + T('Add a leadership group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="lb-new" maxlength="80" placeholder="' + esc(T('e.g. Church Council')) + '"></label><button class="btn soft" data-act="leaders:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' : '') +
       (bs.length ? '<div class="grid2">' + bs.map(function (b) { return panel(b, edit); }).join('') + '</div>' : '<p class="empty">' + T('No leadership groups yet.') + '</p>');
   }
   function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
@@ -122,7 +122,7 @@
       (isNew ? '' : '<button type="button" data-autosave data-act="leaders:autoseat" data-g="' + esc(b.id) + '" data-id="' + esc(p.id) + '" tabindex="-1">' + T('Save') + '</button>') +
       (rest ? '<p class="note warn">' + esc(T('{name} served the most terms in a row allowed. Their break ends {date}.', { name: name, date: H.fmt(rest, true) })) + '</p>' : '') +
       '<label class="field">' + T('Roles') + '<input id="lb-role" maxlength="200" value="' + esc((s.roles || []).map(roleName).join(', ')) + '"><small>' + T('More than one? Separate with commas.') + '</small></label>' +
-      '<div class="btns lb-roles" style="margin:-4px 0 12px">' + L.ROLES.map(function (x) { return '<button type="button" class="btn small ghost" data-act="leaders:addrole" data-r="' + esc(T(x)) + '">+ ' + esc(T(x)) + '</button>'; }).join('') + '</div>' +
+      '<div class="btns lb-roles" style="margin:-4px 0 12px">' + L.ROLES.map(function (x) { return '<button type="button" class="btn small quiet" data-act="leaders:addrole" data-r="' + esc(T(x)) + '">+ ' + esc(T(x)) + '</button>'; }).join('') + '</div>' +
       '<label class="field">' + T('Type of Membership') + '<select id="lb-kind"><option value="elected"' + (s.kind !== 'coopted' && s.kind !== 'other' ? ' selected' : '') + '>' + T('Elected Member') + '</option><option value="coopted"' + (s.kind === 'coopted' ? ' selected' : '') + '>' + T('Co-opted Member') + '</option><option value="other"' + (s.kind === 'other' ? ' selected' : '') + '>' + T('Other') + '</option></select></label>' +
       '<label class="field req" id="lb-kind-other-wrap"' + (s.kind === 'other' ? '' : ' hidden') + '>' + T('Describe the membership type') + '<input id="lb-kind-other" maxlength="80" value="' + esc(s.kindOther || '') + '"' + (s.kind === 'other' ? ' required' : '') + '></label>' +
       '<label class="field">' + T('Title') + '<input id="lb-title" maxlength="80" value="' + esc(s.title) + '" placeholder="' + esc(T('e.g. Churchwarden')) + '"></label>' +
@@ -131,7 +131,7 @@
         (r.termYears ? '<small>' + T('Leave empty to end after {n} years.', { n: r.termYears }) + '</small>' : '') + '</label></div>' +
       '<div class="two"><label class="field">' + T('Which term of office') + '<input type="number" id="lb-term" min="1" max="20" value="' + esc(s.term || 1) + '"></label>' +
         '<label class="field">' + T('This term started') + '<input type="date" id="lb-termfrom" value="' + esc(s.termFrom || '') + '"><small>' + T('For a second or later term. Empty: the From date.') + '</small></label></div></div>' +
-      '<div class="dlg-foot">' + (isNew ? '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' : '') + '<button class="btn ' + (isNew ? '' : 'primary ') + 'save" data-act="leaders:saveseat" data-g="' + esc(b.id) + '" data-id="' + esc(p.id) + '"' + (isNew ? ' data-new="1"' : '') + '>' + T(isNew ? 'Save' : 'Done') + '</button></div>', name);
+      '<div class="dlg-foot">' + (isNew ? '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' : '') + '<button class="btn main" data-act="leaders:saveseat" data-g="' + esc(b.id) + '" data-id="' + esc(p.id) + '"' + (isNew ? ' data-new="1"' : '') + '>' + T(isNew ? 'Save' : 'Done') + '</button></div>', name);
     var kind = document.getElementById('lb-kind'), kindOther = document.getElementById('lb-kind-other'), kindOtherWrap = document.getElementById('lb-kind-other-wrap');
     kind.addEventListener('change', function () {
       kindOtherWrap.hidden = kind.value !== 'other';
@@ -180,7 +180,7 @@
           '<div class="two"><label class="field">' + T('Years in a term') + '<input type="number" id="lb-years" min="0" max="20" value="' + esc(L.terms(b).termYears) + '"></label>' +
           '<label class="field">' + T('Maximum consecutive terms of office permissible before a mandatory break') + '<input type="number" id="lb-max" min="0" max="20" value="' + esc(L.terms(b).maxTerms) + '"><small>' + T('Enter 0 for no limit.') + '</small></label>' +
           '<label class="field">' + T('Years of break after that') + '<input type="number" id="lb-break" min="0" max="20" value="' + esc(L.terms(b).breakYears) + '"></label></div></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="leaders:savegroup" data-id="' + esc(b.id) + '">' + T('Save') + '</button></div>', T('Edit'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="leaders:savegroup" data-id="' + esc(b.id) + '">' + T('Save') + '</button></div>', T('Edit'));
       },
       savegroup: function (el) {
         var b = S.get('leaderBodies', el.dataset.id), n = val('lb-name').slice(0, 80); if (!b || !manager()) return;
@@ -213,7 +213,7 @@
         H.modal(H.dialogHead(T('Their time on the group has ended'), name + ' · ' + b.name) + '<div class="dlg-body"><label class="field req">' + T('Ended on') + '<input type="date" id="lb-end" value="' + esc(((b.seats || {})[pid] || {}).to || H.today()) + '"></label>' +
           '<p class="hint">' + T('They stay on the group’s record under “Served before”, with their role and dates.') + '</p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="leaders:end" data-keep="0" data-g="' + esc(b.id) + '" data-id="' + esc(pid) + '">' + T('Added by mistake – remove') + '</button>' +
-          '<button class="btn save" data-act="leaders:end" data-keep="1" data-g="' + esc(b.id) + '" data-id="' + esc(pid) + '">' + T('Move to “Served before”') + '</button></div>', T('Their time on the group has ended'));
+          '<button class="btn main" data-act="leaders:end" data-keep="1" data-g="' + esc(b.id) + '" data-id="' + esc(pid) + '">' + T('Move to “Served before”') + '</button></div>', T('Their time on the group has ended'));
       },
       end: function (el) {
         var b = S.get('leaderBodies', el.dataset.g), pid = el.dataset.id; if (!b || !manager()) return;

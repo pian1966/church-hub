@@ -21,7 +21,7 @@
       (d ? '<span class="v-round-on">' + esc(H.fmt(d.on, true)) + '</span>' : '') + '</div>';
   }
   function roundPage() {
-    var r = roundOf(), mk = H.can('visits.list') ? '<button type="button" class="btn primary" data-act="visits:roundmake">' + P.ico('plus', 18) + esc(T('Make this month’s list')) + '</button>' : '';
+    var r = roundOf(), mk = H.can('visits.list') ? '<button type="button" class="btn soft" data-act="visits:roundmake">' + P.ico('plus', 18) + esc(T('Make this month’s list')) + '</button>' : '';
     if (!r) {
       return P.empty(T('No communion round for this month yet'), H.can('visits.list') ? T('The list is made from everyone at care level 4 and anyone who asked for communion, once they have agreed to be on the care list.') : T('The coordinator or a minister will make this month’s list. It will appear here.'), mk);
     }

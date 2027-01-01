@@ -295,9 +295,9 @@
     if (!manager()) return '<p class="empty">' + T('Only Administrators and Pastors can set up Care Groups.') + '</p>';
     var gs = groups(), inAny = {};
     gs.forEach(function (g) { (g.memberIds || []).forEach(function (m) { (inAny[m] = inAny[m] || []).push(g.name); }); });
-    return '<div class="page-head"><div><h1>' + T('Care Groups') + '</h1><p class="lead">' + T('Small groups that care for one another. A person can be in more than one group. Members see each other’s photo, phone, email, address and birthday – only if they agreed (consent “Care Group”). Carers can add and remove members of their own group.') + '</p></div></div>' +
+    return '<div class="page-head"><div><h1>' + T('Care Groups') + '</h1><p class="lead">' + T('Small groups that care for one another.') + '</p></div></div>' +
       (gs.length ? (review ? reviewPanel(gs) : '<div class="btns" style="margin:0 0 14px"><button class="btn" data-act="care:suggest">' + H.icon('M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', 16) + T('Suggest groups by where people live') + (function (n) { return n ? ' <span class="count" title="' + esc(T('Church Partners not in a Care Group')) + '">' + n + '</span>' : ''; })(waiting()) + '</button></div>') : '') +
-      '<section class="panel"><h2>' + T('Add a Care Group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="cg-new" placeholder="' + esc(T('e.g. Hilton Tuesday evening')) + '"></label><button class="btn primary" data-act="care:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' +
+      '<section class="panel"><h2>' + T('Add a Care Group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="cg-new" placeholder="' + esc(T('e.g. Hilton Tuesday evening')) + '"></label><button class="btn soft" data-act="care:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' +
       (gs.length ? searchBox() + '<div class="grid2">' + gs.map(function (g) {
         var ms = (g.memberIds || []).map(function (id) { return S.get('people', id) || { id: id, firstName: (g.names || {})[id] || T('Someone'), lastName: '' }; }).sort(function (a, b) {
           var la = Care.isLeader(g, a.id) ? 0 : 1, lb = Care.isLeader(g, b.id) ? 0 : 1; return la - lb || H.name(a).localeCompare(H.name(b)); });
@@ -313,7 +313,7 @@
           }), ms.map(function (p) { return H.name(p); }),
             '<div style="margin-top:10px">' + finder('g-' + g.id, adults(g.memberIds || []), 'care:add', { g: g.id }, function (p) { return inAny[p.id] ? T('Also in {groups}', { groups: inAny[p.id].join(', ') }) : ''; }, T('Add someone: type part of their name')) + '</div>') + '</section>';
       }).join('') + '</div>' : '<p class="empty">' + T('No Care Groups yet.') + '</p>') +
-      (gs.length ? '<p class="hint">' + T('Members’ cards update when their details or consent change.') + ' <button class="link" data-act="care:syncall">' + T('Update everyone’s cards now') + '</button></p>' : '');
+      (gs.length ? '<p class="hint">' + T('Members’ cards update when their details or consent change.') + '</p><p><button class="btn quiet small" data-act="care:syncall">' + T('Update everyone’s cards now') + '</button></p>' : '');
   }
 
   /** Roster coordinators and Children's ministry (Settings → Who can see what): every group, its carers and members –
@@ -321,7 +321,7 @@
   function viewOnly() {
     if (partnerView()) return partnerOnly();
     var gs = groups();
-    return '<div class="page-head"><div><h1>' + T('Care Groups') + '</h1><p class="lead">' + T('Who is in which Care Group, and who their carers are. Only Administrators and Pastors can change the groups.') + '</p></div></div>' +
+    return '<div class="page-head"><div><h1>' + T('Care Groups') + '</h1><p class="lead">' + T('Who is in which Care Group, and who their carers are.') + '</p></div></div>' +
       (gs.length ? searchBox() + '<div class="grid2">' + gs.map(function (g) {
         var ms = (g.memberIds || []).map(function (id) { return S.get('people', id) || { id: id, firstName: (g.names || {})[id] || T('Someone'), lastName: '', missing: true }; }).sort(function (a, b) {
           var la = Care.isLeader(g, a.id) ? 0 : 1, lb = Care.isLeader(g, b.id) ? 0 : 1; return la - lb || H.name(a).localeCompare(H.name(b)); });
@@ -384,7 +384,7 @@
       (r.clear.length || r.unclear.length ? '' : '<p class="empty">' + T('Every Church Partner is already in a Care Group.') + '</p>') +
       (r.clear.length ? '<h3>' + TN('{n} suggestion', '{n} suggestions', r.clear.length) + '</h3><div class="list">' + r.clear.map(function (x) { return reviewRow(x, gs, true); }).join('') + '</div>' : '') +
       (r.unclear.length ? '<h3 style="margin-top:18px">' + T('Not clear – choose a group yourself') + ' (' + r.unclear.length + ')</h3><p class="hint">' + T('★ marks the groups that are closest.') + '</p><div class="list">' + r.unclear.map(function (x) { return reviewRow(x, gs, false); }).join('') + '</div>' : '') +
-      '<div class="btns" style="margin-top:14px">' + (r.clear.length || r.unclear.length ? '<button class="btn primary" data-act="care:suggestsave">' + T('Put the ticked people in their groups') + '</button>' : '') + '<button class="btn" data-act="care:suggest">' + T('Suggest again') + '</button><button class="btn" data-act="care:suggestclose">' + T('Close') + '</button></div></section>';
+      '<div class="btns" style="margin-top:14px">' + (r.clear.length || r.unclear.length ? '<button class="btn soft" data-act="care:suggestsave">' + T('Put the ticked people in their groups') + '</button>' : '') + '<button class="btn" data-act="care:suggest">' + T('Suggest again') + '</button><button class="btn" data-act="care:suggestclose">' + T('Close') + '</button></div></section>';
   }
   if (typeof document !== 'undefined') document.addEventListener('change', function (ev) {   // choosing a group ticks the person
     var el = ev.target; if (!el.classList || !el.classList.contains('cgs-g')) return;
@@ -417,7 +417,7 @@
       rename: function (el) {
         var g = S.get('careGroups', el.dataset.id); if (!g) return;
         H.modal(H.dialogHead(T('Rename {name}', { name: g.name })) + '<div class="dlg-body"><label class="field req">' + T('Name') + '<input id="cg-name" value="' + esc(g.name) + '"></label>' +
-          '<label class="field">' + T('Areas it covers') + '<input id="cg-areas" value="' + esc([].concat(g.areas || []).join(', ')) + '" placeholder="' + esc(T('e.g. Hilton, Howick North, 3245')) + '"></label><p class="hint">' + T('Suburbs, towns or postal codes, separated by commas – used to suggest groups by where people live.') + '</p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="care:saverename" data-id="' + g.id + '">' + T('Save') + '</button></div>', T('Rename'));
+          '<label class="field">' + T('Areas it covers') + '<input id="cg-areas" value="' + esc([].concat(g.areas || []).join(', ')) + '" placeholder="' + esc(T('e.g. Hilton, Howick North, 3245')) + '"></label><p class="hint">' + T('Suburbs, towns or postal codes, separated by commas – used to suggest groups by where people live.') + '</p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="care:saverename" data-id="' + g.id + '">' + T('Save') + '</button></div>', T('Rename'));
       },
       saverename: function (el) {
         var g = JSON.parse(JSON.stringify(S.get('careGroups', el.dataset.id))), n = document.getElementById('cg-name').value.trim(); if (!n) return;
@@ -429,7 +429,7 @@
       copy: function (el) {
         var g = S.get('careGroups', el.dataset.id); if (!g) return;
         H.modal(H.dialogHead(T('Duplicate {name}', { name: g.name }), TN('{n} person will be in the new group too', '{n} people will be in the new group too', (g.memberIds || []).length)) + '<div class="dlg-body"><label class="field req">' + T('Name of the new group') + '<input id="cg-copy" value="' + esc(T('{name} (copy)', { name: g.name })) + '"></label><label class="check"><input type="checkbox" id="cg-copy-l" checked><span>' + T('Keep the same carers') + '</span></label><p id="cg-err" class="note bad" hidden></p></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="care:savecopy" data-id="' + g.id + '">' + T('Duplicate') + '</button></div>', T('Duplicate'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="care:savecopy" data-id="' + g.id + '">' + T('Duplicate') + '</button></div>', T('Duplicate'));
         var i = document.getElementById('cg-copy'); if (i) { i.focus(); i.select(); }
       },
       savecopy: function (el) {

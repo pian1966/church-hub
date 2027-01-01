@@ -4,6 +4,8 @@
 module.exports = async function (ctx) {
   // Care Groups, Midweek Groups and Leadership sit under one Groups entry in the menu, as its tabs
   const inGroups = async (x, id) => !!(await x.page.$('nav a[href="#/groups"]')) && await x.page.evaluate(i => Hub.groupMods().some(m => m.id === i), id);
+  // A group's own actions: icon buttons on the card, or behind ⋯ when there are four (an Administrator's or Pastor's)
+  const tool = async (x, act, id) => { const b = '[data-act="' + act + '"][data-id="' + id + '"]'; if (!(await x.page.isVisible(b))) await x.page.click('details.row-menu:has(' + b + ') > summary'); await x.page.click(b); };
   const { check, finish, seedDocs, session } = ctx;
   let docs, s, t;
   console.log('Life groups (Administrator):');
@@ -35,7 +37,7 @@ module.exports = async function (ctx) {
   await s.page.click('.cg-pick[data-id="p15"]'); await s.settle(); docs = await s.docsNow();
   check(['p14', 'p15', 'p16'].every(x => docs[key].memberIds.includes(x)), '…so a whole household is added one after another');
   // When and where it meets; a co-leader and a host
-  await s.page.click('[data-act="life:details"][data-id="' + gid + '"]'); await s.page.waitForSelector('#lgd-day');
+  await tool(s, 'life:details', gid); await s.page.waitForSelector('#lgd-day');
   await s.page.selectOption('#lgd-day', '2'); await s.page.fill('#lgd-time', '19:00'); await s.page.selectOption('#lgd-freq', 'weekly');
   await s.settle(); docs = await s.docsNow();
   check(docs[key].when && docs[key].when.day === 2 && docs[key].when.freq === 'weekly', 'When and where saves as you go: the day and how often are kept before anyone presses Done');
@@ -45,7 +47,7 @@ module.exports = async function (ctx) {
   check(docs[key].when.day === 2 && docs[key].when.time === '19:00' && docs[key].when.freq === 'weekly' && docs[key].venue.place === 'Church hall' && docs[key].roles.p15 === 'host', 'When and where: Tuesdays at 19:00, every week, in the church hall; Clare is the host');
   t = await s.page.textContent('.lg-panel[data-g="' + gid + '"]');
   check(/Tuesday · 19:00 · Every week/.test(t) && /Church hall: 1 Main Road, Howick/.test(t) && !!(await s.page.$('.lg-panel[data-g="' + gid + '"] .lg-meets a[href*="google"]')), 'the group shows when and where it meets, with a map link');
-  await s.page.click('[data-act="life:details"][data-id="' + gid + '"]'); await s.page.waitForSelector('#lgd-day');
+  await tool(s, 'life:details', gid); await s.page.waitForSelector('#lgd-day');
   await s.page.check('input[name="lgd-where"][value="host"]'); await s.page.check('.lgd-co[value="p16"]');
   await s.page.click('[data-act="life:savedetails"]'); await s.settle(); docs = await s.docsNow();
   t = await s.page.textContent('.lg-panel[data-g="' + gid + '"]');
@@ -64,7 +66,16 @@ module.exports = async function (ctx) {
   const sum = await s.page.textContent('.lg-panel[data-g="' + gid + '"] details.cg-fold > summary');
   check(/1 leader\s*·\s*Tim Jacobs/.test(sum) && (await s.page.$$('.lg-panel[data-g="' + gid + '"] details.cg-fold')).length === 2, 'the group folds like a care group: its leaders’ names show, the other members in a second fold');
   check(!(await s.page.$('aside a[href="#/life"]')) && !(await s.page.$('aside a[href="#/care"]')) && !!(await s.page.$('aside a[href="#/groups"]')), 'the menu has one Groups entry instead of one for each kind of group');
-  check(await s.page.$$eval('.groups-tabs a', a => a.map(x => x.getAttribute('href')).join()) === '#/groups,#/care,#/life,#/staffgroup,#/leaders' && !!(await s.page.$('aside a.on[href="#/groups"]')), 'Groups tabs appear in order: My Groups, Care Groups, Midweek Groups, Staff Group, Leadership');
+  const groupTabs = () => s.page.evaluate(() => ({ tabs: [...document.querySelectorAll('.groups-tabs a')].map(x => x.getAttribute('href')).join(), on: (document.querySelector('.groups-tabs a.on') || { getAttribute: () => '' }).getAttribute('href'),
+    box: [...document.querySelectorAll('.groups-kind option')].map(x => x.value).join(), chosen: (document.querySelector('.groups-kind') || {}).value || '', menu: !!document.querySelector('aside a.on[href="#/groups"]'), at: location.hash }));
+  let g = await groupTabs();
+  check(g.tabs === '#/groups,#/groups/all' && g.on === '#/groups/all' && g.box === 'care,life,staffgroup,leaders' && g.chosen === 'life' && g.menu, 'two tabs, My groups and All groups; on a kind of group a box under them chooses among Care Groups, Midweek Groups, Staff Group and Leadership (' + JSON.stringify(g) + ')');
+  await s.page.selectOption('.groups-kind', 'leaders'); await s.page.waitForSelector('#lb-new'); g = await groupTabs();
+  check(g.at === '#/leaders' && g.on === '#/groups/all' && g.chosen === 'leaders', 'choosing a kind goes to its own address');
+  await s.go('groups'); await s.page.click('.groups-tabs a[href="#/groups/all"]'); await s.page.waitForSelector('.groups-kind'); g = await groupTabs();
+  check(g.at === '#/care' && g.on === '#/groups/all' && g.chosen === 'care', 'All groups opens the first kind of group they may open');
+  await s.page.goBack(); await s.page.waitForTimeout(400); g = await groupTabs();
+  check(g.at === '#/groups' && g.on === '#/groups' && g.box === '', '… Back returns to My groups, which has no box');
   await s.go('groups'); t = await s.text();
   check(!!(await s.page.$('.groups-tabs a.on[href="#/groups"]')) && t.includes('My groups'), 'Groups opens on My groups');
   await s.go('care'); t = await s.text();
@@ -90,7 +101,7 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', seed); await s.go('life'); await s.page.waitForTimeout(400);
   t = await s.text();
   check(t.includes('Midweek') && t.includes('Clare') && !t.includes('Hilton'), 'a leader sees their life group (not their care group) on the Life groups page');
-  await s.page.click('[data-act="life:rename"][data-id="lg1"]'); await s.page.fill('#lg-name', 'Thursday Bible study'); await s.page.click('[data-act="life:saverename"]'); await s.settle();
+  await tool(s, 'life:rename', 'lg1'); await s.page.fill('#lg-name', 'Thursday Bible study'); await s.page.click('[data-act="life:saverename"]'); await s.settle();
   docs = await s.docsNow();
   check(docs['careGroups/lg1'].name === 'Thursday Bible study' && docs['careGroups/lg1'].type === 'life', 'the leader names their own group');
   await s.go('me'); await s.page.waitForTimeout(300); t = await s.text();
@@ -268,7 +279,7 @@ module.exports = async function (ctx) {
   check(/At a home(?! in)/.test(tCard) && !/At a home in/.test(tCard), '…and just “At a home” when the town is empty');
   check(!(await s.page.$('.lf-card[data-g="lgN"] .lg-meets svg')) && !/At a home/.test(nCard), 'a group with no place yet shows no “where” line');
   check(/You’re in this group/.test(nCard) && !(await s.page.$('.lf-card[data-g="lgN"] [data-act="life:askjoin"]')), 'a group they are in has the tag “You’re in this group” and no button');
-  check(!!(await s.page.$('.lf-card[data-g="lgF"] [data-act="life:askjoin"].primary')) && (await s.page.$$('.lf-card [data-act="life:askjoin"]')).length === 3, 'Ask to join is the one main button on each other card');
+  check(!!(await s.page.$('.lf-card[data-g="lgF"] [data-act="life:askjoin"].soft')) && (await s.page.$$('.lf-card [data-act="life:askjoin"]')).length === 3, 'Ask to join is the one card button on each other card');
   await s.page.click('.lf-card[data-g="lgF"] [data-act="life:askjoin"]'); await s.page.waitForSelector('#aj-note');
   t = flat(await s.page.textContent('#modal'));
   check(t.includes('Friday group') && (await s.page.getAttribute('#aj-note', 'maxlength')) === '300' && !!(await s.page.$('#modal [data-act="life:asksend"]')) && !!(await s.page.$('#modal [data-act="hub:close"]')), 'Ask to join opens a small window: the group’s name, a note (300 characters), Send and Cancel');
@@ -307,10 +318,16 @@ module.exports = async function (ctx) {
   await s.settle(); t = flat(await s.text());
   check(t.includes('2 people ask to join Friday group') && !!(await s.page.$('a[href="#/life/lgF"]')), 'Home: a line under To do – “2 people ask to join Friday group” – opens that group');
   check((await s.page.textContent('aside a[href="#/groups"] .badge').catch(() => '')).trim() === '2', '…and the Groups entry has a badge for requests waiting');
+  await s.go('groups'); await s.page.waitForSelector('.groups-tabs');
+  check((await s.page.textContent('.groups-tabs a[href="#/groups/all"] .badge').catch(() => '')).trim() === '2', '… the All groups tab shows the number waiting too');
+  await s.page.click('.groups-tabs a[href="#/groups/all"]'); await s.page.waitForTimeout(500);
+  const waiting = await s.page.evaluate(() => ({ at: location.hash, options: [...document.querySelectorAll('.groups-kind option')].map(x => x.value + ':' + x.textContent) }));
+  check(waiting.options.length ? waiting.options.some(o => o.startsWith('life:') && o.endsWith('(2)')) : waiting.at === '#/life', '… and in the box the number stands beside that kind of group (with one kind there is no box): ' + (waiting.options.join(', ') || waiting.at));
+  await s.go('home');
   await s.page.click('a[href="#/life/lgF"]'); await s.page.waitForSelector('.my-life[data-g="lgF"] .lf-ask'); await s.settle();
   t = flat(await s.page.textContent('.my-life[data-g="lgF"]'));
   check(t.includes('Megan Smith') && t.includes('Back again, with a note.') && t.includes('Sam Peters') && /\w{3} \d+ \w{3} \d{4}/.test(t) && !t.includes('Someone Else'), 'the group’s panel lists who is asking: name, note and date');
-  check(await s.page.$$eval('.my-life[data-g="lgF"] [data-act="life:askadd"].primary', b => b.length) === 2 && /In Find a group/.test(t), '…with Add to the group (the main button) and Not now…, and a tag “In Find a group”');
+  check(await s.page.$$eval('.my-life[data-g="lgF"] [data-act="life:askadd"].soft', b => b.length) === 2 && /In Find a group/.test(t), '…with Add to the group (the card’s button) and Not now…, and a tag “In Find a group”');
   await s.page.click('.lf-ask[data-id="lgF_p17"] [data-act="life:askadd"]'); await s.settle(); docs = await s.docsNow();
   check(docs['careGroups/lgF'].memberIds.includes('p17') && docs['careGroups/lgF'].names.p17 === 'Megan Smith' && docs['lifeAsks/lgF_p17'].status === 'added', 'Add to the group puts one person in the group and marks the request');
   await s.page.click('.lf-ask[data-id="lgF_p19"] [data-act="life:asknotnow"]'); await s.page.waitForSelector('#nn-reply');
@@ -372,14 +389,14 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(sw))); await s.go('life'); await s.page.waitForTimeout(300);
   t = flat(await s.page.textContent('.my-life[data-g="lgS"]'));
   check(!!(await s.page.$('.my-life[data-g="lgS"] input[data-act="life:listed"]')) && !(await s.page.isChecked('.my-life[data-g="lgS"] input[data-act="life:listed"]')) && t.includes('Open to new people (show in Find a group)') && t.includes('A home’s address is never shown, only the town.') && t.includes('The list updates the next time the church office opens Church & Trellis.'), 'a leader’s group page has the tick Open to new people (show in Find a group) at the top, off until ticked, with what it shows');
-  await s.page.click('[data-act="life:details"][data-id="lgS"]'); await s.page.waitForSelector('#lgd-body');
+  await tool(s, 'life:details', 'lgS'); await s.page.waitForSelector('#lgd-body');
   check(!(await s.page.$('#lgd-listed')) && !flat(await s.page.textContent('#modal')).includes('Show in Find a group'), 'the “when and where” window no longer holds the switch');
   await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(150);
   check(!(await s.page.$('.my-life[data-g="lgS"] .hint')) || !flat(await s.page.textContent('.my-life[data-g="lgS"]')).includes('This address is shown to everyone'), 'no warning about the address while the tick is off');
   await s.page.click('.my-life[data-g="lgS"] input[data-act="life:listed"]'); await s.settle(); docs = await s.docsNow();
   check(docs['careGroups/lgS'].listed === true, 'turning a group on is 1 tap from the group’s page, saved at once');
   check(flat(await s.page.textContent('.my-life[data-g="lgS"]')).includes('This address is shown to everyone who signs in. For a home, choose At the host’s home.'), 'a place with an address and the tick on: “This address is shown to everyone who signs in…”');
-  await s.page.click('[data-act="life:details"][data-id="lgS"]'); await s.page.waitForSelector('#lgd-body');
+  await tool(s, 'life:details', 'lgS'); await s.page.waitForSelector('#lgd-body');
   check(await s.page.isVisible('#lgd-warn'), '…and the same line shows in the “when and where” window while the group is on');
   await s.page.check('input[name="lgd-where"][value="host"]'); await s.page.waitForTimeout(100);
   check(await s.page.isHidden('#lgd-warn'), '…the warning goes when the group meets at the host’s home');

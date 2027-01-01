@@ -3,6 +3,9 @@
 A care group is a group of Church Partners looked after by one or more **carers**. Each member has a card the group
 can see. The church can switch care groups off in Settings → Apps.
 
+The page is under **Groups**: choose **All groups**, then **Care Groups** in the box under the two tabs. Your own group
+is also under **My groups**.
+
 ## Which care group am I in?
 For: Members
 Also asked: Who is my carer? My care group.

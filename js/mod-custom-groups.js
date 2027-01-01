@@ -27,10 +27,10 @@
   }
   function card(group) {
     var mine = (group.memberIds || []).indexOf(personId()) >= 0;
-    return '<section class="panel custom-group"><div class="row"><span class="grow"><h3>' + esc(group.name) + '</h3>' +
+    return '<section class="panel custom-group"><div class="row" style="align-items:flex-start"><span class="grow"><h3>' + esc(group.name) + '</h3>' +
+      (mine ? '<span class="tag ok">' + T('You are in this group') + '</span>' : '') +
       (group.description ? '<p class="hint">' + esc(group.description) + '</p>' : '') +
       '<small class="muted">' + T(group.visibility === 'church' ? 'Everyone who signs in can see this group.' : 'Only this group’s members can see it.') + '</small></span>' +
-      (mine ? '<span class="tag ok">' + T('You are in this group') + '</span>' : '') +
       (admin() ? '<button class="icon-btn ghost" data-act="customgroups:edit" data-id="' + esc(group.id) + '" aria-label="' + esc(T('Edit {name}', { name: group.name })) + '">' + H.icon('M4 20h4L20 8l-4-4L4 16zM14 6l4 4', 16) + '</button>' +
         '<button class="icon-btn ghost" data-act="customgroups:delete" data-id="' + esc(group.id) + '" aria-label="' + esc(T('Delete {name}', { name: group.name })) + '">' + H.icon(H.ICON.trash, 16) + '</button>' : '') + '</div>' +
       '<small class="muted">' + TN('{n} person', '{n} people', (group.memberIds || []).length) + '</small>' +
@@ -45,7 +45,7 @@
     // One heading, with its button beside it (not a second card repeating the title)
     return '<div class="row" style="margin:22px 0 10px;align-items:flex-end;flex-wrap:wrap"><div class="grow"><h2 style="margin:0">' + T('Church groups') + '</h2>' +
       (admin() ? '<p class="hint" style="margin:4px 0 0">' + T('Create groups for ministries, committees and other church teams.') + '</p>' : '') + '</div>' +
-      (admin() ? '<button class="btn primary" data-act="customgroups:create">' + H.icon(H.ICON.plus, 16) + T('Create a group') + '</button>' : '') + '</div>' +
+      (admin() ? '<button class="btn soft" data-act="customgroups:create">' + H.icon(H.ICON.plus, 16) + T('Create a group') + '</button>' : '') + '</div>' +
       (html ? '<div class="grid2">' + html + '</div>' : '');
   }
   function readDraft() {
@@ -68,7 +68,7 @@
       '<label class="field">' + T('Who can see it') + '<select id="cg-visibility"><option value="members"' + (draft.visibility === 'members' ? ' selected' : '') + '>' + T('Only this group’s members') + '</option><option value="church"' + (draft.visibility === 'church' ? ' selected' : '') + '>' + T('Everyone who signs in') + '</option></select></label>' +
       '<h3>' + T('Members') + '</h3><div class="list">' + (selected || '<p class="empty">' + T('No one yet.') + '</p>') + '</div>' + finder +
       '<p id="cg-error" class="note bad" role="alert" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="customgroups:save" data-id="' + esc(draft.id) + '">' + T('Save') + '</button></div>', T('Group settings'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="customgroups:save" data-id="' + esc(draft.id) + '">' + T('Save') + '</button></div>', T('Group settings'));
   }
   /** Staff group name and description. quiet = saving as you go: the window stays open. */
   function saveStaff(quiet) {
@@ -86,7 +86,7 @@
     H.modal(H.dialogHead(T('Staff group settings'), T('Changes are saved as you go.')) + '<div class="dlg-body" data-autoscope><button type="button" data-autosave data-act="customgroups:autostaff" tabindex="-1">' + T('Save') + '</button><p class="hint">' + T('Membership stays in sync with people marked as staff in People.') + '</p>' +
       '<label class="field req">' + T('Name') + '<input id="cg-staff-name" maxlength="80" value="' + esc(st.name) + '"></label>' +
       '<label class="field">' + T('Description') + '<textarea id="cg-staff-description" rows="2" maxlength="500">' + esc(st.description) + '</textarea></label></div>' +
-      '<div class="dlg-foot"><button class="btn primary save" data-act="customgroups:savestaff">' + T('Done') + '</button></div>', T('Staff group settings'));
+      '<div class="dlg-foot"><button class="btn main" data-act="customgroups:savestaff">' + T('Done') + '</button></div>', T('Staff group settings'));
   }
   H.register({
     id: 'customgroups', name: 'Church groups', show: function () { return false; }, render: function () { return ''; },

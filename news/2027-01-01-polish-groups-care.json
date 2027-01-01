@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["everyone"],
+  "app": "groups",
+  "btn": ["My groups", "All groups"],
+  "text": {
+    "en": "Groups now has two tabs, <b>My groups</b> and <b>All groups</b>, with a box to choose which kind of group you want.",
+    "af": "Groepe het nou twee oortjies, <b>My groepe</b> en <b>Alle groepe</b>, met ’n blokkie om te kies watter soort groep jy wil sien.",
+    "zu": "Amaqembu manje anamathebhu amabili, <b>Amaqembu ami</b> kanye nelithi <b>Wonke amaqembu</b>, nebhokisi lokukhetha uhlobo lweqembu olufunayo.",
+    "xh": "Amaqela ngoku aneethebhu ezimbini, <b>Amaqela am</b> nethi <b>Onke amaqela</b>, kunye nebhokisi yokukhetha uhlobo lweqela olufunayo.",
+    "st": "Dihlopha jwale di na le dithebe tse pedi, <b>Dihlopha tsa ka</b> le <b>Dihlopha tsohle</b>, mme ho na le lebokoso la ho kgetha mofuta wa sehlopha seo o se batlang."
+  }
+}

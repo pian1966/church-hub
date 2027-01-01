@@ -37,6 +37,12 @@ module.exports = async function (ctx) {
   await s.go('me'); check(!!(await s.page.$('.pins .pin-strip')), '…and so does Me');
   await s.go('market'); t = await s.text();
   check(/Pine bookshelf/.test(t) && /R450/.test(t) && /Free/.test(t) && !/Electric kettle/.test(t), 'the Marketplace shows live listings with their prices, not one waiting');
+  const order = () => s.page.$$eval('main .page-head .btns :is(button, summary)', b => b.map(x => x.getAttribute('data-act') || x.tagName.toLowerCase()).join());
+  check(await order() === 'market:list,market:rules' && !(await s.page.$('main nav.seg')), 'List something is written first, the rules stay one plain button, and with nothing of his own there are no tabs');
+  await s.page.selectOption('#mk-kind', 'free');
+  check(await s.page.$$eval('.mk-card', n => n.length) > 0 && !/Pine bookshelf/.test(await s.text()) && await s.page.inputValue('#mk-kind') === 'free', 'one box chooses what kind is shown');
+  await s.page.selectOption('#mk-kind', '');
+  check(/Pine bookshelf/.test(await s.text()), '…and Everything brings the rest back');
   await s.page.click('[data-act="market:list"]'); await s.page.waitForSelector('#mk-title');
   await s.page.fill('#mk-title', 'Lawnmower'); await s.page.fill('#mk-price', '600'); await s.page.click('[data-act="market:save"]'); await s.page.waitForTimeout(200);
   check(/accept the Marketplace rules/.test(await s.page.textContent('#mk-err')), 'the Marketplace rules must be accepted first');
@@ -97,7 +103,7 @@ module.exports = async function (ctx) {
   check(!/I need a plumber/.test(t) && /Lost: a blue umbrella/.test(t) && /My notices/.test(t), 'the Board tab no longer shows his ended notice; My notices is there');
   await s.go('board/mine');
   check(await s.page.$$eval('.note .cm-ribbon', n => n.map(x => x.textContent).join()) === 'Ended,Ended,Ended', '…it is under My notices, labelled “Ended”');
-  const fits = () => s.page.evaluate(() => ({ wide: document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('#modal *')).every(e => e.getBoundingClientRect().right <= 391), small: Array.from(document.querySelectorAll('#modal .dlg-foot .btn')).filter(b => b.getBoundingClientRect().height < 44).length, main: (document.querySelector('#modal .dlg-foot .btn.primary') || {}).textContent, line: (document.querySelector('#modal .cm-ended') || {}).textContent || '' }));
+  const fits = () => s.page.evaluate(() => ({ wide: document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('#modal *')).every(e => e.getBoundingClientRect().right <= 391), small: Array.from(document.querySelectorAll('#modal .dlg-foot .btn')).filter(b => b.getBoundingClientRect().height < 44).length, main: (document.querySelector('#modal .dlg-foot .btn.main') || {}).textContent, line: (document.querySelector('#modal .cm-ended') || {}).textContent || '' }));
   await s.page.click('.note-in[data-id="bn1"]'); await s.page.waitForSelector('[data-act="board:again"]');
   let f = await fits();
   check(f.wide && !f.small && f.main === 'Put it up again' && /^It ended on .+\. It will be deleted on .+\.$/.test(f.line) && !!(await s.page.$('#modal .cm-ribbon')) && !!(await s.page.$('[data-act="board:edit"]')) && !!(await s.page.$('[data-act="board:remove"]')) && !(await s.page.$('[data-act="board:renew"]')), 'opened at 390 px: the label, when it ended and is deleted, Put it up again, Change and Take it down');
@@ -170,7 +176,7 @@ module.exports = async function (ctx) {
 
   // Linda (Administrator) chooses the keepers; an attendee never sees either part
   s = await session('linda.pillay@example.com', seed);
-  await s.go('board'); await s.page.click('[data-act="board:keepers"]'); await s.page.waitForSelector('#cm-keeper-list');
+  await s.go('board'); await s.page.click('.page-head details.menu summary'); await s.page.click('[data-act="board:keepers"]'); await s.page.waitForSelector('#cm-keeper-list');
   check(await s.page.$$eval('#cm-keeper-list .item', n => n.length) >= 3, 'Keepers… lists the first keepers (Administrators and Pastors)');
   await s.page.fill('.cg-q[data-for="cm-keepers"]', 'Megan'); await s.page.waitForSelector('[data-act="board:keeperin"]'); await s.page.click('[data-act="board:keeperin"]'); await s.settle();
   docs = await s.docsNow(); check((docs['settings/church'].keepers || {}).board.includes('p17'), 'adding a keeper saves the church’s own list');

@@ -42,7 +42,7 @@
   function emptyBoard() {
     return '<div class="cork cork-empty"><div class="note k-notice lonely" style="--tilt:-2deg;--c:' + colour('notice') + '"><span class="pin" style="--pin:#D9480F" aria-hidden="true"></span>' +
       '<b class="note-t">' + T('The board is empty.') + '</b><span class="note-b">' + (H.can('board.post') ? T('Be the first to pin a notice!') : T('Notices from the church family will appear here.')) + '</span>' +
-      (H.can('board.post') ? '<button class="btn primary small" data-act="board:pin">' + T('Pin a notice') + '</button>' : '') + '</div></div>';
+      (H.can('board.post') ? '<button class="btn soft small" data-act="board:pin">' + T('Pin a notice') + '</button>' : '') + '</div></div>';
   }
 
   /* ---------- the page ---------- */
@@ -53,9 +53,9 @@
     var mine = C.own(items(), me, t), waitingN = keeper ? C.waiting(items()).length + C.reported(items(), t).length : 0;
     if (tab === 'waiting' && !keeper) tab = '';
     if (tab === 'mine' && !mine.length) tab = '';
-    var more = U.manager() ? H.menu(T('More'), ['<button class="btn ghost" data-act="board:keepers">' + T('Keepers…') + '</button>', '<button class="btn ghost" data-act="board:notetext">' + T('The note on the board…') + '</button>']) : '';
+    var more = U.manager() ? H.menu(T('More'), ['<button class="btn ghost" data-act="board:keepers">' + T('Keepers…') + '</button>', '<button class="btn ghost" data-act="board:notetext">' + T('The note on the board…') + '</button>'], 'keep') : '';
     var html = '<div class="page-head"><div><h1>' + T('Community board') + '</h1><p class="lead">' + (H.can('board.post') ? T('Ask for help, offer it, or say thank you. A keeper checks each notice first.') : T('Notices from the church family. A keeper checks each one first.')) + '</p></div>' +
-      '<div class="btns">' + more + (H.can('board.post') ? '<button class="btn primary" data-act="board:pin">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('Pin a notice') + '</button>' : '') + '</div></div>';
+      '<div class="btns">' + (H.can('board.post') ? '<button class="btn main" data-act="board:pin">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('Pin a notice') + '</button>' : '') + more + '</div></div>';
     if (mine.length || keeper) html += '<nav class="seg cm-seg"><a href="#/board"' + (tab === '' ? ' class="on"' : '') + '>' + T('Board') + '</a>' +
       (mine.length ? '<a href="#/board/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My notices') + '</a>' : '') +
       (keeper ? '<a href="#/board/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (waitingN ? ' <span class="badge">' + waitingN + '</span>' : '') + '</a>' : '') + '</nav>';
@@ -102,7 +102,7 @@
       '<label class="field">' + T('Take it down after') + '<input id="bd-until" type="date" min="' + H.today() + '" max="' + iso(C.endOfDays(now())) + '" value="' + (C.chosen(x) && +x.endsAt > now() ? iso(+x.endsAt) : '') + '"><small>' + T('For an event, choose its day. Leave it empty and the notice stays up for 30 days.') + '</small></label></div>' +
       '<ul class="cork bd-preview" aria-hidden="true">' + note({ id: 'preview', kind: k, title: x ? x.title : T('Your notice'), body: x ? x.body : '', name: Community.firstName(U.me()), status: 'live', createdAt: S.now() }) + '</ul></div>' +
       '<p class="cm-err" id="bd-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="board:save"' + (x ? ' data-id="' + esc(x.id) + '"' : '') + '>' + (x ? T('Send to a keeper') : T('Pin it')) + '</button></div>', T('Pin a notice'), true);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="board:save"' + (x ? ' data-id="' + esc(x.id) + '"' : '') + '>' + (x ? T('Send to a keeper') : T('Pin it')) + '</button></div>', T('Pin a notice'), true);
     var upd = function () {
       var pv = document.querySelector('.bd-preview .note'); if (!pv) return;
       var t = document.getElementById('bd-title').value.trim(), b = document.getElementById('bd-body').value.trim();
@@ -151,7 +151,7 @@
     var st = S.settings() || {};
     H.modal(H.dialogHead(T('The note on the board'), T('Shown at the foot of the board, in your own words.')) + '<div class="dlg-body">' +
       '<label class="field">' + T('The note') + '<textarea id="bd-note" rows="4" maxlength="400">' + esc(st.boardNote || T(DEFAULT_NOTE)) + '</textarea></label></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="board:notesave">' + T('Save') + '</button></div>', T('The note on the board'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="board:notesave">' + T('Save') + '</button></div>', T('The note on the board'));
   }
 
   var acts = Object.assign(U.actions(PART), {

@@ -7,7 +7,8 @@ an earlier version of a person's record with **Version history** – much like G
 For: Everyone who changes records (Administrators, Pastors, Roster coordinators)
 Also asked: Undo. I made a mistake. I changed the wrong person. I deleted something by accident. Take it back. Go back.
 
-- Straight after you save, add or delete something, a small bar appears at the bottom of the screen with an **Undo** button.
+- Straight after you save, add or delete something, a small bar appears at the bottom of the screen with an **Undo** button. While a window is
+  open the bar waits, and shows again when you close the window.
 - Tap **Undo** to put it back as it was. Tap it again to take back the change before that.
 - Undo remembers your last 20 changes on this phone or computer, for 30 minutes. It only takes back **your own** changes made on
   **this** device.

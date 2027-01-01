@@ -1073,6 +1073,9 @@ module.exports = async function (ctx) {
   // Kavi gets the card in Messages too (the message comes from Sam, not from Tim), says no there: the third (Jason) is asked
   s = await session('kavi.govender@example.com', docs); await s.go('messages'); await s.page.waitForSelector('.swap-card');
   check(/Can you take Tim Jacobs’s place\?/.test(await s.page.textContent('main')) && !!(await s.page.$('.msg [data-act="rosters:takeno"], article [data-act="rosters:takeno"]')), 'Kavi sees the card in Messages although the message came from Sam');
+  const askSvc = docs['services/' + docs['serveSwaps/tTim'].serviceId];
+  const askArt = await s.page.$eval('article:has(.swap-card)', e => e.textContent);
+  check(askArt.split(askSvc.time + ' · ' + askSvc.name).length === 2 && /Could you take their place\? Please answer by/.test(askArt), 'the message to someone asked to step in names the position and date once, on the card (' + (askArt.split(askSvc.time).length - 1) + ')');
   await s.page.click('article [data-act="rosters:takeno"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
   check(docs['serveSwaps/tTim'].toId === 'p10' && docs['serveSwaps/tTim'].asked.join() === 'p19,p20,p10', 'Kavi says no: the third person (Jason) is asked');
   await finish(s);
@@ -1966,7 +1969,7 @@ module.exports = async function (ctx) {
   const techName = await s.page.evaluate(() => Store.get('teams', 'tech').name);
   check((await s.text()).includes(techName + ' is ready to check') && !!(await s.page.$('a[href="#/rosters/open/2031-01"]')), 'a department marked ready: the roster team gets a To do line on Home');
   await s.page.click('a[href="#/rosters/open/2031-01"]'); await s.page.waitForSelector('.ro-sum');
-  check(/January 2031/.test(await s.page.textContent('.ro-sum h2')) && !!(await s.page.$('.matrix thead th[data-s="svJan"]')) && /Every department is ready/.test(await lineText(s, 'depts')), '…which opens that roster');
+  check(/January 2031/.test(await s.page.textContent('.ro-sum h2')) && !!(await s.page.$('.matrix thead th[data-s="svJan"]')) && /The departments that make their own roster are ready/.test(await lineText(s, 'depts')), '…which opens that roster');
   await finish(s);
   s = await session('sipho.dlamini@example.com', drafts()); await s.go('home'); await s.page.waitForSelector('main h1');
   check(!/is ready to check/.test(await s.text()), '…and none while it is still in draft');

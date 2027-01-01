@@ -274,7 +274,7 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('#setup-pages:not([open])')), 'Set up: an Administrator has “How phones load the roster”, folded');
   await s.page.click('#setup-pages summary'); check(/On \d+ small pages, last checked today at \d\d:\d\d/.test(await card(s)), '…it says how many pages and when they were checked (' + (await card(s)) + ')');
   await s.page.click('[data-act="rosters:pagescheck"]'); check(await wait(s, () => /up to date/.test(document.body.textContent), null, 30000), '…Check the roster pages looks and says so');
-  await s.page.click('[data-act="rosters:pagesoff"]'); check((await s.page.textContent('[data-act="rosters:pagesoff"]')).includes('Click again') && !(await s.docsNow())['rosterPages/now'].off, '…the old way asks once');
+  await s.page.click('[data-act="rosters:pagesoff"]'); check((await s.page.textContent('[data-act="rosters:pagesoff"]')).includes('Tap again') && !(await s.docsNow())['rosterPages/now'].off, '…the old way asks once');
   await s.page.click('[data-act="rosters:pagesoff"]'); await wait(s, () => !!document.querySelector('[data-act="rosters:pageson"]')); check((await s.docsNow())['rosterPages/now'].off === true && /Switched off/.test(await card(s)), '…then switches the pages off');
   await quiet(s); await s.page.click('[data-act="rosters:pageson"]'); await wait(s, () => !!document.querySelector('[data-act="rosters:pagesoff"]'), null, 30000); check((await s.docsNow())['rosterPages/now'].off === false, '…and Use the pages again switches them back on'); await finish(s);
   s = await open('thandi.mokoena@example.com', paged(church())); await s.go('rosters/setup'); check(!(await card(s)), 'a Pastor who is not an Administrator has no such box'); await finish(s);

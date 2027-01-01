@@ -125,7 +125,7 @@
         document.getElementById('sv-sum').textContent = ServeChoice.summary(joining.st, joining.card.pos.name);
         document.getElementById('sv-err').hidden = true;
       },
-      withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.render(); }
+      withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.render(); H.toast(T('Your request is taken back.')); }
     }
   });
 })();

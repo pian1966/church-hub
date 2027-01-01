@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["everyone"],
+  "app": "rosters",
+  "btn": ["Take back", "Undo"],
+  "text": {
+    "en": "Serving is tidier: <b>Take back</b> now says it worked, and the <b>Undo</b> bar no longer covers a window’s buttons.",
+    "af": "Diens is netter: <b>Trek terug</b> sê nou dat dit gewerk het, en die <b>Ontdoen</b>-balk bedek nie meer ’n venster se knoppies nie.",
+    "zu": "Ukukhonza sekuhlanzekile: <b>Hoxisa</b> manje kuthi kusebenzile, futhi ibha ethi <b>Hlehlisa</b> ayisazivali izinkinobho zewindi.",
+    "xh": "Ukukhonza kucocekile ngoku: <b>Rhoxisa</b> ngoku ithi isebenzile, kwaye ibha ethi <b>Buyisela</b> ayisawagubungeli amaqhosha efestile.",
+    "st": "Tshebeletso e hlwekile: <b>Hula</b> jwale e re e sebeditse, mme bara ya <b>Kgutlisa</b> ha e sa kwahela dikonopo tsa fensetere."
+  }
+}

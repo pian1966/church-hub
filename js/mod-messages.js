@@ -265,7 +265,8 @@
     var RH = window.RosterHelpers;
     if (m.roster === 'awayask') { var q = RH && S.get('awayAsks', (m.turns || [])[0]); return q ? RH.askCard(q) : ''; }
     if (m.roster === 'cover') { var about = SwapUI.message(m); if (about) return about; }   // a request to swap dates, or one that is gone (js/swap-ui.js)
-    if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(); return sw && v && !sw.swap && RH.swapFor(sw) && (m.fromId === sw.fromId || sw.mode === 'next') ? '<p class="msg-body">' + bodyHtml(m.body) + '</p><div class="list msg-turns">' + RH.swapCard(sw) + '</div>' : ''; }
+    // The card says which position and when, so the message's own last line (the same again) is left off above it; with no card the words stay whole
+    if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(), card = sw && v && !sw.swap && RH.swapFor(sw) && (m.fromId === sw.fromId || sw.mode === 'next') ? RH.swapCard(sw) : ''; return card ? '<p class="msg-body">' + bodyHtml(String(m.body || '').replace(/\n\n[^\n]*$/, '')) + '</p><div class="list msg-turns">' + card + '</div>' : ''; }
     if (m.roster === 'covered') return SwapUI.covered(m);   // '' unless two people swapped dates
     if (m.roster === 'cancelled' || m.roster === 'back') { var cw = RH && RH.cancelNote(m, me()); return cw ? '<p class="msg-body">' + esc(cw.body) + '</p>' : ''; }
     var u = me(), t = H.today(), team = m.roster === 'declined';

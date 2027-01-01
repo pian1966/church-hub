@@ -80,7 +80,7 @@ When a roster is due, a card on **Home** called **Ask volunteers when they'll be
 On **Rosters**, while a draft is open and people haven't given days away, tap **Ask who's away** on its line at the top. At other times open **☰ → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone serving in a
 department who uses Church & Trellis (and isn't taking a break) gets a message, **Are you away soon?**, and a card on **Me → Serving**. Each
 person adds their days away or taps **I'm free – no days away**. The top of **Rosters** then shows **{n} haven't given days away**; its little “i” opens **Days away for {dates}** – how many have
-answered, **{free} free, {away} away**, and who hasn't – and **Remind the others** nudges those who haven't. People who can't sign in yet are counted, so
+answered, **{free} free, {away} away**, and who hasn't – and **Remind them** nudges those who haven't (it says **Remind the others** once somebody has answered). People who can't sign in yet are counted, so
 you can reach them by email, WhatsApp or SMS yourself. Their days away then count when you **fill the roster**.
 
 ## When someone can't make it: the department setting
@@ -336,7 +336,7 @@ Also asked: Already on a draft. Someone else is rostering them. Warning when I a
 
 Another department has put this person on a draft roster for the same day – at this service or another one. A draft has not been sent to anyone yet, so
 nobody has been asked and they have not said yes. In **Who could serve?** and **Add someone** the name is amber with a **Draft** tag and says
-which department (and the time, if it is a different service). It is a warning, not a block: you can still add them (in **Who could serve?** you can also tap
+which department (and the time, if it is a different service). An amber **Check first** in **Add someone** means they are already on another position at this service. It is a warning, not a block: you can still add them (in **Who could serve?** you can also tap
 **Message** to ask that department's leader first). Suggestions when you fill the roster show the same note under a name. A scheduled position someone has already been asked about, at the
 same service, still says they are already serving there.
 

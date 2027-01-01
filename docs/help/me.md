@@ -176,7 +176,7 @@ Also asked: Take a break for now. Pause serving. Exams. New baby. How do I end m
 
 On **Me → Serving**, find the position under **How I serve**, tap **Change**, then **Take a break**. If you serve there at more than one service, choose **All of** the position or just one service under **From where?**. Under **For how long?** tap **4 weeks**, **3 months** or **Until I say**, or **Another date** for a last day of your own. Tap **Take a break**.
 
-It starts at once, and nobody has to say yes. Places already on the published roster stay yours until you tap **I can't make it**. If you serve in other positions too, you are asked once whether to take a break from those as well.
+It starts at once, and nobody has to say yes. Places already on the published roster stay yours until you tap **I can't make it**. If you serve in other positions too, you are asked once whether to take a break from those as well: after a break from just one service, only the positions you serve in at that service, and only for that service; after a break from all of a position, all of the others.
 
 While you are on a break the position says, for example, "Taking a break until" the date, with **I'm back** beside it. Tap **I'm back** to end it at once. A break with a last day ends by itself after that day.
 

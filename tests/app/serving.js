@@ -17,6 +17,38 @@ module.exports = async function (ctx) {
   const toast = s => s.page.evaluate(() => { const t = document.getElementById('toast'); return t ? t.textContent : ''; });
   const tidy = seed => { Object.keys(seed).filter(k => k.startsWith('people/')).forEach(k => { seed[k].appFirstSeen = '2026-12-01'; }); return seed; };   // everyone has signed in before
 
+  /* ---------- a break from one service, and taking a request back ---------- */
+  const two = () => { const d = tidy(seedDocs());
+    d['skills/kp14guitar'] = { personId: 'p14', positionId: 'guitar', frequency: 'monthly', times: ['10:00', '17:00'] };
+    d['skills/kp14door'] = { personId: 'p14', positionId: 'door', frequency: 'monthly', times: ['17:00'] };
+    return d; };
+  const restWin = async (t, slot) => { await t.go('home'); await t.go('me/serve'); await t.page.click('[data-act="me:change"][data-p="sound"]'); await t.page.click('#modal [data-act="me:rest"]');
+    if (slot) await t.page.click('#modal [data-act="me:restpick"][data-k="slot"][data-v="' + slot + '"]');
+    await t.page.click('#modal [data-act="me:restgo"]'); await t.settle(); };
+  const ten = await (async () => {
+    const t = await session('tim.jacobs@example.com', two()); await restWin(t, '10:00');
+    const heading = ((await t.page.textContent('#modal .dlg-h')) || '').replace(/\s+/g, ' ');
+    check(/Guitar/.test(heading) && !/Door/.test(heading) && /10am/.test(heading), 'a break from one service: only positions served at that service are offered, for that service (' + heading + ')');
+    await t.page.click('#modal [data-act="me:restalso"]'); await t.settle(); const d = await t.docsNow(); await finish(t); return d;
+  })();
+  check(j(ten['skills/kp14guitar'].pause) === j({ '10:00': '' }) && !ten['skills/kp14door'].pause, '…and only that service is paused there');
+  {
+    const t = await session('tim.jacobs@example.com', two()); await restWin(t, '');
+    const heading = ((await t.page.textContent('#modal .dlg-h')) || '').replace(/\s+/g, ' ');
+    check(/all of Guitar, Door/.test(heading) || /all of Door, Guitar/.test(heading), 'a break from a whole position: the window says it is all of the others (' + heading + ')');
+    await finish(t);
+    const seed = two();
+    seed['serveOffers/oBack1'] = { personId: 'p14', positionId: 'vocals', kind: 'join', frequency: 'monthly', note: '', status: 'waiting', createdAt: '2026-10-01 09:00' };
+    seed['serveOffers/oBack2'] = { personId: 'p14', positionId: 'keys', kind: 'join', frequency: 'monthly', note: '', status: 'waiting', createdAt: '2026-10-02 09:00' };
+    const u = await session('tim.jacobs@example.com', seed);
+    await u.go('me/serve'); await u.page.click('[data-act="me:withdraw"][data-id="oBack1"]'); await u.settle();
+    check(/taken back/.test(await toast(u)) && !(await u.docsNow())['serveOffers/oBack1'], 'Take back on Me says that it worked');
+    await u.page.evaluate(() => { document.getElementById('toast').textContent = ''; });
+    await u.go('serve'); await u.page.click('[data-act="serve:withdraw"][data-id="oBack2"]'); await u.settle();
+    check(/taken back/.test(await toast(u)) && !(await u.docsNow())['serveOffers/oBack2'], 'Take back on Serve says that it worked');
+    await finish(u);
+  }
+
   /* ---------- 1. the person themselves ---------- */
   let s = await session('tim.jacobs@example.com', tidy(seedDocs())), docs;
   // Me → Serving → Change → one of the three choices

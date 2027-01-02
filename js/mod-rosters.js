@@ -856,6 +856,8 @@
   var EYE_OFF = 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 4l16 16';   // the eye, crossed out
   /** A hidden service's name as the roster shows it ("5pm service"). */
   function hiddenName(v) { var s = S.find('services', function (x) { return Serving.slotOf(x) === v; })[0]; return s ? s.name : slotName(v); }
+  /** "8am services" for all the 8am services. */
+  function allOf(name) { return /service$/i.test(name) ? name + 's' : name; }
   function slotName(id) { return Serving.slotLabel(id, S.settings()); }
   function narrow() { return window.innerWidth < 700; }
   function upcoming() { var t = H.today(); return S.list('services').filter(function (s) { return s.date >= t && !R.isCancelled(s); }).sort(Serving.byWhen); }
@@ -2378,7 +2380,7 @@
     }
     html += weekOffer() + sum.html;
     if (state.hidden.length) html += '<div class="ro-hidden"><span class="muted small">' + T('Hidden for now:') + '</span>' + state.hidden.map(function (v) {
-      return '<button type="button" class="btn small" data-act="rosters:showslot" data-v="' + esc(v) + '" title="' + esc(T('Show the {service} again', { service: hiddenName(v) })) + '">' + H.icon(EYE_OFF, 16) + esc(hiddenName(v)) + '</button>';
+      return '<button type="button" class="btn small" data-act="rosters:showslot" data-v="' + esc(v) + '" title="' + esc(T('Show all {services} again', { services: allOf(hiddenName(v)) })) + '">' + H.icon(EYE_OFF, 16) + esc(allOf(hiddenName(v))) + '</button>';
     }).join('') + (state.hidden.length > 1 ? '<button type="button" class="btn small ghost" data-act="rosters:showslot" data-v="">' + T('Show all') + '</button>' : '') + '</div>';
     if (!svcs.length && state.hidden.length) return html + '<p class="empty">' + T('Every service is hidden. Tap one above to show it again.') + '</p><p>' + awayLink(svcs) + '</p>';
     html += '<div class="ro-bar">' + nav + awayLink(svcs);
@@ -2399,7 +2401,7 @@
     svcs.forEach(function (s, i) { if (i && s.date !== svcs[i - 1].date) newDay[s.id] = true; });
     var gapCls = function (s) { return newDay[s.id] ? ' class="day-start"' : ''; };
     html += '<div class="matrix-wrap" id="ro-wrap"><table class="matrix"' + ' style="min-width:' + (posW + colW * svcs.filter(function (s) { return !R.isCancelled(s); }).length + 76 * svcs.filter(function (s) { return R.isCancelled(s); }).length) + 'px"' + '><thead><tr><th scope="col">' + T('Position') + (manager() ? '<span class="pos-note small muted">' + T('To add or change departments or positions, go to {link}.', { link: '<a href="#/rosters/teams">' + T('Departments and positions') + '</a>' }) + '</span>' : '') + '</th>' + svcs.map(function (s) {
-      var eye = '<button type="button" class="icon-btn ghost svc-eye" data-act="rosters:hideslot" data-v="' + esc(Serving.slotOf(s)) + '" aria-label="' + esc(T('Hide the {service} for now', { service: s.name })) + '" title="' + esc(T('Hide the {service} for now', { service: s.name })) + '">' + H.icon(H.ICON.eye, 16) + '</button>';
+      var eye = '<button type="button" class="icon-btn ghost svc-eye" data-act="rosters:hideslot" data-v="' + esc(Serving.slotOf(s)) + '" aria-label="' + esc(T('Hide all {services} for now', { services: allOf(s.name) })) + '" title="' + esc(T('Hide all {services} for now', { services: allOf(s.name) })) + '">' + H.icon(H.ICON.eye, 16) + '</button>';
       var more = manager() ? H.menu('⋯', ['<button data-act="rosters:cancelsvc" data-s="' + esc(s.id) + '">' + (R.isCancelled(s) ? T('Put this service back…') : T('Cancel this service…')) + '</button>'], 'row-menu', T('More for the {service} on {date}', { service: s.name, date: H.fmt(s.date) })) : '';
       if (R.isCancelled(s)) return '<th scope="col" class="svc-col cx' + (newDay[s.id] ? ' day-start' : '') + '" data-s="' + esc(s.id) + '" style="' + svcStyle(s) + '" title="' + esc(s.time + ' · ' + s.name) + '">' + eye + esc(H.fmt(s.date)) + '<br><span class="muted small">' + esc(s.time) + '</span><span class="tag grey">' + T('Cancelled') + '</span>' + more + '</th>';
       return '<th scope="col" class="svc-col' + (newDay[s.id] ? ' day-start' : '') + '" data-s="' + esc(s.id) + '" style="' + svcStyle(s) + '">' + eye + esc(H.fmt(s.date)) + '<br><span class="muted small">' + esc(s.time + ' · ' + s.name) + '</span>' + communionChip(s, st) + more + '</th>';

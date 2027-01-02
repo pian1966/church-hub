@@ -120,8 +120,8 @@ var Wording = (function () {
       var p = n.parentNode; return p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || (p.closest && p.closest('[data-own-words]')) ? 2 : 1;
     } });
     var n; while ((n = w.nextNode())) { var t = change(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
-    if (root.querySelectorAll) root.querySelectorAll('[title],[placeholder],[aria-label]').forEach(function (e) {
-      ['title', 'placeholder', 'aria-label'].forEach(function (a) { var v = e.getAttribute(a); if (v) { var t = change(v); if (t !== v) e.setAttribute(a, t); } });
+    if (root.querySelectorAll) root.querySelectorAll('[title],[placeholder],[aria-label],[data-tip],[aria-description]').forEach(function (e) {
+      ['title', 'placeholder', 'aria-label', 'data-tip', 'aria-description'].forEach(function (a) { var v = e.getAttribute(a); if (v) { var t = change(v); if (t !== v) e.setAttribute(a, t); } });
     });
   }
 

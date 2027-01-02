@@ -426,6 +426,7 @@ Also asked: Add a department. Add a position. Create a new department. Where is 
 
 Open **Rosters → Departments and positions**. Each position shows its name, the services it is needed at, how many people can serve any week, once a month or as a backup, and **Add**.
 Its names fold away until you tap that line. Under each name is how often they serve, for example *10am monthly · 5pm weekly* or *On a break until Wed 31 Mar*, and **Still learning** where it applies.
+Each service time is shown in that service's colour (chosen under **Rosters → Set up → Services**), here and on a person's page.
 Under each department's name is one line, **Rostered by the office** or **Rostered by** its leaders; tap it to go to **Set up**, where that is chosen.
 - First time: **Use the starter departments** (or **Add them**) adds a short set in one tap: **Welcome** (Welcoming & Service Assistant, Ushers),
   **Music** (Singers, Piano, Sound Desk), **Children** (Children's Church Teacher, Children's Church Assistant, Creche Duty) and **Tea** (Tea Duty, Providing Eats).

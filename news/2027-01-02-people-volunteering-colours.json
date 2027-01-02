@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Departments and positions"],
+  "text": {
+    "en": "On a person’s page and on <b>Departments and positions</b>, each service time now has its service’s colour.",
+    "af": "Op ’n persoon se bladsy en op <b>Departemente en posisies</b> het elke dienstyd nou sy diens se kleur.",
+    "zu": "Ekhasini lomuntu naku-<b>Iminyango nezikhundla</b>, isikhathi senkonzo ngasinye manje sinombala waleyo nkonzo.",
+    "xh": "Kwiphepha lomntu naku-<b>Amasebe nezikhundla</b>, ixesha lenkonzo ngalinye ngoku linombala waloo nkonzo.",
+    "st": "Leqepheng la motho le ho <b>Mafapha le maemo</b>, nako ka nngwe ya tshebeletso jwale e na le mmala wa tshebeletso eo."
+  }
+}

@@ -170,6 +170,11 @@
             "text": "Join",
             "exact": true
           }
+        },
+        {
+          "click": {
+            "css": "#modal .sc-services .pchip"
+          }
         }
       ],
       "ring": {
@@ -189,6 +194,11 @@
           "click": {
             "text": "Join",
             "exact": true
+          }
+        },
+        {
+          "click": {
+            "css": "#modal .sc-services .pchip"
           }
         },
         {
@@ -214,6 +224,11 @@
           "click": {
             "text": "Ask to join",
             "exact": true
+          }
+        },
+        {
+          "click": {
+            "css": "#modal .sc-services .pchip"
           }
         },
         {
@@ -758,7 +773,7 @@
     {"id": "co-away", "file": "co-away.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Days away"}, "wait": 500}], "ring": {"text": "Add days away"}},
     {"id": "co-positions", "file": "co-positions.png", "who": "coordinator", "route": "rosters/teams", "ring": {"css": ".pos-more"}},
     {"id": "co-position", "file": "co-position.png", "who": "coordinator", "route": "rosters/teams", "steps": [{"click": {"css": ".pos-name"}}], "ring": {"text": "Conflicts with…"}, "mustShow": ["How people join"]},
-    {"id": "co-add", "file": "co-add.png", "who": "coordinator", "route": "rosters/teams", "steps": [{"click": {"css": "[data-act=\"rosters:addmember\"]"}}, {"click": {"text": "Anja Botha", "exact": true}}], "ring": {"css": "#modal .btn.main"}, "mustShow": ["Which services?"]},
+    {"id": "co-add", "file": "co-add.png", "who": "coordinator", "route": "rosters/teams", "steps": [{"click": {"css": "[data-act=\"rosters:addmember\"]"}}, {"click": {"text": "Anja Botha", "exact": true}}, {"click": {"css": "#modal .sc-services .pchip"}}], "ring": {"css": "#modal .btn.main"}, "mustShow": ["Which services?"]},
     {"id": "co-setup", "file": "co-setup.png", "who": "coordinator", "route": "rosters/setup", "steps": [{"click": {"css": ".setup-dept[data-dept=\"welcome\"] > summary"}}], "ring": {"text": "Let a leader roster Welcome"}, "mustShow": ["Who rosters each department"]},
     {"id": "co-rhythm", "file": "co-rhythm.png", "who": "coordinator", "route": "rosters/setup", "steps": [{"click": {"text": "How often rosters are made"}}], "ring": {"text": "Save", "exact": true}, "mustShow": ["Every six months"]},
     {"id": "co-leader-add", "file": "co-leader-add.png", "who": "coordinator", "route": "rosters/setup", "steps": [{"click": {"css": ".setup-dept[data-dept=\"welcome\"] > summary"}}, {"click": {"text": "Let a leader roster Welcome"}}], "ring": {"text": "Next", "exact": true}},

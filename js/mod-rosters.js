@@ -2630,20 +2630,25 @@
       if (!why && held.length && !held.every(function (a) { return R.isDraft(a) && teamOfTurn(a) !== po.teamId; })) {
         if (held.some(function (a) { return a.positionId === positionId; })) why = T('Already serving that day');
       }
-      if (!why && (cc.ask === 'conflict' || cc.ask === 'day')) ask = cc.ask;
+      if (!why && cc.ask) ask = cc.ask;
       if (!why && d.assignments.some(function (a) { return a.serviceId === serviceId && a.personId === k.personId && a.status === 'declined'; })) why = T('Said no for that day');
       var apart = R.groupsOf(d, k.personId, 'apart').filter(function (g) { return g.memberIds.some(function (m) { return m !== k.personId && d.assignments.some(function (a) { return a.serviceId === serviceId && a.personId === m && a.status !== 'declined'; }); }); })[0];
       if (!why && apart) why = T('Kept apart from someone already serving');
       var tg = R.groupsOf(d, k.personId, 'together')[0];
       var warn = why ? '' : draftWhere(((cl[k.personId] || {}).elsewhere || []).filter(function (e) { return e.draft; }), serviceId);
       var also = !why && !ask && cc.level === 'amber' && cc.why && (cc.elsewhere || []).some(function (e) { return !e.draft; }) ? cc.why : '';
-      return { p: p, why: why, ask: ask, also: also, why2: ask || cc.level === 'amber' && cc.why ? cc.why : '', tg: tg, emergency: often === 'emergency', warn: warn, inTeam: TeamsUI.inTeams((cl[k.personId] || {}).lineups) };
-    }).filter(function (c) { return c.p && c.p.active !== false && !(old && c.p.id === old.personId); }).sort(function (a, b) { return (!!a.why - !!b.why) || H.name(a.p).localeCompare(H.name(b.p)); });
+      // a service they didn't choose says so first, then whatever else there is
+      var only5 = ask === 'service' ? ConflictsUI.onlyLine(positionId, cc.only) : '';
+      return { p: p, why: why, ask: ask, also: only5 ? cc.tooWhy : also, only: only5, why2: only5 ? '' : ask || cc.level === 'amber' && cc.why ? cc.why : '', tg: tg, emergency: often === 'emergency', warn: warn, inTeam: TeamsUI.inTeams((cl[k.personId] || {}).lineups) };
+    }).filter(function (c) { return c.p && c.p.active !== false && !(old && c.p.id === old.personId); });
+    // available first, then those who'd serve at a service they didn't choose, then "Not available"
+    var rank = function (c) { return c.why ? 2 : c.ask === 'service' ? 1 : 0; };
+    cands.sort(function (a, b) { return rank(a) - rank(b) || H.name(a.p).localeCompare(H.name(b.p)); });
     H.modal(H.dialogHead(old ? T('Change person') : T('Add someone'), po.name + ' · ' + H.fmt(s.date, true) + ', ' + s.time) + '<div class="dlg-body">' +
       (old ? '<p class="hint">' + T('Instead of {name}. They’ll be told, and the new person is asked.', { name: esc(H.name(person(old.personId))) }) + '</p>' : '') +
       (emergency ? '<p class="hint">' + T('Emergency-only volunteers are included. Use this only to cover an emergency.') + '</p>' : '') +
       (cands.length ? '<div class="list add-list">' + cands.map(function (c) {
-        var line = c.why || c.why2 && c.ask ? c.why || c.why2 : [c.inTeam, c.warn, c.also, c.emergency ? T('Backup only') : c.tg ? T(c.tg.strength === 'must' ? 'Serves together with {names} (always) – they’ll be asked too' : 'Serves together with {names} (when possible)', { names: c.tg.memberIds.filter(function (m) { return m !== c.p.id; }).map(function (m) { return H.name(person(m)); }).join(', ') }) : ''].filter(Boolean).join(' · ');
+        var line = c.why || c.why2 && c.ask ? c.why || c.why2 : [c.only, c.also, c.inTeam, c.warn, c.emergency ? T('Backup only') : c.tg ? T(c.tg.strength === 'must' ? 'Serves together with {names} (always) – they’ll be asked too' : 'Serves together with {names} (when possible)', { names: c.tg.memberIds.filter(function (m) { return m !== c.p.id; }).map(function (m) { return H.name(person(m)); }).join(', ') }) : ''].filter(Boolean).join(' · ');
         return '<button class="item" data-act="' + (c.ask ? 'rosters:cfokay' : 'rosters:pick') + '" data-s="' + serviceId + '" data-p="' + positionId + '" data-person="' + c.p.id + '"' + (c.ask ? ' data-n="' + esc(H.name(c.p)) + '"' : '') + rAttr + (emergency && c.emergency ? ' data-emergency="1"' : '') + (c.why ? ' disabled style="opacity:.55;cursor:not-allowed"' : '') + '>' + H.avatar(c.p, 32) +
           '<span class="grow"><b>' + esc(H.name(c.p)) + '</b>' + (line ? '<small>' + esc(line) + '</small>' : '') + '</span>' +
           (c.why ? '<span class="tag grey">' + T('Not available') + '</span>' : c.ask ? '<span class="tag bad">' + T('Needs an Okay') + '</span>' : c.also ? '<span class="tag warn">' + T('Check first') + '</span>' : c.warn ? '<span class="tag warn">' + T('Draft') + '</span>' : '<span class="tag ok">' + T('Available') + '</span>') + '</button>';
@@ -3022,8 +3027,8 @@
     var st = S.settings(), c = Serving.choice(k, p, st, H.today()), all = Serving.positionSlots(p, st).length;
     var names = function (ids) { var w = ids.map(slotName); return w.length < 2 ? w.join('') : T('{list} or {last}', { list: w.slice(0, -1).join(', '), last: w[w.length - 1] }); };
     var bits = c.commits.map(function (m) {
-      var how = T(Serving.freqShort(m.frequency)), whole = c.commits.length === 1 && !c.breaks.length && m.slots.length === all;
-      return !m.slots.length || whole ? how : T('{services} {how}', { services: names(m.slots), how: how.toLowerCase() });
+      var how = T(Serving.freqShort(m.frequency));   // a position at two services or more always says which, also when it is all of them
+      return all < 2 || !m.slots.length ? how : T('{services} {how}', { services: names(m.slots), how: how.toLowerCase() });
     });
     c.breaks.forEach(function (b) {
       var what = b.until ? T('On a break until {date}', { date: H.fmt(b.until) }) : T('On a break');
@@ -3426,6 +3431,7 @@
     var sv = S.get('services', sid), po = pos(pid); if (!sv || !po) return;
     var d = leaderData(t), cands = R.candidates(d.full, sv, pid, {});
     var label = { green: T('Free'), amber: T('Possible'), red: T('Can’t') };
+    var rank = function (c) { return c.level === 'green' ? 0 : c.level === 'amber' ? 1 : c.ask === 'service' ? 2 : 3; };   // an Okay away comes before a plain no
     var row = function (c) {
       var nm = esc(poolName(t, c.personId)), who = whoElse(c), msgBtn = '', drafts = (c.elsewhere || []).filter(function (e) { return e.draft; }), real = (c.elsewhere || []).filter(function (e) { return !e.draft; });
       if (c.level === 'amber' && c.elsewhere && c.elsewhere.length) {
@@ -3435,11 +3441,13 @@
       var add = c.level !== 'red' ? '<button class="btn small' + (c.level === 'green' ? ' soft' : '') + '" data-act="rosters:lpickgo" data-s="' + esc(sid) + '" data-p="' + esc(pid) + '" data-person="' + esc(c.personId) + '" data-id="' + esc(t.id) + '"' + (c.trainee ? ' data-trainee="1"' : '') + '>' + (c.trainee ? T('Add to learn') : T('Add')) + '</button>'
         : c.ask && H.can('rosters.okay', t.id) ? '<button class="btn small" data-act="rosters:cfokay" data-s="' + esc(sid) + '" data-p="' + esc(pid) + '" data-person="' + esc(c.personId) + '" data-lead="' + esc(t.id) + '" data-n="' + esc(poolName(t, c.personId)) + '"' + (c.trainee ? ' data-trainee="1"' : '') + '>' + T('Add with an Okay…') + '</button>' : '';
       // a real turn: "Hospitality is rostering them"; a draft (no answer yet): "is on a draft for Music" – never "serving"
-      var why = c.level === 'amber' ? [real.length ? T('{team} is rostering them', { team: whoElse({ elsewhere: real }).join(' + ') }) : '', draftWhere(drafts, sid), c.why].filter(Boolean).join(' · ') : c.why || '';
+      var rostering = real.length ? T('{team} is rostering them', { team: whoElse({ elsewhere: real }).join(' + ') }) : '';
+      var why = c.ask === 'service' ? [ConflictsUI.onlyLine(pid, c.only), c.tooWhy, rostering, draftWhere(drafts, sid)].filter(Boolean).join(' · ')   // a service they didn't choose, and whatever else there is
+        : c.level === 'amber' ? [rostering, draftWhere(drafts, sid), c.why].filter(Boolean).join(' · ') : c.why || '';
       return '<div class="item cand ' + c.level + '"><i class="dot ' + c.level + '" aria-hidden="true"></i><span class="grow"><b>' + nm + '</b>' + (c.trainee ? ' <span class="tag grey">' + esc(T('learning')) + '</span>' : '') + '<small>' + esc(label[c.level]) + (why ? ' · ' + esc(why) : '') + (TeamsUI.inTeams(c.lineups) ? ' · ' + esc(TeamsUI.inTeams(c.lineups)) : '') + '</small></span>' + (drafts.length ? '<span class="tag warn">' + esc(T('Draft')) + '</span>' : '') + msgBtn + add + '</div>';
     };
     H.modal(H.dialogHead(T('Who could serve?'), po.name + ' · ' + H.fmt(sv.date, true) + ', ' + sv.time) + '<div class="dlg-body">' +
-      (cands.length ? '<div class="list">' + cands.map(row).join('') + '</div>' : '<p class="empty">' + T('Nobody is on this department’s list for this role yet.') + '</p>') + '</div>', T('Who could serve?'));
+      (cands.length ? '<div class="list">' + cands.slice().sort(function (a, b) { return rank(a) - rank(b); }).map(row).join('') + '</div>' : '<p class="empty">' + T('Nobody is on this department’s list for this role yet.') + '</p>') + '</div>', T('Who could serve?'));
   }
 
   /* ---------- offers to serve (from Me → Serving) ---------- */
@@ -4066,7 +4074,8 @@
       pick: function (el) {
         var sid = el.dataset.s, pid = el.dataset.p, who = el.dataset.person, d = engineData();
         var emergency = el.dataset.emergency === '1', old = el.dataset.r && S.get('assignments', el.dataset.r), untold = '';
-        var added = S.put('assignments', { serviceId: sid, positionId: pid, personId: who, status: 'pending', source: emergency ? 'emergency' : 'manual',
+        // an Okay for a service they didn't choose is the office's own choice: 'manual', so the clearing of draft places that no longer match leaves it
+        var added = S.put('assignments', { serviceId: sid, positionId: pid, personId: who, status: 'pending', source: emergency && el.dataset.okay !== 'service' ? 'emergency' : 'manual',
           reason: emergency ? T('Emergency volunteer') : '' }, emergency ? 'Added an emergency volunteer to roster' : 'Added to roster');
         tell([added], 'ask');
         if (old) { untold = untell(old); S.remove('assignments', old.id, 'Changed who serves on the roster'); }
@@ -4479,7 +4488,7 @@
     }
   };   // Serving today (js/today-ui.js): its page, the link to it and its card on Home
   TeamsUI.setHelpers({ tell: tell, untell: untell, toldText: toldText, held: held, lateMode: lateMode });   // putting a team on a date tells people exactly as one person does
-  ConflictsUI.setHelpers({ monthName: monthName, back: function (deptId) { var t = team(deptId); return !t || backHere(t); } });
+  ConflictsUI.setHelpers({ draftWhere: draftWhere, monthName: monthName, back: function (deptId) { var t = team(deptId); return !t || backHere(t); } });
   TogetherUI.setHelpers({ openGroup: function (id) { var g = S.get('groups', id); if (g) groupDialog(g, g.kind); } });   // from the church office's note in Messages
   ConflictsUI.setData(function (deptId) { var t = deptId && team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });
   TeamsUI.setData(function (deptId) { var t = team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });   // what a team's card and window need from the roster engine (js/teams-ui.js)

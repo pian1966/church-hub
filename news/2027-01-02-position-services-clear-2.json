@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["admin", "rosters", "deptlead"],
+  "app": "rosters",
+  "btn": ["Needs an Okay"],
+  "text": {
+    "en": "Someone who doesn’t serve at a service now shows <b>Needs an Okay</b> when you add a person there, and you choose the services when you add them to a position.",
+    "af": "Iemand wat nie by ’n diens dien nie, wys nou <b>Het ’n Goed so nodig</b> wanneer jy ’n persoon daar byvoeg, en jy kies die dienste wanneer jy hulle by ’n posisie voeg.",
+    "zu": "Umuntu ongakhonzi enkonzweni manje uboniswa ngokuthi <b>Idinga Kulungile</b> lapho ungeza umuntu lapho, futhi ukhetha izinkonzo lapho umengeza esikhundleni.",
+    "xh": "Umntu ongakhonziyo kwinkonzo ngoku uboniswa ngokuthi <b>Ifuna Kulungile</b> xa wongeza umntu apho, kwaye ukhetha iinkonzo xa umongeza kwisikhundla.",
+    "st": "Motho ya sa sebeletseng tshebeletsong jwale o bontsha <b>E hloka Ho lokile</b> ha o eketsa motho moo, mme o kgetha ditshebeletso ha o mo eketsa boemong."
+  }
+}

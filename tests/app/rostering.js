@@ -1936,6 +1936,8 @@ module.exports = async function (ctx) {
   check(await s.page.isVisible('#modal .am-none') && !(await s.page.isVisible(has)), '…“No one matches” only when neither kind matches');
   await s.page.fill('#am-find', '');
   check(!(await s.page.isVisible(has)) && !(await s.page.isVisible('#modal .am-none')), '…and clearing the box brings the list back as it was');
+  check(await s.page.isDisabled('#modal [data-act="rosters:savemember"]') && (await s.page.textContent('#am-err')) === 'Tap at least one service.', '…and it waits for a service: none is ticked at the start');
+  for (const v of await s.page.$$eval('#am-how .sc-services .pchip', o => o.map(x => x.dataset.v))) await s.page.click('#am-how .sc-services [data-v="' + v + '"]');
   await s.page.click('#modal [data-act="rosters:savemember"]'); await s.settle(); docs = await s.docsNow();
   const added = (await inPos('tea')).filter(x => !teaBefore.includes(x));
   check(added.sort().join() === who.map(w => w.id).sort().join() && added.every(id => docs['skills/' + id + '_tea'].frequency === 'monthly') && !(await s.page.$('#modal .overlay')), 'three people are added in one go, each monthly');

@@ -404,16 +404,23 @@
     vol = { person: p.id, pos: positionId, st: ServeChoice.start({ pos: po, skill: k }) };
     H.modal(H.dialogHead(po.name, H.name(p)) + '<div class="dlg-body"><div id="vol-how">' + ServeChoice.html(vol.st, 'people') + '</div><p class="note warn" id="vol-err" role="alert" hidden></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="people:volunteer" data-id="' + esc(p.id) + '">' + T('Cancel') + '</button><button class="btn primary" data-act="people:volsave">' + T('Save') + '</button></div>', po.name);
+    volunteerState();
+  }
+  /** Save is off, with the reason, until there is a service and a "how often" to save. */
+  function volunteerState() {
+    var why = ServeChoice.problem(vol.st), err = document.getElementById('vol-err'), go = document.querySelector('#modal [data-act="people:volsave"]');
+    if (err) { err.textContent = why; err.hidden = !why; }
+    if (go) go.disabled = !!why || !!vol.saving;
   }
   function volunteerSave(el) {
     if (!vol || !canVolunteer() || el.disabled) return;
     var why = ServeChoice.problem(vol.st), err = document.getElementById('vol-err');
     if (why) { if (err) { err.textContent = why; err.hidden = false; } return; }
     var v = vol, p = S.get('people', v.person), have = servingPos(v.person).some(function (k) { return k.positionId === v.pos; });
-    el.disabled = true;
+    v.saving = true; el.disabled = true;
     (have ? S.setServing(v.person, v.pos, ServeChoice.value(v.st)) : S.addServing(v.pos, [v.person], ServeChoice.value(v.st))).then(function () {
       vol = null; H.render(); H.toast(T('Saved')); if (p) volunteerDialog(S.get('people', p.id));
-    }, function (e) { el.disabled = false; if (e && e.message !== 'view only') H.toast(T(e.message), true); });
+    }, function (e) { v.saving = false; el.disabled = false; if (e && e.message !== 'view only') H.toast(T(e.message), true); });
   }
   /** What taking them off does to their coming scheduled positions (RosterCore.staleParts, as if the record were already gone): the church
    *  office's app clears the drafts nobody has answered, the published ones stay, and the office sees a line about it (Store.unmatched). */
@@ -776,7 +783,7 @@
     voldone: function () { H.closeModal(); },
     volchange: function (el) { volunteerChoose(S.get('people', el.dataset.id), el.dataset.p); },
     voladd: function (el) { volunteerChoose(S.get('people', el.dataset.id), el.dataset.p); },
-    choose: function (el) { if (vol) ServeChoice.redraw(vol.st, el, document.getElementById('vol-how'), 'people'); },
+    choose: function (el) { if (!vol) return; ServeChoice.redraw(vol.st, el, document.getElementById('vol-how'), 'people'); volunteerState(); },
     volsave: function (el) { volunteerSave(el); },
     voloff: function (el) { volunteerOff(S.get('people', el.dataset.id), el.dataset.p); },
     voloffgo: function (el) { volunteerOffGo(S.get('people', el.dataset.id), el.dataset.p); },

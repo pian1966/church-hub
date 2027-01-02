@@ -2,6 +2,8 @@
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js */
 'use strict';
 module.exports = async function (ctx) {
+  /* Nothing is ticked when someone joins: choose the first service offered (a position at one service asks nothing). */
+  const pickService = async s => { const chip = await s.page.$('#modal .sc-services .pchip[aria-pressed="false"]'); if (chip) await chip.click(); };
   const { PNG, PNG2, check, fillHome, finish, seedDocs, session, tour } = ctx;
   let docs, s, t;
   // Changing the language draws nothing by itself (js/i18n.js set); the app's own picker draws the page straight after it (js/app.js useLang), and
@@ -316,8 +318,10 @@ module.exports = async function (ctx) {
   await s.page.click('.serve-card[data-role="tea"] [data-act="serve:join"]');
   const chipWords = sel => s.page.$$eval(sel, xs => xs.map(x => x.textContent).join());
   check((await s.page.textContent('#modal h2')) === 'Ask to join' && (await s.page.textContent('#modal [data-act="serve:send"]')).trim() === 'Ask to join' && !(await s.page.$('#modal select, #modal input, #modal textarea')), 'the window and its button say Ask to join too; no lists, tick boxes or writing');
-  check((await s.page.textContent('.sc-usual')).startsWith('You’ll usually be asked about once a month.') && !(await s.page.$('#modal .sc-how')) && await s.page.$$eval('.sc-services .pchip.on', x => x.length) === 3 &&
-    (await s.page.textContent('#sv-sum')) === 'Tea & coffee: Monthly, at 8am, 10am or 5pm' && (await s.page.textContent('.sc-next')).includes('will look at your request'), 'one question at most (which services, all on already), how often in one line, the summary and what happens next');
+  check((await s.page.textContent('.sc-usual')).startsWith('You’ll usually be asked about once a month.') && !(await s.page.$('#modal .sc-how')) && await s.page.$$eval('.sc-services .pchip', x => x.length) === 3 && !(await s.page.$('.sc-services .pchip.on')) &&
+    (await s.page.textContent('#sv-sum')) === '' && await s.page.isDisabled('#modal [data-act="serve:send"]') && (await s.page.textContent('.sc-next')).includes('will look at your request'), 'one question at most (which services, none ticked yet), how often in one line and what happens next');
+  for (const v of ['08:00', '10:00', '17:00']) await s.page.click('#modal .sc-services [data-v="' + v + '"]');   // each tap draws the chips again
+  check((await s.page.textContent('#sv-sum')) === 'Tea & coffee: Monthly, at 8am, 10am or 5pm', '…all may be chosen, and the summary names them');
   await s.page.click('#modal [data-act="serve:choose"][data-k="open"]');
   check(await chipWords('#modal .sc-how .pchip') === 'Weekly,Every 2 weeks,Monthly,Quarterly,Emergency only' && (await chipWords('#modal .sc-how .pchip.on')) === 'Monthly', 'Change opens the five choices, starting at Monthly');
   await s.page.click('[data-act="serve:send"]'); await s.settle();
@@ -399,14 +403,14 @@ module.exports = async function (ctx) {
   await tap1('.soon-all a[href="#/serve"]');
   check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Join' && (await s.page.textContent('.serve-card[data-role="ss"]')).includes('Child-protection check first') && !(await s.text()).includes('You choose how often'), 'an open role says Join; a role with a check says so');
   check((await s.page.textContent('.serve-card[data-role="tea"]')).includes('You’ll join straight away.') && !(await s.page.textContent('.serve-card[data-role="ss"]')).includes('straight away'), 'an open role says what happens next: You’ll join straight away');
-  await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]'); await tap1('[data-act="serve:send"]'); budget(3, 'join an open role');
+  await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]'); await tap1('#modal .sc-services [data-v="10:00"]'); await tap1('[data-act="serve:send"]'); budget(4, 'join an open role (one of them for the service)');
   docs = await s.docsNow();
   const joined = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea');
   const note = Object.values(docs).filter(d => d.roster === 'joined')[0];
   check(joined.length === 1 && docs[joined[0]].frequency === 'monthly' && !!note && note.to.length > 0, 'they are on the team at once, Monthly, and the leaders are told');
   check((await s.page.textContent('#modal')).includes('Add any days you’re away.') && (await s.page.$$('#modal .welcome-list li')).length === 3, '…and see the three things to do');
   await s.page.click('#modal [data-act="hub:close"]'); await s.go('serve');
-  await s.page.click('.serve-card[data-role="greet"] [data-act="serve:join"]'); await s.page.click('[data-act="serve:send"]'); await s.settle();
+  await s.page.click('.serve-card[data-role="greet"] [data-act="serve:join"]'); await pickService(s); await s.page.click('[data-act="serve:send"]'); await s.settle();
   check(!(await s.page.$('#modal .welcome-list')) && (await s.page.textContent('#sv-pop')).includes('You’ve joined Greeter.') && (await s.page.textContent('#sv-pop [data-act="rosters:addaway"]')).trim() === 'Add days away', 'a second join in the same visit shows a small line with Add days away, not the welcome again');
   await s.page.click('#sv-pop [data-act="rosters:addaway"]');
   check(!!(await s.page.$('#modal .aw-d')), '…which opens days away');
@@ -417,9 +421,9 @@ module.exports = async function (ctx) {
   await s.go('home'); taps = 0;
   await tap1('main a[href="#/serve"]'); await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]');
   check(!(await s.page.$('#modal select, #modal input, #modal textarea, #modal .sc-how')) && await s.page.$$eval('#modal .sc-part.sc-services', x => x.length) === 1, 'the window asks one question at most: which services');
-  await tap1('[data-act="serve:send"]'); budget(3, 'join from Home with nothing changed');
+  await tap1('#modal .sc-services [data-v="10:00"]'); await tap1('[data-act="serve:send"]'); budget(4, 'join from Home: which service, then join');
   docs = await s.docsNow(); const tk = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea')[0];
-  check(!!tk && docs[tk].frequency === 'monthly' && !docs[tk].at && (docs[tk].times || []).length === 0, '…Monthly, at any of the services');
+  check(!!tk && docs[tk].frequency === 'monthly' && !docs[tk].at && JSON.stringify(docs[tk].times) === '["10:00"]', '…Monthly, at the service they chose');
   await finish(s);
 
   /* ---------- How I serve: a reader monthly at 10am and on guitar weekly at 5pm ---------- */
@@ -496,7 +500,9 @@ module.exports = async function (ctx) {
     await s.page.click('#modal [data-act="hub:close"]'); await s.page.click('[data-act="me:change"][data-p="sound"]'); await s.page.click('#modal [data-act="me:stop"]'); await look('stopping');
     await s.page.click('#modal [data-act="hub:close"]');
     await s.go('serve'); await look('Serve');
-    await s.page.click('.serve-card [data-act="serve:join"]'); await s.page.click('#modal [data-act="serve:choose"][data-k="open"]'); await look('joining');
+    await s.page.click('.serve-card [data-act="serve:join"]'); await s.page.click('#modal [data-act="serve:choose"][data-k="open"]'); await look('joining, nothing ticked');
+    for (const v of await s.page.$$eval('#modal .sc-services .pchip', o => o.map(x => x.dataset.v))) await s.page.click('#modal .sc-services [data-v="' + v + '"]');
+    await look('joining');
     await s.page.click('#modal [data-act="serve:choose"][data-k="each"]'); await look('joining, each service');
     await s.page.click('#modal [data-act="hub:close"]');
     check(!bad.length, 'at 390px in ' + lang + ', everything fits' + (bad.length ? ': ' + bad.join(' | ') : ''));
@@ -562,7 +568,7 @@ module.exports = async function (ctx) {
   delete j['serveOffers/so1'];
   j['teamPools/hosp'] = lead['teamPools/hosp'];
   s = await session('clare.jacobs@example.com', j);
-  await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="tea"]'); await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
+  await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="tea"]'); await pickService(s); await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
   await finish(s);
   s = await session('tim.jacobs@example.com', docs);
   await s.go('messages'); await s.page.click('text=Someone has joined your department'); await s.page.click('[data-act="rosters:welcome"]'); await s.settle(); docs = await s.docsNow();
@@ -742,7 +748,7 @@ module.exports = async function (ctx) {
 
   console.log('Pastor offering to serve (staff, not a roster coordinator):');
   s = await session('thandi.mokoena@example.com', seedDocs());
-  await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="door"]'); await s.page.click('[data-act="serve:send"]'); await s.settle();
+  await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="door"]'); await pickService(s); await s.page.click('[data-act="serve:send"]'); await s.settle();
   docs = await s.docsNow(); check(Object.keys(docs).some(k => k.startsWith('serveOffers/') && docs[k].personId === 'p02' && docs[k].positionId === 'door'), 'a Pastor can offer to serve too');
   await finish(s);
 
@@ -999,10 +1005,10 @@ module.exports = async function (ctx) {
     };
     // a volunteer: nothing about how often somebody else serves, or with whom (a real volunteer's phone does not hold it)
     let d = await open('p14'); await d.go('people/p/p10');
-    let t = await d.text(); check(/Jason/.test(t) && !/Every 2 weeks|Serves together with|Volunteering/.test(t), 'demo, a volunteer: another person’s page says nothing about their serving');
+    let t = await d.text(); check(/Jason/.test(t) && !/every 2 weeks|Serves together with|Volunteering/i.test(t), 'demo, a volunteer: another person’s page says nothing about their serving');
     await d.go('people/p/p14'); check(/Volunteering/.test(await d.text()), '…their own page does'); await d.end();
     for (const [id, who] of [['p01', 'an Administrator'], ['p02', 'a Pastor'], ['p04', 'Children’s ministry'], ['p05', 'a Roster coordinator']]) {
-      d = await open(id); await d.go('people/p/p10'); check(/Volunteering/.test(await d.text()) && /Every 2 weeks/.test(await d.text()), 'demo, ' + who + ': sees it, as before'); await d.end();
+      d = await open(id); await d.go('people/p/p10'); check(/Volunteering/.test(await d.text()) && /every 2 weeks/i.test(await d.text()), 'demo, ' + who + ': sees it, as before'); await d.end();
     }
     // a department's leader: their department's list is there
     d = await open('p01');

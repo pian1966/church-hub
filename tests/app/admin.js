@@ -185,7 +185,7 @@ module.exports = async function (ctx) {
   check(docs['positions/pos-sound'].needed === 1 && !docs['positions/pos-sound'].neededBy, '… − at the 10am goes back to the usual number and the special number is dropped');
   await s.page.click('#modal [data-act="rosters:posdone"]');
   check(docs['positions/pos-tea'].teamId === 'hosp' && !docs['teams/dept-hospitality'], 'an existing team with the same name (Hospitality) is used, not doubled');
-  check(!(await s.page.$('[data-act="rosters:setupdepts"]')) && await s.page.$$eval('.pos-row', rs => { const r = rs.find(x => x.querySelector('[data-p="pos-creche"]')); return !!r && [...r.querySelectorAll('.svc-chip')].map(c => c.textContent).join() === '8am'; }), 'once added, no offer to add departments, and 8am-only positions show only the 8am chip');
+  check(!(await s.page.$('[data-act="rosters:setupdepts"]')) && await s.page.$$eval('.pos-row', rs => { const r = rs.find(x => x.querySelector('[data-p="pos-creche"]')); return !!r && [...r.querySelectorAll('.svc-chips .svc-chip')].map(c => c.textContent).join() === '8am'; }), 'once added, no offer to add departments, and 8am-only positions show only the 8am chip');
   check(docs['teams/dept-operational'].name === 'Service Leading', 'the department for preaching, hosting, reading and prayer is called Service Leading');
   // The order of departments, and joining a second music department to the first
   let order = await s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));

@@ -168,7 +168,7 @@ module.exports = async function (ctx) {
   check((await s.page.$$('.team-h .drag-grip')).length > 2 && !(await s.page.$('.page-head details.menu')) && !(await s.text()).match(/\((weekly|emergency|fortnightly)\)/), '… each team has a handle to drag it by, with no More menu, and no codes such as “(emergency)” show');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s="08:00"]');
   check(await s.page.$$eval('.pos-row', rs => rs.length > 0 && rs.every(r => [...r.querySelectorAll('.svc-chip')].some(c => c.textContent === '8am'))), 'Show the teams for 8am: only the positions needed at 8am');
-  check(await s.page.$$eval('.pos-row', rs => rs.every(r => [...r.querySelectorAll('.svc-chip')].map(c => c.textContent).join() === '8am')) && (await s.page.textContent('.svc-only')) === 'Showing 8am only', '… each row shows only the 8am tag, and a line says so');
+  check(await s.page.$$eval('.pos-row', rs => rs.every(r => [...r.querySelectorAll('.svc-chips .svc-chip')].map(c => c.textContent).join() === '8am')) && (await s.page.textContent('.svc-only')) === 'Showing 8am only', '… each row shows only the 8am tag, and a line says so');
   check(await s.page.$eval('.team-filter .ro-chip.on', on => { const off = on.parentNode.querySelector('.ro-chip.svc:not(.on)'); return getComputedStyle(on).backgroundColor !== getComputedStyle(off).backgroundColor && /✓/.test(getComputedStyle(on, '::before').content); }), '… and the chosen chip is filled and ticked');
   check(await s.page.$eval('.team-stick', b => getComputedStyle(b).position === 'sticky' && !!b.querySelector('.team-filter') && !!b.querySelector('.svc-only') && !!b.querySelector('.sort-hint')), '… the chips, that line and the drag hint are one block that stays in sight');
   await s.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -183,6 +183,14 @@ module.exports = async function (ctx) {
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s=""]');
   check(!(await s.page.$('.svc-only')) && !(await s.page.$('[data-act="rosters:addmember"][data-only]')), 'Every service: no line, and Add is as before');
+  // Each volunteer's service times are chips in the service's colour, on this page and on a person's page; positions are bold there
+  const timed = await s.page.evaluate(() => { const k = Store.list('skills').filter(x => (x.times || []).length === 1)[0]; return { who: k.personId, pos: k.positionId, label: Serving.slotLabel(k.times[0], Store.settings()), name: Store.get('positions', k.positionId).name }; });
+  await s.page.click(`details.pos-names[data-p="${timed.pos}"] > summary`);
+  check(await s.page.$$eval(`details.pos-names[data-p="${timed.pos}"] .item small`, (els, l) => els.some(e => [...e.querySelectorAll('.svc-chip')].some(c => c.textContent === l && !!c.getAttribute('style'))), timed.label), 'Teams: a volunteer’s service time is a chip in its colour');
+  await s.go('people/p/' + timed.who);
+  const vol = await s.page.$$eval('main section.panel', (ps, x) => { const p = ps.find(e => /Volunteering/.test(e.querySelector('h2') ? e.querySelector('h2').textContent : '')); return { bold: [...p.querySelectorAll('dd b')].map(b => b.textContent), services: [...p.querySelectorAll('dd > .svc-chips .svc-chip')].some(c => c.textContent === x.label), lines: [...p.querySelectorAll('dd .svc-words .svc-chip')].some(c => c.textContent === x.label) }; }, timed);
+  check(vol.bold.includes(timed.name) && vol.services && vol.lines, 'A person’s page: the position is bold, and each service time is a chip, in Services and in the position’s line');
+  await s.go('rosters/teams');
   // Drag the first team onto the second: they swap places
   const names = () => s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
   await s.settle();

@@ -321,7 +321,8 @@
     var list = S.find('groups', function (g) { return g.kind === 'lineup' && (g.memberIds || []).indexOf(p.id) >= 0; });
     return list.map(function (g) {
       var dp = dept(g.teamId) || {}, mine = (g.seats || []).filter(function (s) { return s.id === p.id; }).map(function (s) { return (pos(s.p) || {}).name || ''; }).filter(Boolean);
-      return '<p class="hint">' + H.icon(H.ICON.link, 14) + ' ' + esc(T('In {team} ({department}), as {position}', { team: g.name, department: dp.name || '', position: mine.join(', ') })) + (g.rest ? ' · ' + esc(T('Taking a break')) : '') + '</p>';
+      var words = esc(T('In {team} ({department}), as {position}', { team: g.name, department: dp.name || '', position: '\u0001' })).replace('\u0001', function () { return '<b>' + esc(mine.join(', ')) + '</b>'; });
+      return '<p class="hint">' + H.icon(H.ICON.link, 14) + ' ' + words + (g.rest ? ' · ' + esc(T('Taking a break')) : '') + '</p>';
     }).join('');
   }
 

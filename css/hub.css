@@ -270,6 +270,9 @@ html:has(.viewas-stick) .team-stick { top: var(--under); }
 /* A service named as a chip in its own colours (Teams, Me → Serving): it is always clear which service is meant */
 .svc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 2px; }
 .svc-chip { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--svc-soft); color: var(--svc-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--svc-line) 45%, transparent); white-space: nowrap; }
+/* A service's chip inside a line of words (a person's page, People and positions): it wraps with the words, never sideways */
+.svc-words { line-height: 1.9; }
+.svc-words .svc-chip { display: inline-block; line-height: 1.5; white-space: normal; max-width: 100%; }
 .svc-note { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); margin-left: 4px; }
 .pos-row { padding: 12px 0; border-top: 1px solid var(--line); }
 .team-panel > h2 + .pos-row { border-top: 0; padding-top: 4px; }

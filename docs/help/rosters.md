@@ -758,13 +758,13 @@ What happens next: with the switch on, Suggest may give one person two positions
 
 Who sees it: the switch is for Administrators. Nothing is sent to anyone when you change it.
 
-## Can I add someone at a service they didn't choose?
+## Why isn't someone listed when I add a person?
 For: Roster coordinators, Administrators, Pastors, department leaders
-Also asked: Needs an Okay. Serves at 5pm only. Why is this person not Available? Add a 5pm volunteer at 8am. Wrong service. Okay for one Sunday.
+Also asked: Nobody has volunteered for this time. Add a 5pm volunteer at 8am. Only some people show. Someone is missing from Add someone. Wrong service.
 
-Yes, once, with an Okay. In **Add someone** (and **Change person**), a volunteer who serves in the position at other services only is listed below the people who are **Available**, says for example **Serves at 5pm only**, and has the tag **Needs an Okay**. Tap the name: the window asks, for example, "Belinda serves at Door at 5pm only. Ask for 8am this once?" and anything else that applies is said in the same window. Tap **Okay** to go ahead or **Cancel**. A department's leaders see the same in **Who could serve?**, with **Add with an Okay…** where they roster the department. Someone who is away, on a break, or has said no can't be added this way.
+**Add someone**, **Change person** and **Who could serve?** list only the people who volunteered for the position at that service time. Someone who serves in it at other services only is not listed at all, also not among the emergency helpers. If nobody did, the window says so, for example "Nobody has volunteered for Greeter at 10am". **Show emergency helpers** shows only when there is an emergency helper for that time.
 
-What happens next: they are added and asked as usual. What they chose does not change, so they are not offered at that service by itself next time. Filling the roster, teams, asking someone to take a place and swaps never put anyone at a service they didn't choose. To change what someone serves at, use **Edit volunteering** on their page.
+What happens next: to offer someone at another time, their volunteering has to include it. Open their page and use **Edit volunteering**, or they change it themselves on **Me → Serving**. Anyone already on a roster at a time they did not choose stays on it. A record with no times counts for every service.
 
 ## Can I put someone on two positions that conflict?
 For: Roster coordinators, Administrators, department leaders

@@ -1,6 +1,6 @@
-/* Church & Trellis – browser test, part: each position's services (step position-services-clear, 2 Jan 2027).
- * The services are always said; someone who doesn't serve at a service is on offer there only with an Okay; and nothing is ticked at the start
- * when someone is added or joins. One part of tests/app.test.js (PARTS=position-services). Made-up people only. */
+/* Church & Trellis – browser test, part: each position's services (step position-services-clear, then service-times-and-day-gaps, 2 Jan 2027).
+ * The services are always said; someone who doesn't serve at a service is not offered there at all; the roster grid separates the dates;
+ * and nothing is ticked at the start when someone is added or joins. One part of tests/app.test.js (PARTS=position-services). Made-up people only. */
 'use strict';
 module.exports = async function (ctx) {
   const { check, seedDocs, session, finish } = ctx;
@@ -21,51 +21,64 @@ module.exports = async function (ctx) {
   };
   const jan = async s => { await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle(); };
   const rows = s => s.page.$$eval('#modal .add-list .item', els => els.map(e => ({ p: e.dataset.person, act: e.dataset.act, off: e.disabled, t: e.textContent.replace(/\s+/g, ' '), tag: (e.querySelector('.tag') || {}).textContent, small: (e.querySelector('small') || {}).textContent || '' })));
-  const openAdd = async (s, sid) => { await s.page.click('.chip.gap[data-act="rosters:assign"][data-s="' + sid + '"][data-p="door"]'); await s.page.waitForSelector('#modal .add-list .item'); };
+  const openAdd = async (s, sid) => { await s.page.click('.chip.gap[data-act="rosters:assign"][data-s="' + sid + '"][data-p="door"]'); await s.page.waitForSelector('#modal .add-list, #modal .empty'); };
+  const emergencyBtn = s => s.page.$('#modal [data-act="rosters:emergencyassign"]');
   const turns = (docs, p, sid) => Object.keys(docs).filter(k => /^assignments\//.test(k) && docs[k].personId === p && docs[k].serviceId === sid);
 
-  /* ---------- Add someone: a 5pm-only volunteer at 8am ---------- */
+  /* ---------- Add someone: a 5pm-only volunteer is offered at 5pm only ---------- */
   let s = await session('sipho.dlamini@example.com', base()); await jan(s); await openAdd(s, 'svA');
   let list = await rows(s); const at = p => list.find(r => r.p === p) || {};
-  check(at('p20').tag === 'Needs an Okay' && at('p20').act === 'rosters:cfokay' && !at('p20').off && /^Serves at 5pm only( ·|$)/.test(at('p20').small), '8am: a 5pm-only volunteer is not “Available”: “Serves at 5pm only”, Needs an Okay, and can be tapped (' + at('p20').t + ')');
-  check(at('p14').tag === 'Available' && at('p22').tag === 'Available', '…those who serve at 8am are Available');
-  check(list.map(r => r.p).join() !== '' && list.findIndex(r => r.p === 'p20') > list.findIndex(r => r.p === 'p14') && list.findIndex(r => r.p === 'p20') > list.findIndex(r => r.p === 'p22') && list.findIndex(r => r.p === 'p20') < list.findIndex(r => r.p === 'p07'), '…listed below the people who are available and above “Not available” (' + list.map(r => r.p + ':' + r.tag).join() + ')');
-  await s.page.click('#modal .item[data-person="p20"]'); await s.page.waitForSelector('#modal .cf-ask');
-  let win = (await s.page.textContent('#modal')).replace(/\s+/g, ' ');
-  check(/Not one of their services/.test(win) && /serves at Door at 5pm only\. Ask for 8am this once\?/.test(win) && !/\b(he|she|him|her)\b/i.test(await s.page.textContent('#modal .cf-ask')), 'tapping asks: “… serves at Door at 5pm only. Ask for 8am this once?” (' + win.slice(0, 140) + ')');
-  await s.page.click('#modal [data-act="hub:close"]'); await s.settle(); let docs = await s.docsNow();
-  check(!turns(docs, 'p20', 'svA').length, '…Cancel adds nobody');
-  await openAdd(s, 'svA'); await s.page.click('#modal .item[data-person="p20"]'); await s.page.waitForSelector('#modal .cf-ask');
-  await s.page.click('#modal [data-act="rosters:pick"]'); await s.settle(); await s.page.waitForTimeout(2500); await s.settle(); docs = await s.docsNow();
-  check(turns(docs, 'p20', 'svA').length === 1 && docs[turns(docs, 'p20', 'svA')[0]].source === 'manual', '…Okay puts them on at 8am, and the clearing of draft places leaves them there');
-  check(JSON.stringify(docs['skills/p20_door'].times) === '["17:00"]', '…and their volunteering record does not change');
-
-  /* ---------- at 5pm: free, with no Okay ---------- */
-  await openAdd(s, 'svB'); list = await rows(s);
-  check(at('p20').tag === 'Available' && at('p20').act === 'rosters:pick' && !/Serves at/.test(at('p20').small), '5pm: the same person is Available, with no Okay');
-  check(at('p22').tag === 'Needs an Okay' && at('p22').small === 'Serves at 8am or 10am only', '…and someone for two other services: “Serves at 8am or 10am only” (' + at('p22').small + ')');
+  const who = () => list.map(r => r.p).sort().join();
+  check(who() === 'p07,p14,p22' && at('p14').tag === 'Available' && at('p07').tag === 'Not available', '8am: a 5pm-only volunteer is not listed at all, not even under “Not available” (' + who() + ')');
+  check(!(await emergencyBtn(s)), '…and with no emergency helper for 8am, there is no “Show emergency helpers”');
   await s.page.click('#modal [data-act="hub:close"]');
-  await finish(s);   // Change person uses the same window
-  const withTurn = d => { d['assignments/x14'] = { serviceId: 'svA', positionId: 'door', personId: 'p14', status: 'pending', source: 'manual' }; d['positions/door'].needed = 1; };
-  s = await session('sipho.dlamini@example.com', base(withTurn)); await jan(s);
-  await s.page.evaluate(() => document.querySelector('[data-act="rosters:slot"][data-id="x14"]').click()); await s.page.waitForSelector('#modal [data-act="rosters:change"]');
-  await s.page.click('#modal [data-act="rosters:change"]'); await s.page.waitForSelector('#modal .add-list .item'); list = await rows(s);
-  check(at('p20').tag === 'Needs an Okay' && /^Serves at 5pm only( ·|$)/.test(at('p20').small), 'Change person says the same (' + JSON.stringify(list.filter(r => r.p === 'p20')) + ')');
+  await openAdd(s, 'svB'); list = await rows(s);
+  check(at('p20').tag === 'Available' && at('p20').act === 'rosters:pick' && !at('p22').p, '5pm: the same person is Available, and someone for 8am or 10am only is not listed (' + who() + ')');
+  await s.page.click('#modal [data-act="hub:close"]');
+
+  /* ---------- the grid: a line between two dates, none between services on one date ---------- */
+  const starts = () => s.page.$$eval('.matrix thead th.svc-col', ths => ths.map(t => t.dataset.s + (t.classList.contains('day-start') ? '|' : '')));
+  let heads = await starts();
+  check((heads.includes('svA') || heads.includes('svA|')) && heads.includes('svB'), 'the grid: two services on one date are not split (' + heads.slice(0, 4).join() + ')');
+  const lines = await s.page.$$eval('.matrix', ([m]) => {
+    const th = [...m.querySelectorAll('thead th.svc-col')], i = th.findIndex(t => t.classList.contains('day-start'));
+    if (i < 0) return null;
+    const x = th[i].getBoundingClientRect().left;
+    return [...m.querySelectorAll('tbody tr')].map(tr => { const c = [...tr.children].find(e => Math.abs(e.getBoundingClientRect().left - x) < 2); return c ? getComputedStyle(c, '::before').width : 'none'; });
+  });
+  check(!!lines && lines.length > 3 && lines.every(w => w === '2px'), '…and the line before a new date runs through every row, the department rows too (' + JSON.stringify(lines && [...new Set(lines)]) + ')');
   await finish(s);
 
-  /* ---------- away or on a break: can't be added at all ---------- */
-  for (const [what, extra, said] of [['away that day', d => { d['blockouts/away20'] = { personId: 'p20', from: '2031-01-05', to: '2031-01-05' }; }, /Away/], ['on a break', d => { d['skills/p20_door'].pause = { '*': '' }; }, /break/i]]) {
-    s = await session('sipho.dlamini@example.com', base(extra)); await jan(s); await openAdd(s, 'svA'); list = await rows(s);
-    check(at('p20').off && at('p20').tag === 'Not available' && said.test(at('p20').small), what + ': Not available, no Okay (' + at('p20').small + ')');
-    await finish(s);
-  }
+  /* ---------- already on at a time they didn't choose: they stay; Change person doesn't offer others like them ---------- */
+  const withTurn = d => { d['assignments/x20'] = { serviceId: 'svA', positionId: 'door', personId: 'p20', status: 'pending', source: 'manual' }; d['positions/door'].needed = 1; };
+  s = await session('sipho.dlamini@example.com', base(withTurn)); await jan(s); await s.page.waitForTimeout(2500); await s.settle();
+  await s.page.evaluate(() => document.querySelector('[data-act="rosters:slot"][data-id="x20"]').click()); await s.page.waitForSelector('#modal [data-act="rosters:change"]');
+  await s.page.click('#modal [data-act="rosters:change"]'); await s.page.waitForSelector('#modal .add-list .item'); list = await rows(s);
+  check(who() === 'p07,p14,p22', 'Change person lists only those who volunteered for 8am (' + who() + ')');
+  let docs = await s.docsNow();
+  check(turns(docs, 'p20', 'svA').length === 1, '…and someone already on at a time they didn’t choose stays on the roster');
+  await finish(s);
 
-  /* ---------- an emergency helper added with the Okay is not taken off again ---------- */
+  /* ---------- a record with no times is offered at every service ---------- */
+  s = await session('sipho.dlamini@example.com', base()); await jan(s); await openAdd(s, 'svA'); list = await rows(s); const a8 = !!at('p14').p;
+  await s.page.click('#modal [data-act="hub:close"]'); await openAdd(s, 'svB'); list = await rows(s);
+  check(a8 && at('p14').tag === 'Available', 'a record with no times is listed at 8am and at 5pm');
+  await finish(s);
+
+  /* ---------- nobody for this time ---------- */
+  s = await session('sipho.dlamini@example.com', base(d => { delete d['skills/p14_door']; delete d['skills/p07_door']; delete d['skills/p22_door']; })); await jan(s); await openAdd(s, 'svA');
+  let win = (await s.page.textContent('#modal')).replace(/\s+/g, ' ');
+  check(/Nobody has volunteered for Door at 8am/.test(win) && !!(await s.page.$('#modal a[href="#/rosters/teams"]')) && !(await emergencyBtn(s)), 'nobody for 8am: said plainly, with “Volunteers and positions” (' + win.slice(0, 120) + ')');
+  await finish(s);
+
+  /* ---------- emergency helpers: only those for this time ---------- */
   s = await session('sipho.dlamini@example.com', base(d => { d['skills/p20_door'].frequency = 'emergency'; })); await jan(s); await openAdd(s, 'svA');
-  await s.page.click('#modal [data-act="rosters:emergencyassign"]'); await s.page.waitForSelector('#modal [data-act="rosters:cfokay"][data-person="p20"]');
-  await s.page.click('#modal .item[data-person="p20"]'); await s.page.waitForSelector('#modal .cf-ask'); await s.page.click('#modal [data-act="rosters:pick"]');
-  await s.settle(); await s.page.waitForTimeout(2500); await s.settle(); docs = await s.docsNow();
-  check(turns(docs, 'p20', 'svA').length === 1, 'an emergency helper added with the Okay stays on the roster');
+  check(!(await emergencyBtn(s)), 'a 5pm emergency helper: no “Show emergency helpers” at 8am');
+  await s.page.click('#modal [data-act="hub:close"]'); await openAdd(s, 'svB');
+  await s.page.click('#modal [data-act="rosters:emergencyassign"]'); await s.page.waitForSelector('#modal [data-act="rosters:pick"][data-person="p20"]'); list = await rows(s);
+  check(at('p20').tag === 'Available' && !at('p22').p, '…and at 5pm they are listed');
+  await s.page.click('#modal .item[data-person="p20"]'); await s.settle(); await s.page.waitForTimeout(2500); await s.settle(); docs = await s.docsNow();
+  check(turns(docs, 'p20', 'svB').length === 1 && docs[turns(docs, 'p20', 'svB')[0]].source === 'emergency', '…and can be added');
   await finish(s);
 
   /* ---------- a department leader's list gives the same answer ---------- */
@@ -75,14 +88,13 @@ module.exports = async function (ctx) {
     d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], away: [], groups: [], skills: [{ id: 'k', personId: 'p20', positionId: 'proj', frequency: 'weekly', times: ['17:00'] }] };
   };
   s = await session('tim.jacobs@example.com', base(leader)); await s.go('rosters/team/tech'); await s.settle();
-  const gap = '.chip.gap[data-act="rosters:lassign"][data-s="svA"][data-p="proj"]';
-  for (let i = 0; i < 4 && !(await s.page.$(gap)); i++) { const next = await s.page.$('[data-act="rosters:lmonth"][data-d="1"]'); if (!next) break; await next.click(); await s.settle(); }
-  await s.page.click(gap); await s.page.waitForSelector('#modal .cand');
-  const cand = (await s.page.textContent('#modal .cand')).replace(/\s+/g, ' ');
-  check(/Can’t · Serves at 5pm only/.test(cand) && !!(await s.page.$('#modal [data-act="rosters:cfokay"][data-person="p20"]')) && !(await s.page.$('#modal [data-act="rosters:lpickgo"]')), 'the leader’s “Who could serve?”: Can’t, serves at 5pm only, with Add with an Okay… (' + cand + ')');
-  await s.page.click('#modal [data-act="rosters:cfokay"]'); await s.page.waitForSelector('#modal .cf-ask');
-  await s.page.click('#modal [data-act="rosters:lpickgo"]'); await s.settle(); docs = await s.docsNow();
-  check(turns(docs, 'p20', 'svA').length === 1, '…and the leader’s Okay puts them on');
+  const gap = sid => '.chip.gap[data-act="rosters:lassign"][data-s="' + sid + '"][data-p="proj"]';
+  for (let i = 0; i < 4 && !(await s.page.$(gap('svA'))); i++) { const next = await s.page.$('[data-act="rosters:lmonth"][data-d="1"]'); if (!next) break; await next.click(); await s.settle(); }
+  await s.page.click(gap('svA')); await s.page.waitForSelector('#modal .dlg-body');
+  win = (await s.page.textContent('#modal')).replace(/\s+/g, ' ');
+  check(/Nobody has volunteered for .+ at 8am/.test(win) && !(await s.page.$('#modal .cand')) && !(await s.page.$('#modal [data-act="rosters:cfokay"]')), 'the leader’s “Who could serve?” at 8am: the 5pm-only volunteer is not there, for the church office or a leader with an Okay (' + win.slice(0, 120) + ')');
+  await s.page.click('#modal [data-act="hub:close"]'); await s.page.click(gap('svB')); await s.page.waitForSelector('#modal .cand');
+  check(!!(await s.page.$('#modal [data-act="rosters:lpickgo"][data-person="p20"]')), '…and at 5pm they can be added');
   await finish(s);
 
   /* ---------- the services are said ---------- */

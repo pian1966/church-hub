@@ -370,7 +370,6 @@ I18n.rows([
     ['Kept apart from someone already serving', 'Word apart gehou van iemand wat reeds dien', 'Uhlukaniswe nomuntu osevele ekhonza', 'Uhlulwe kumntu osele ekhonza'],
     ['Available', 'Beskikbaar', 'Uyatholakala', 'Uyafumaneka'],
     ['Not available', 'Nie beskikbaar nie', 'Akatholakali', 'Akafumaneki'],
-    ['No one is in this department yet. Add volunteers under Volunteers and positions.', 'Niemand is nog in hierdie departement nie. Voeg vrywilligers onder Vrywilligers en posisies by.', 'Akekho okwamanje kulo mnyango. Engeza amavolontiya ngaphansi kwethi Amavolontiya nezikhundla.', 'Akukabikho mntu kweli sebe. Yongeza amavolontiya phantsi kwethi Amavolontiya nezikhundla.'],
     ['Manage departments', 'Bestuur departemente', 'Phatha iminyango', 'Lawula amasebe'],
     ['Who can serve in each position, and how often they’d like to.', 'Wie in elke posisie kan dien, en hoe gereeld hulle wil.', 'Ukuthi ngubani ongakhonza esikhundleni ngasinye, nokuthi bafuna kangaki.', 'Ngubani onokukhonza kwisikhundla ngasinye, nokuba bafuna kangaphi.'],
     ['New department', 'Nuwe departement', 'Umnyango omusha', 'Isebe elitsha'],
@@ -858,7 +857,6 @@ I18n.rows([
     ["Other departments’ drafts are hidden to keep this page tidy. Tap to show them.", "Ander departemente se konsepte is versteek om hierdie bladsy netjies te hou. Tik om dit te wys.", "Okusalungiswayo kwezinye iminyango kufihliwe ukugcina leli khasi lihlanzekile. Thinta ukukubonisa.", "Uyilo lwamanye amasebe lufihliwe ukugcina eli phepha lilungile. Cofa ukulubonisa."],
     ["Tap to hide other departments’ drafts again.", "Tik om ander departemente se konsepte weer te versteek.", "Thinta ukufihla futhi okusalungiswayo kwezinye iminyango.", "Cofa ukufihla kwakhona uyilo lwamanye amasebe."],
     ["Who could serve?", "Wie kan dien?", "Ubani ongakhonza?", "Ngubani onokukhonza?"],
-    ["Nobody is on this department’s list for this role yet.", "Niemand is nog op hierdie departement se lys vir hierdie rol nie.", "Akekho olwini lwalo mnyango lwalo msebenzi okwamanje.", "Akukho mntu kuluhlu lweli sebe lalo msebenzi okwangoku."],
     ["Let {name} make this roster?", "Laat {name} hierdie rooster maak?", "Mayenze u-{name} lolu hlelo?", "Makwenze u-{name} olu ludwe?"],
     ["Right now the office makes the {team} roster. You can let its leaders make it instead – the office still publishes every month.", "Tans maak die kantoor die {team}-rooster. Jy kan sy leiers dit laat maak – die kantoor publiseer steeds elke maand.", "Okwamanje ihhovisi lenza uhlelo lwe-{team}. Ungavumela abaholi bayo balwenze – ihhovisi lisazoshicilela njalo ngenyanga.", "Okwangoku iofisi yenza uludwe lwe-{team}. Ungavumela abakhokheli bayo balwenze – iofisi isaza kupapasha rhoqo ngenyanga."],
     ["Yes, department leaders", "Ja, departementsleiers", "Yebo, abaholi bomnyango", "Ewe, abakhokheli besebe"],
@@ -1554,10 +1552,8 @@ I18n.rows([
     ["Venue: {now}", "Plek: {now}", "Indawo: {now}", "Indawo: {now}"],   // zu, xh: needs a fluent speaker
     ["the church", "die kerk", "isonto", "icawa"],   // zu, xh: needs a fluent speaker
     ["If you have already answered, your answer stays. If this doesn’t suit you, please tap “I can’t make it”. Thank you for serving! 🙏", "As jy reeds geantwoord het, bly jou antwoord. As dit jou nie pas nie, tik asseblief “Ek kan nie”. Dankie dat jy dien! 🙏", "Uma usuphendulile, impendulo yakho ihlala injalo. Uma lokhu kungakulungeli, sicela uthinte “Angeke ngikwazi”. Siyabonga ngokukhonza! 🙏", "Ukuba sele uphendule, impendulo yakho ihlala injalo. Ukuba oku akukulungelanga, nceda ucofe “Andizukwazi”. Enkosi ngokukhonza! 🙏"],   // zu, xh: needs a fluent speaker
-    ['Serves at {services} only', 'Dien net om {services}', 'Ukhonza ku-{services} kuphela', 'Ukhonza kwi-{services} kuphela'],   // zu, xh: needs a fluent speaker
-    ['{name} serves at {position} at {services} only. Ask for {service} this once?', '{name} dien net om {services} by {position}. Vra vir {service} hierdie een keer?', 'U-{name} ukhonza ku-{position} ku-{services} kuphela. Celela i-{service} kulokhu kuphela?', 'U-{name} ukhonza ku-{position} kwi-{services} kuphela. Cela i-{service} kube kanye nje?'],   // zu, xh: needs a fluent speaker
-    ['Not one of their services', 'Nie een van hul dienste nie', 'Akuyona enye yezinkonzo zabo', 'Asiyonye yeenkonzo zabo'],   // zu, xh: needs a fluent speaker
-    ['You can do this. Their volunteering record stays as it is.', 'Jy kan dit doen. Hul vrywilligerrekord bly soos dit is.', 'Ungakwenza lokhu. Irekhodi labo lokuvolontiya lihlala linjalo.', 'Ungakwenza oku. Irekhodi labo lokuvolontiya lihlala linjalo.'],   // zu, xh: needs a fluent speaker
+    ['Nobody has volunteered for {position} at {time}', 'Niemand het aangebied vir {position} om {time} nie', 'Akekho ozinikele ku-{position} ngo-{time}', 'Akukho mntu uzinikeleyo kwi-{position} ngo-{time}'],   // zu, xh: needs a fluent speaker
+    ['Nobody else has volunteered for {position} at {time}', 'Niemand anders het aangebied vir {position} om {time} nie', 'Akekho omunye ozinikele ku-{position} ngo-{time}', 'Akukho mntu wumbi uzinikeleyo kwi-{position} ngo-{time}'],   // zu, xh: needs a fluent speaker
     // How often people serve (js/serve-load-ui.js)
     ["Who may be doing too much", "Wie dalk te veel doen", "Ubani okungenzeka wenza kakhulu", "Ngubani onokuba wenza kakhulu"],   // zu, xh: needs a fluent speaker
     ["Who is on, and any gaps", "Wie aan diens is, en enige gapings", "Ubani okhona, nezikhala", "Ngubani okhoyo, nezikhewu"],   // zu, xh: needs a fluent speaker

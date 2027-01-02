@@ -1,13 +1,19 @@
 {
   "date": "2027-01-02",
-  "who": ["everyone"],
-  "app": "serve",
-  "btn": ["Serve"],
+  "who": [
+    "admin",
+    "rosters",
+    "deptlead"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Rosters"
+  ],
   "text": {
-    "en": "When you join a position on <b>Serve</b>, no service is ticked for you: tap each one you can serve at.",
-    "af": "As jy op <b>Dien</b> by ’n posisie aansluit, is geen diens vir jou gemerk nie: tik op elkeen waar jy kan dien.",
-    "zu": "Lapho ujoyina isikhundla ku-<b>Khonza</b>, ayikho inkonzo oyikhethelwayo: thepha ngayinye ongakhonza kuyo.",
-    "xh": "Xa ujoyina isikhundla ku-<b>Khonza</b>, akukho nkonzo uyikhethelweyo: cofa nganye onokukhonza kuyo.",
-    "st": "Ha o kena boemong ho <b>Sebeletsa</b>, ha ho tshebeletso e o tshwailweng: tobetsa e nngwe le e nngwe eo o ka sebeletsang ho yona."
+    "en": "When you add someone to a position under <b>Rosters</b>, you choose which services they serve at.",
+    "af": "Wanneer jy iemand onder <b>Roosters</b> by ’n posisie voeg, kies jy by watter dienste hulle dien.",
+    "zu": "Lapho ungeza umuntu esikhundleni ku-<b>Amarosta</b>, ukhetha izinkonzo akhonza kuzo.",
+    "xh": "Xa usongeza umntu kwisikhundla phantsi kwe-<b>Iirosta</b>, ukhetha iinkonzo akhonza kuzo.",
+    "st": "Ha o eketsa motho boemong tlasa <b>Manane</b>, o kgetha ditshebeletso tseo a sebeletsang ho tsona."
   }
 }

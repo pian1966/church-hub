@@ -34,7 +34,7 @@ When no draft is open, the button is **Fill the gaps for me**. It fills the serv
 
 Tap an empty place to open **Add someone**. It shows who is **Available** and why others are not.
 
-Someone who serves in the position at other services only has the tag *Needs an Okay*. Tap the name to add them this once.
+Only people who volunteered for that service time are listed. Someone who serves in the position at other services only is not shown. If nobody volunteered for that time, the window says so.
 
 ![Adding someone to an empty place.](img/co-add-someone.png)
 

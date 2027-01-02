@@ -68,7 +68,7 @@ module.exports = async function (ctx) {
   /* ---------- nobody for this time ---------- */
   s = await session('sipho.dlamini@example.com', base(d => { delete d['skills/p14_door']; delete d['skills/p07_door']; delete d['skills/p22_door']; })); await jan(s); await openAdd(s, 'svA');
   let win = (await s.page.textContent('#modal')).replace(/\s+/g, ' ');
-  check(/Nobody has volunteered for Door at 8am/.test(win) && !!(await s.page.$('#modal a[href="#/rosters/teams"]')) && !(await emergencyBtn(s)), 'nobody for 8am: said plainly, with “Volunteers and positions” (' + win.slice(0, 120) + ')');
+  check(/Nobody has volunteered for Door at 8am/.test(win) && !!(await s.page.$('#modal a[href="#/rosters/teams"]')) && !(await emergencyBtn(s)), 'nobody for 8am: said plainly, with “Departments and positions” (' + win.slice(0, 120) + ')');
   await finish(s);
 
   /* ---------- emergency helpers: only those for this time ---------- */
@@ -105,7 +105,7 @@ module.exports = async function (ctx) {
   check(/Projection[^:]*: Monthly/.test(text), '…a position at one service only stays “Monthly”');
   await s.go('people/p/p20'); await s.settle(); check(/Door: 5pm monthly/.test(await s.text()), '…and one service of three is still named');
   await s.go('rosters/teams'); await s.settle();
-  check(/8am, 10am or 5pm monthly/.test(await s.page.textContent('.pos-row[data-p="door"]')), 'Rosters → Volunteers names them too');
+  check(/8am, 10am or 5pm monthly/.test(await s.page.textContent('.pos-row[data-p="door"]')), 'Rosters → Departments and positions names them too');
 
   /* ---------- Add to a position: nothing ticked at the start ---------- */
   const on = sel => s.page.$$eval(sel + ' .sc-services .pchip', els => els.filter(e => e.getAttribute('aria-pressed') === 'true').map(e => e.dataset.v).join());

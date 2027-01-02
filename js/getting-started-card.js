@@ -12,8 +12,8 @@
   var WORDS = {
     prepare: [TX('Prepare existing rosters'), TX('Run this once to turn on drafts. Every scheduled position already on the roster stays as it is, and nobody is told anything.'), TX('Prepare existing rosters')],
     services: [TX('Services'), TX('A roster needs dates: add the services that are coming.'), TX('Service dates')],
-    departments: [TX('Departments and positions'), TX('These are the jobs on the roster, such as welcoming or sound.'), TX('Volunteers and positions')],
-    people: [TX('Volunteers'), TX('Only people in a position can be put on the roster.'), TX('Volunteers and positions')],
+    departments: [TX('Departments and positions'), TX('These are the jobs on the roster, such as welcoming or sound.'), TX('Departments and positions')],
+    people: [TX('Volunteers'), TX('Only people in a position can be put on the roster.'), TX('Departments and positions')],
     who: [TX('Who rosters'), TX('The office makes every roster unless you choose a leader.'), TX('Set up')],
     away: [TX('Ask who’s away'), TX('Ask before you fill the roster, so nobody is put on a day they are away.'), TX('Ask who’s away…')],
     fill: [TX('Fill the roster'), TX('Start a draft and put names on it. Volunteers don’t see a draft.'), TX('Open the roster')],

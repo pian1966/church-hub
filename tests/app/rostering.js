@@ -1856,7 +1856,7 @@ module.exports = async function (ctx) {
   check(/Days away· [1-9]\d* (person|people)/.test(away), 'Roster: Days away says how many are away in the dates shown (' + away + ')');
   await s.page.click('.ro-away'); await s.page.waitForSelector('[data-act="rosters:addaway"]');
   check(await h1(s) === 'Days away' && await onTab(s) === '#/rosters', 'it opens Days away, under the Roster tab');
-  for (const [where, title, tab] of [['rosters/teams', 'Volunteers and positions', '#/rosters/teams'], ['rosters/services', 'Services', '#/rosters/setup'], ['rosters/together', 'Serving together', '#/rosters/setup'], ['rosters/away', 'Days away', '#/rosters'], ['rosters/dates', 'Service dates', '#/rosters/dates'], ['rosters/setup', 'Set up', '#/rosters/setup']]) {
+  for (const [where, title, tab] of [['rosters/teams', 'Departments and positions', '#/rosters/teams'], ['rosters/services', 'Services', '#/rosters/setup'], ['rosters/together', 'Serving together', '#/rosters/setup'], ['rosters/away', 'Days away', '#/rosters'], ['rosters/dates', 'Service dates', '#/rosters/dates'], ['rosters/setup', 'Set up', '#/rosters/setup']]) {
     await s.go(where); check(await h1(s) === title && await onTab(s) === tab, '#/' + where + ' opens “' + title + '” under the right tab');
   }
   check(!!(await s.page.$('.setup a[href="#/rosters/services"]')) && !!(await s.page.$('.setup [data-act="rosters:rhythm"]')) && !!(await s.page.$('#setup-who')) && !!(await s.page.$('.setup a[href="#/rosters/together"]')) && !!(await s.page.$('.setup #cf-panel #cf-switch')) && !!(await s.page.$('.setup .rs-prep')),
@@ -1887,8 +1887,8 @@ module.exports = async function (ctx) {
     check(!(await s.page.$('.setup')) && !(await s.page.$('[data-act="rosters:teamby"]')) && !(await s.page.$('main nav.seg a[href="#/rosters/setup"]')), who + ': no Set up page and no tabs for it'); await finish(s);
   }
   {
-  /* ---------- Volunteers and positions, slim (step P) ---------- */
-  console.log('Volunteers and positions, slim:');
+  /* ---------- Departments and positions, slim (step P) ---------- */
+  console.log('Departments and positions, slim:');
   const slim = seedDocs(); slim['rosterConfig/main'] = { draftsOn: true };
   s = await session('linda.pillay@example.com', slim); await s.go('rosters/teams'); await s.page.waitForSelector('.pos-row');
   const rowsNow = await s.page.$$eval('.pos-row', els => els.map(r => ({ acts: [...r.querySelectorAll('button')].filter(b => !b.closest('.pos-names') && !b.classList.contains('pos-grip')).map(b => b.dataset.act).join(), extra: !!r.querySelector('.need-step, .tip, .need-line'), name: !!r.querySelector('.pos-name'), chips: !!r.querySelector('.svc-chips'), fill: !!r.querySelector('.pos-names > summary, p.hint') })));
@@ -1897,7 +1897,7 @@ module.exports = async function (ctx) {
   const rowIds = () => s.page.$$eval('.team-panel[data-sort="welcome"] .pos-row', els => els.map(e => e.dataset.p));
   const wasOrder = await rowIds(), lastOne = wasOrder[wasOrder.length - 1];
   check(wasOrder.length > 1 && (await s.page.$$('.team-panel[data-sort="welcome"] .pos-grip')).length === wasOrder.length && /Drag a department or a position/.test(await s.page.textContent('.sort-hint')), 'each position has dots to drag it by, and the hint says so');
-  check(/\d+ volunteers?/.test(await s.page.textContent('.team-panel[data-sort="welcome"]')) && /Volunteers and positions/.test(await s.page.textContent('.page-head h1')), 'the page says volunteers, in its title and its counts');
+  check(/\d+ volunteers?/.test(await s.page.textContent('.team-panel[data-sort="welcome"]')) && /Departments and positions/.test(await s.page.textContent('.page-head h1')), 'the page says volunteers, in its title and its counts');
   await s.page.$eval('.team-panel[data-sort="welcome"]', e => e.scrollIntoView({ block: 'start' }));
   const gripFrom = await (await s.page.$('.pos-row[data-p="' + lastOne + '"] .pos-grip')).boundingBox(), over = await (await s.page.$('.pos-row[data-p="' + wasOrder[0] + '"] .pos-head')).boundingBox();
   await s.page.mouse.move(gripFrom.x + gripFrom.width / 2, gripFrom.y + gripFrom.height / 2); await s.page.mouse.down();
@@ -1987,7 +1987,7 @@ module.exports = async function (ctx) {
       const lines = await s.page.$$eval('main nav.seg a', l => new Set(l.map(e => Math.round(e.getBoundingClientRect().top))).size); if (lines !== 1) wide.push(where + ': tabs on ' + lines + ' rows');
       if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
     }
-    check(!wide.length, lang + ' at 390px: the tabs keep to one row, the open one in sight, and Roster, Volunteers and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
+    check(!wide.length, lang + ' at 390px: the tabs keep to one row, the open one in sight, and Roster, Departments and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
     await finish(s);
   }
 

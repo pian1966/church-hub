@@ -98,7 +98,7 @@ module.exports = async function (ctx) {
   const rows = await s.page.$$eval('#modal .list .item', els => els.map(e => ({ text: e.textContent, cut: [...e.querySelectorAll('small')].some(x => x.scrollWidth > x.clientWidth) })));
   check(rows.some(r => /Serves together with/.test(r.text)) && rows.every(r => !r.cut), 'Add someone on a phone: the whole “Serves together with …” line can be read');
   check(rows.some(r => /Available/.test(r.text)) && rows.every(r => (r.text.match(/Available/g) || []).length <= 1), '…“Available” is said once in a row');
-  check(await s.page.$eval('#modal .dlg-foot a[href="#/rosters/teams"] svg path', p => p.getAttribute('d')) === 'M5 12h14M13 6l6 6-6 6', '…and Volunteers and positions has an arrow, not a cross');
+  check(await s.page.$eval('#modal .dlg-foot a[href="#/rosters/teams"] svg path', p => p.getAttribute('d')) === 'M5 12h14M13 6l6 6-6 6', '…and Departments and positions has an arrow, not a cross');
   await finish(s);
 
   /* ---------- walk-through 2, section 6: a volunteer's To do names the page they have ---------- */

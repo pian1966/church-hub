@@ -320,7 +320,7 @@ module.exports = async function (ctx) {
   check(docs['details/p14'].address.city === 'Hilton' && docs['details/p14'].address.street === '7 Oak Rd', 'Town or city can be changed for many people too (spaces trimmed)');
   await s.go('settings/access');
   const pastors = await s.page.evaluate(() => Store.find('people', p => p.active !== false && p.appRole === 'pastor' && p.familyRole !== 'child').map(p => p.lastName));
-  const tip = await s.page.getAttribute('.who-has[data-role="pastor"] summary', 'title');
+  const tip = await s.page.getAttribute('.who-has[data-role="pastor"] summary', 'data-tip');
   await s.page.click('.who-has[data-role="pastor"] summary');
   const shown = await s.page.textContent('.who-has[data-role="pastor"] .who-list');
   check(pastors.length > 0 && pastors.every(n => tip.includes(n) && shown.includes(n)), 'Settings: pointing at (or tapping) the number of Pastors shows their names: ' + tip);

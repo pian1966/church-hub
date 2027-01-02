@@ -223,7 +223,7 @@ module.exports = async function (ctx) {
   check(set.ccli.songselect === true && set.ccli.licence === '0000000' && set.ccli.kinds.join() === 'digital' && (set.musicTeams || []).join() === 'worship', 'switched on, beside the licence: every other box stays');
   await s.go('order/se2'); await s.page.waitForSelector('.od-item'); await act(s, 'add'); await s.page.waitForSelector('#modal #od-t'); await s.page.click('#od-kind [data-v="song"]');
   await titleBox(s, 'made up tune'); await s.page.waitForSelector('.sg-ss');
-  const a = await s.page.$eval('.sg-ss', x => [x.textContent, x.href, x.target, x.rel, x.title, x === x.parentNode.querySelector('.sg-ss:last-of-type'), x.nextElementSibling.textContent]);
+  const a = await s.page.$eval('.sg-ss', x => [x.textContent, x.href, x.target, x.rel, x.dataset.tip, x === x.parentNode.querySelector('.sg-ss:last-of-type'), x.nextElementSibling.textContent]);
   check(/Look for “made up tune” on SongSelect/.test(a[0]) && a[1] === 'https://songselect.ccli.com/' && a[2] === '_blank' && /noopener/.test(a[3]) && /copies the words/.test(a[4]) && /Download the ChordPro file there/.test(a[6]), 'the last line: SongSelect’s front page in a new tab, and what to do there');
   await s.page.evaluate(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: w => { window.__copied = w; return Promise.resolve(); } } }); document.querySelector('.sg-ss').addEventListener('click', e => e.preventDefault()); });
   await s.page.click('.sg-ss');

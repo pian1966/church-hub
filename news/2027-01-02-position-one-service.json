@@ -1,0 +1,16 @@
+{
+  "date": "2027-01-02",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [],
+  "text": {
+    "en": "When a position runs at one service only, the window to add or change a volunteer now says which one, and where to add another.",
+    "af": "Wanneer ’n posisie net by een diens nodig is, sê die venster waar jy ’n vrywilliger byvoeg of verander nou watter een, en waar om nog een by te voeg.",
+    "zu": "Uma isikhundla sidingeka enkonzweni eyodwa kuphela, iwindi lokwengeza noma lokushintsha ivolontiya manje lisho ukuthi iyiphi, nokuthi ungayengeza kuphi enye.",
+    "xh": "Xa isikhundla sifuneka kwinkonzo enye kuphela, iwindow yokongeza okanye yokutshintsha ivolontiya ngoku ixela ukuba yeyiphi, nokuba ungayongeza phi enye.",
+    "st": "Ha boemo bo hlokeha tshebeletsong e le nngwe feela, fensetere ya ho eketsa kapa ho fetola moithaopi jwale e bolela hore ke efe, le moo o ka eketsang e nngwe."
+  }
+}

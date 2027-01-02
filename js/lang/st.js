@@ -7694,6 +7694,8 @@ I18n.add('st', {
     "Who is in it?": "Ke bomang ba ka ho sona?",   // needs a fluent speaker
     "This department has no positions yet.": "Lefapha lena ha le na maemo ho fihlela jwale.",   // needs a fluent speaker
     "Which services?": "Ditshebeletso dife?",   // needs a fluent speaker
+    "This position only runs at {service}.": "Boemo bona bo hlokeha ka {service} feela.",   // needs a fluent speaker
+    "To add another service, go to Rosters → Set up → Services.": "Ho eketsa tshebeletso e nngwe, eya ho Manane a tshebeletso → Hlophisa → Ditshebeletso.",   // needs a fluent speaker
     "Tap at least one service.": "Tobetsa bonyane tshebeletso e le nngwe.",   // needs a fluent speaker
     "Tap how often.": "Tobetsa hore hangata hakae.",   // needs a fluent speaker
     "{name}: {what}": "{name}: {what}",   // needs a fluent speaker

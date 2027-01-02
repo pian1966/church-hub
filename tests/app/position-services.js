@@ -109,6 +109,8 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-act="hub:close"]');
   await s.page.click('.pos-row[data-p="proj"] [data-act="rosters:addmember"]'); await s.page.waitForSelector('#modal .am-who'); await s.page.click('#modal .am-who >> nth=0');
   check(!(await s.page.$('#am-how .sc-services')) && !(await s.page.isDisabled(save)), '…a position at one service asks nothing');
+  const only = async sel => (await s.page.$(sel + ' .sc-one')) ? (await s.page.textContent(sel + ' .sc-one')) : '';
+  check(/This position only runs at \S+\. To add another service, go to Rosters → Set up → Services\.$/.test(await only('#am-how')), '…and says which one, and where to add another');
   await s.page.click('#modal [data-act="hub:close"]');
   await s.page.click('[data-act="rosters:teamslot"][data-s="17:00"]'); await s.settle();
   await s.page.click('.pos-row[data-p="door"] [data-act="rosters:addmember"]'); await s.page.waitForSelector('#modal .am-who');

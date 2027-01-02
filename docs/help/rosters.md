@@ -467,7 +467,7 @@ For: Roster coordinators, Administrators
 Also asked: Add a volunteer. Who can serve in each position?
 
 Open **Rosters → Volunteers**, find the position and tap **Add**. Tap the names of everyone you want (find one with **Find a name**), choose at which services and how often
-(**Monthly** to start with; no service is chosen for you, so tap each one that applies – all may be chosen. If you are showing one service at the top, that one is already chosen), then tap the button at the bottom, for example **Add 3 volunteers**. The list leaves out people who are already on the position. If you search for one of them, their name shows greyed, with **Already on** and the position, and how often they serve; it can't be tapped. Everyone you tapped gets the same choice; change one person afterwards on their page.
+(**Monthly** to start with; no service is chosen for you, so tap each one that applies – all may be chosen. If you are showing one service at the top, that one is already chosen. A position that runs at one service only says so, with nothing to choose; to add another, go to **Rosters → Set up → Services**), then tap the button at the bottom, for example **Add 3 volunteers**. The list leaves out people who are already on the position. If you search for one of them, their name shows greyed, with **Already on** and the position, and how often they serve; it can't be tapped. Everyone you tapped gets the same choice; change one person afterwards on their page.
 Staff can also do this from the person's page with **Edit volunteering**: each position they serve in has its own line and **Change**, so changing one never changes another,
 and **Add a position** puts them in a new one.
 

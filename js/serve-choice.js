@@ -83,7 +83,12 @@
   function svcChip(x) { return '<span class="svc-chip" style="' + theme(x) + '">' + esc(label(x.id)) + '</span>'; }
 
   function servicesPart(st, prefix) {
-    if (st.slots.length < 2) return '';
+    if (st.slots.length === 1) {   // nothing to choose, so say why (and, for the church office, where to change it)
+      var one = st.slots[0], office = prefix === 'people' || prefix === 'rosters';
+      return '<div class="sc-part sc-one"><span class="fl">' + T('Service') + '</span><div class="pchips">' + svcChip(one) + '</div><p class="hint sc-hint">' +
+        T('This position only runs at {service}.', { service: esc(label(one.id)) }) + (office ? ' ' + T('To add another service, go to Rosters → Set up → Services.') : '') + '</p></div>';
+    }
+    if (!st.slots.length) return '';
     var q = T('Which services?');
     return '<div class="sc-part sc-services"><span class="fl">' + q + '</span>' + group(q, st.slots.map(function (x) {
       return chip(prefix, { k: 'svc', v: x.id }, !!st.on[x.id], label(x.id), theme(x));

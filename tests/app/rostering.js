@@ -2262,7 +2262,8 @@ module.exports = async function (ctx) {
   check((await s.page.textContent('#modal')).includes('Add to ' + gap.name) && (await s.page.getAttribute('#modal [data-act="rosters:savemember"]', 'data-p')) === gap.p, 'Add a person to this position opens Add for that position');
   await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
   await s.page.click('.ro-gap [data-act="rosters:assign"]'); await s.page.waitForSelector('#modal .dlg-foot');
-  check((await s.page.textContent('#modal')).includes(gap.name + ' · ') && (await s.page.getAttribute('#modal [data-act="rosters:emergencyassign"]', 'data-s')) === gap.s && (await s.page.getAttribute('#modal [data-act="rosters:emergencyassign"]', 'data-p')) === gap.p, 'Ask someone directly opens the picker for that place and date');
+  const opened = await s.page.evaluate(() => { const items = [...document.querySelectorAll('#modal .add-list .item')], em = document.querySelector('#modal [data-act="rosters:emergencyassign"]'); return items.map(e => e.dataset.s + '/' + e.dataset.p).concat(em ? [em.dataset.s + '/' + em.dataset.p] : []); });
+  check((await s.page.textContent('#modal')).includes(gap.name + ' · ') && opened.every(x => x === gap.s + '/' + gap.p) && (opened.length > 0 || /Nobody (else )?has volunteered for /.test(await s.page.textContent('#modal'))), 'Ask someone directly opens the picker for that place and date');
   await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
   check((await s.page.$$('.ro-gaps [data-act="rosters:emergencyfill"]')).length === 1, 'at the foot, once: Also ask emergency-only volunteers');
   await s.page.click('.ro-gaps [data-act="rosters:emergencyfill"]'); await s.settle();

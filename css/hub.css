@@ -282,6 +282,12 @@ html[data-mode=dark] .team-filter .ro-chip.svc.on { background: color-mix(in srg
 .matrix .team-row th { background: var(--surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 14px; }
 .matrix .team-row td.tm { background: var(--surface-2); padding: 0; }
 .matrix .team-row .team-name { position: sticky; left: 14px; }   /* the department's name stays in sight when the grid is moved across */
+.matrix .team-row th.team-head .team-name { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; background: inherit; padding-right: 8px; }   /* its own column holds it in sight; a long name lies over the empty cells beside it */
+/* Two dates apart: a wider gap with a line down it, from the date to the last row. Services on one date stay close together */
+.matrix th.day-start, .matrix td.day-start { padding-left: 18px; }
+.matrix td.day-start .chip.gap { white-space: nowrap; }   /* the gap must not make "Add someone" break onto two lines */
+.matrix td.day-start:not(.cx), .matrix td.cx.day-start { position: relative; }
+.matrix .day-start::before { content: ""; position: absolute; top: 0; bottom: -1px; left: 5px; width: 2px; background: color-mix(in srgb, var(--muted) 60%, transparent); }
 /* Each team's rows get a faint tint of their own, so one team's rows don't run into the next (tb-0 … tb-5, set in mod-rosters.js) */
 .matrix tr.tb-0 > th, .matrix tr.tb-0 > td { background-color: color-mix(in srgb, #6aa88f 7%, var(--surface)); }
 .matrix tr.tb-1 > th, .matrix tr.tb-1 > td { background-color: color-mix(in srgb, #d9a25f 8%, var(--surface)); }

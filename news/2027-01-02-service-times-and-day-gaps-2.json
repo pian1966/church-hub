@@ -1,0 +1,19 @@
+{
+  "date": "2027-01-02",
+  "who": [
+    "admin",
+    "rosters",
+    "deptlead"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Rosters"
+  ],
+  "text": {
+    "en": "On the roster grid under <b>Rosters</b>, a line now separates one date from the next.",
+    "af": "Op die roosterblad onder <b>Roosters</b> skei ’n lyn nou een datum van die volgende.",
+    "zu": "Kwithebula lerosta ku-<b>Amarosta</b>, umugqa manje uhlukanisa olunye usuku nolulandelayo.",
+    "xh": "Kwitheyibhile yerosta phantsi kwe-<b>Iirosta</b>, umgca ngoku wahlula umhla omnye komnye.",
+    "st": "Lenaneng tlasa <b>Manane</b>, mola jwale o arola letsatsi le leng ho le latelang."
+  }
+}

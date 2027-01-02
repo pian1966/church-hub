@@ -3865,7 +3865,6 @@ I18n.add('st', {
     "Serves together with {names} (when possible)": "O sebeletsa mmoho le {names} (ha ho kgoneha)",
     "Available": "O a fumaneha",
     "Not available": "Ha a fumanehe",
-    "No one is in this department yet. Add volunteers under Volunteers and positions.": "Ha ho motho lefapheng lena hajwale. Eketsa baithaopi tlasa Baithaopi le maemo.",
     "Manage departments": "Laola mafapha",
     "Who can serve in each position, and how often they’d like to.": "Hore na ke mang ya ka sebeletsang boemong bo bong le bo bong, le hore ba batla kgafetsa hakae.",
     "New department": "Lefapha le lecha",
@@ -6700,7 +6699,6 @@ I18n.add('st', {
     "Other departments’ drafts are hidden to keep this page tidy. Tap to show them.": "Meralo ea mafapha a mang e patiloe hore leqephe lena le hloeke. Tobetsa ho e bontša.",
     "Tap to hide other departments’ drafts again.": "Tobetsa ho pata meralo ea mafapha a mang hape.",
     "Who could serve?": "Ke mang ea ka sebeletsang?",
-    "Nobody is on this department’s list for this role yet.": "Ha ho motho lenaneng la lefapha lena bakeng sa mosebetsi ona hajoale.",
     "Let {name} make this roster?": "Na {name} a etse lenane lena?",
     "Right now the office makes the {team} roster. You can let its leaders make it instead – the office still publishes every month.": "Hajoale ofisi e etsa lenane la {team}. U ka lumella baetapele ba eona ho le etsa – ofisi e ntse e phatlalatsa khoeli le khoeli.",
     "Yes, department leaders": "Ee, baetapele ba lefapha",
@@ -7820,10 +7818,8 @@ I18n.add('st', {
     "{name} is already scheduled at {service} that day and hasn’t said yes to more than one service. Put them on at {now} as well?": "{name} o se a behilwe ho {service} letsatsing leo ’me ha a dumele ho sebeletsa ditshebeletsong tse fetang e le nngwe. A behwe le ho {now}?",   // needs a fluent speaker
     "Only the church office or this department’s leaders can do that.": "Ke ofisi ya kereke kapa baetapele ba lefapha lena feela ba ka etsang seo.",   // needs a fluent speaker
     "These positions conflict": "Mebaka ena e a hanyetsana",   // needs a fluent speaker
-    "Serves at {services} only": "O sebeletsa ho {services} feela",   // needs a fluent speaker
-    "{name} serves at {position} at {services} only. Ask for {service} this once?": "{name} o sebeletsa ho {position} ho {services} feela. Kopa {service} hang feela?",   // needs a fluent speaker
-    "Not one of their services": "Ha se e nngwe ya ditshebeletso tsa bona",   // needs a fluent speaker
-    "You can do this. Their volunteering record stays as it is.": "O ka etsa sena. Rekoto ya bona ya boithaopo e dula e le jwalo.",   // needs a fluent speaker
+    "Nobody has volunteered for {position} at {time}": "Ha ho motho ya ithaopetseng {position} ka {time}",   // needs a fluent speaker
+    "Nobody else has volunteered for {position} at {time}": "Ha ho motho e mong ya ithaopetseng {position} ka {time}",   // needs a fluent speaker
     "More than one service that day": "Tshebeletso e fetang e le nngwe letsatsing leo",   // needs a fluent speaker
     "You can do this, but the roster will mark them.": "O ka etsa sena, empa lenane le tla ba tshwaya.",   // needs a fluent speaker
     "You can do this. They can say yes to it themselves on their Me page.": "O ka etsa sena. Ba ka dumela ka bobona leqepheng la bona la Nna.",   // needs a fluent speaker

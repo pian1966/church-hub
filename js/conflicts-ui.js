@@ -131,15 +131,7 @@
   }
 
   /* ---------- 7.4 making the roster ---------- */
-  /** "Serves at 5pm only" / "Serves at 8am or 10am only": the services this person chose for a position (times: as on their record). */
-  function servedAt(positionId, times) {
-    var mine = Serving.skillSlots({ times: times }, pos(positionId), S.settings()).map(function (x) { return x.id; });
-    var w = (mine.length ? mine : times || []).map(function (id) { return Serving.slotLabel(id, S.settings()); });
-    return w.length < 2 ? w.join('') : T('{list} or {last}', { list: w.slice(0, -1).join(', '), last: w[w.length - 1] });
-  }
-  function onlyLine(positionId, times) { return T('Serves at {services} only', { services: servedAt(positionId, times) }); }
-
-  /** Why this person needs an Okay: { kind, text, too, more } from the engine's own answer for the place. emergency: they only help then. */
+  /** Why this person needs an Okay: { kind, text } from the engine's own answer for the place. emergency: they only help then. */
   function okayAbout(ed, sv, pid, who, name, emergency) {
     var c = R.candidates(ed, sv, pid, { emergency: !!emergency }).filter(function (x) { return x.personId === who; })[0] || {};
     if (!c.ask) return null;
@@ -155,12 +147,7 @@
     var os = other && (ed.services || []).filter(function (x) { return x.id === other.serviceId; })[0];
       return T('{name} is already scheduled at {service} that day and hasn’t said yes to more than one service. Put them on at {now} as well?', { name: name, service: os ? slotName(os) : '', now: slotName(sv) });
     };
-    if (c.ask !== 'service') return { kind: c.ask, text: words(c.ask), too: '', more: [] };
-    // a service they didn't choose: one Okay, and whatever else there is to say is said in it too
-    var also = c.too ? words(c.too) : c.tooWhy ? T('{name}: {what}', { name: name, what: c.tooWhy }) : '';
-    var drafts = help.draftWhere ? help.draftWhere((c.elsewhere || []).filter(function (e) { return e.draft; }), sv.id) : '';
-    return { kind: 'service', too: c.too || '', more: [also, drafts ? T('{name}: {what}', { name: name, what: drafts }) : ''].filter(Boolean),
-      text: T('{name} serves at {position} at {services} only. Ask for {service} this once?', { name: name, position: (byId[pid] || {}).name || '', services: servedAt(pid, c.only), service: slotName(sv) }) };
+    return { kind: c.ask, text: words(c.ask) };
   }
   function okayDialog(el) {
     var d = el.dataset, po = pos(d.p), sv = S.get('services', d.s); if (!po || !sv) return;
@@ -168,11 +155,10 @@
     var ed = data(po.teamId); if (!ed) return;
     var about = okayAbout(ed, sv, d.p, d.person, d.n || nameOf(d.person), d.emergency); if (!about) { H.toast(T('That didn’t work – please try again'), true); return; }
     var attrs = d.lead ? 'data-act="rosters:lpickgo" data-id="' + esc(d.lead) + '"' + (d.trainee ? ' data-trainee="1"' : '')
-      : 'data-act="rosters:pick"' + (d.r ? ' data-r="' + esc(d.r) + '"' : '') + (d.emergency ? ' data-emergency="1"' : '') + (about.kind === 'service' ? ' data-okay="service"' : '');
-    var title = about.kind === 'conflict' ? T('These positions conflict') : about.kind === 'day' ? T('More than one service that day') : T('Not one of their services');
-    var hints = about.kind === 'service' ? [T('You can do this. Their volunteering record stays as it is.')].concat(about.too === 'conflict' ? [T('You can do this, but the roster will mark them.')] : [])
-      : [about.kind === 'conflict' ? T('You can do this, but the roster will mark them.') : T('You can do this. They can say yes to it themselves on their Me page.')];
-    H.modal(H.dialogHead(title, po.name + ' · ' + H.fmt(sv.date, true)) + '<div class="dlg-body">' + [about.text].concat(about.more).map(function (x) { return '<p class="cf-ask">' + esc(x) + '</p>'; }).join('') +
+      : 'data-act="rosters:pick"' + (d.r ? ' data-r="' + esc(d.r) + '"' : '') + (d.emergency ? ' data-emergency="1"' : '');
+    var title = about.kind === 'conflict' ? T('These positions conflict') : T('More than one service that day');
+    var hints = [about.kind === 'conflict' ? T('You can do this, but the roster will mark them.') : T('You can do this. They can say yes to it themselves on their Me page.')];
+    H.modal(H.dialogHead(title, po.name + ' · ' + H.fmt(sv.date, true)) + '<div class="dlg-body">' + '<p class="cf-ask">' + esc(about.text) + '</p>' +
       hints.map(function (x) { return '<p class="hint">' + x + '</p>'; }).join('') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" ' + attrs + ' data-s="' + esc(d.s) + '" data-p="' + esc(d.p) + '" data-person="' + esc(d.person) + '">' + T('Okay') + '</button></div>', title);
   }
@@ -289,7 +275,7 @@
   };
 
   window.ConflictsUI = {
-    actions: actions, posWin: posWin, panel: panel, meBlocks: meBlocks, suggestLines: suggestLines, dayLines: dayLines, okayAbout: okayAbout, onlyLine: onlyLine,
+    actions: actions, posWin: posWin, panel: panel, meBlocks: meBlocks, suggestLines: suggestLines, dayLines: dayLines, okayAbout: okayAbout,
     todo: todo, overFor: overFor, overNote: overNote, pairs: pairs,
     setData: function (fn) { dataFn = fn; }, setHelpers: function (h) { help = h || {}; }
   };

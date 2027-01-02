@@ -1,0 +1,19 @@
+{
+  "date": "2027-01-02",
+  "who": [
+    "admin",
+    "rosters",
+    "deptlead"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Add someone"
+  ],
+  "text": {
+    "en": "<b>Add someone</b> now lists only the people who volunteered for that service time.",
+    "af": "<b>Voeg iemand by</b> wys nou net die mense wat vir daardie dienstyd aangebied het.",
+    "zu": "<b>Engeza othile</b> manje kubonisa kuphela abantu abazinikele ngaleso sikhathi senkonzo.",
+    "xh": "<b>Yongeza umntu</b> ngoku ibonisa kuphela abantu abazinikeleyo ngelo xesha lenkonzo.",
+    "st": "<b>Eketsa motho</b> jwale e bontsha feela batho ba ithaopetseng nako eo ya tshebeletso."
+  }
+}

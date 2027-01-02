@@ -1434,7 +1434,7 @@ console.log('Trainees in auto-fill');
     ok(ask(sun(0), T10) === 'on,em', '19: cover at 10am: not someone on a break there or serving at other services; emergency only is asked last');
     ok(ask(sun(0), T17) === 'em,on,rest,other' && ask(sun(1), T10) === 'on,back,em', '19: …at 5pm the same people are ordinary volunteers, and a break that is over is over');
     const c = {}; R.candidates(cov, cov.services[0], 'door').forEach(x => { c[x.personId] = x.level + ' ' + x.why; });
-    ok(c.rest === 'red taking a break' && c.other === 'red serves at other services' && c.em === 'red only available in emergencies' && c.on === 'green ', 'the picker reads the same choice');
+    ok(c.rest === 'red taking a break' && c.other === undefined && c.em === 'red only available in emergencies' && c.on === 'green ', 'the picker reads the same choice: someone who serves at other services only is not listed');
   }
 
   console.log('How often at each service: overcommitted, teams and ties (tests 20, 21, 22)');
@@ -1681,7 +1681,7 @@ console.log('Two people swap their dates (step 19)');
   ok(moved.map(x => x.ym + ' ' + (x.line ? 'on' : 'off')).join() === '2027-01 off,2027-02 on', 'a service moved to another month: off one page and onto the other');
 }
 
-console.log('Someone who doesn’t serve at that service: on offer only with an Okay (position-services-clear)');
+console.log('Someone who doesn’t serve at that service: not offered there at all (service-times-and-day-gaps)');
 {
   const who = ['b', 'x', 'y'].map(id => ({ id, firstName: id.toUpperCase(), lastName: 'Made-up', active: true }));
   const svc = (id, date, slot) => ({ id, date, slot, time: slot, name: slot });
@@ -1690,32 +1690,27 @@ console.log('Someone who doesn’t serve at that service: on offer only with an 
   const k = { personId: 'b', positionId: 'door', frequency: 'weekly', times: ['17:00'] };
   const d = more => Object.assign({ people: who, positions, services, skills: [k], assignments: [], groups: [], away: [] }, more);
   const at = (data, sid, opts) => R.candidates(data, services.find(s => s.id === sid), 'door', opts).find(c => c.personId === 'b');
-  const early = at(d(), 'm8');
-  ok(early.level === 'red' && early.ask === 'service' && early.why === 'serves at other services' && JSON.stringify(early.only) === '["17:00"]' && !early.too && !early.tooWhy, 'a 5pm-only volunteer at 8am: red, with an Okay to ask (ask: service), saying which services they do serve at');
-  ok(at(d(), 'm17').level === 'green' && !at(d(), 'm17').ask, '…and at 5pm they are free, with no Okay');
-  const blocked = (data, why, label) => { const c = at(data, 'm8'); ok(c.level === 'red' && !c.ask && why.test(c.why), label + ': still blocked, no Okay (' + c.why + ')'); };
-  blocked(d({ away: [{ personId: 'b', from: '2031-01-05', to: '2031-01-05', reason: 'Away' }] }), /Away/, 'away that day');
-  blocked(d({ skills: [Object.assign({}, k, { pause: { '*': '' } })] }), /break/, 'on a break');
-  blocked(d({ skills: [Object.assign({}, k, { frequency: 'emergency' })] }), /emergencies/, 'emergency only');
-  blocked(d({ assignments: [{ id: 'a', serviceId: 'm8', positionId: 'door', personId: 'b', status: 'declined' }] }), /said no/, 'said no to that service');
-  blocked(d({ groups: [{ id: 'g', kind: 'apart', name: 'x', memberIds: ['b', 'x'] }], assignments: [{ id: 'a', serviceId: 'm8', positionId: 'door', personId: 'x', status: 'pending' }] }), /kept apart/, 'kept apart from someone serving');
-  blocked(d({ assignments: [{ id: 'a', serviceId: 'm8', positionId: 'door', personId: 'b', status: 'pending' }] }), /already in this position/, 'already in the position');
-  ok(at(d({ skills: [Object.assign({}, k, { frequency: 'emergency' })] }), 'm8', { emergency: true }).ask === 'service', 'asking for emergency helpers: one of them at a service they didn’t choose needs the Okay');
-  const both = at(d({ assignments: [{ id: 'a', serviceId: 'm8', positionId: 'tea', personId: 'b', status: 'pending' }] }), 'm8');
-  ok(both.ask === 'service' && both.too === 'conflict' && /conflict/i.test(both.tooWhy), 'a conflict as well: the one Okay is told both (' + both.tooWhy + ')');
-  const day = at(d({ rosterDouble: true, assignments: [{ id: 'a', serviceId: 'm17', positionId: 'tea', personId: 'b', status: 'accepted' }] }), 'm8');
-  ok(day.ask === 'service' && day.too === 'day' && /another service/.test(day.tooWhy), '…and a second service that day is told too');
-  const doubled = at(d({ assignments: [{ id: 'a', serviceId: 'm8', positionId: 'tea', personId: 'b', status: 'accepted' }], positions: [positions[0], { id: 'tea', teamId: 'hosp', name: 'Tea', needed: 1 }] }), 'm8');
-  ok(doubled.ask === 'service' && !doubled.too && doubled.tooWhy === 'Also on Tea at this service' && doubled.elsewhere.length === 1, '…and another position at the same service is not hidden');
+  const listed = (data, sid, opts) => !!at(data, sid, opts);
+  ok(!listed(d(), 'm8') && !listed(d(), 'm10'), 'a 5pm-only volunteer is not listed for 8am or 10am at all');
+  ok(at(d(), 'm17').level === 'green' && !at(d(), 'm17').ask, '…and at 5pm they are free');
+  ok(!listed(d({ skills: [Object.assign({}, k, { frequency: 'emergency' })] }), 'm8', { emergency: true }), '…nor among the emergency helpers for 8am');
+  ok(listed(d({ skills: [Object.assign({}, k, { frequency: 'emergency' })] }), 'm17', { emergency: true }), '…where they are one at 5pm');
+  const always = d({ skills: [Object.assign({}, k, { times: [] })] });
+  ok(['m8', 'm10', 'm17'].every(sid => at(always, sid).level === 'green'), 'a record with no times is listed at every service');
+  const held = d({ assignments: [{ id: 'a', serviceId: 'm8', positionId: 'door', personId: 'b', status: 'accepted' }] }), before = JSON.stringify(held.assignments);
+  R.candidates(held, services[0], 'door');
+  ok(!listed(held, 'm8') && JSON.stringify(held.assignments) === before, 'someone already on at a time they didn’t choose is not offered again, and their place is not touched');
+  const both = at(d({ rosterDouble: true, assignments: [{ id: 'a', serviceId: 'm8', positionId: 'tea', personId: 'b', status: 'accepted' }] }), 'm17');
+  ok(both.ask === 'day', 'the Okay for a second service that day stays, for someone who did volunteer for that time');
 
   // never by itself
   const filled = R.autoFill(d({ skills: [k, { personId: 'x', positionId: 'door', frequency: 'weekly', times: ['17:00'] }] }), ['m8', 'm10', 'm17'], { emergency: true }).assignments.filter(a => a.positionId === 'door');
   ok(filled.length === 1 && filled[0].serviceId === 'm17', 'automatic filling never puts them at a service they didn’t choose');
   ok(R.coverFor(d({ skills: [k, { personId: 'x', positionId: 'door', frequency: 'weekly' }] }), { id: 'a', serviceId: 'm8', positionId: 'door', personId: 'y' }).join() === 'x', '…nor are they asked to take someone’s place there');
-  // put there by hand with the Okay: the clearing of draft places that no longer match leaves it
+  // put there by hand earlier: the clearing of draft places that no longer match leaves it
   const hand = { id: 'h', serviceId: 'n8', positionId: 'door', personId: 'b', status: 'pending', state: 'draft', source: 'manual', createdAt: '2030-12-01 09:00' };
   const parts = R.staleParts(d({ skills: [Object.assign({ updatedAt: '2030-11-01 09:00' }, k)], assignments: [hand] }), '2031-01-01');
-  ok(!parts.clear.length && !parts.look.length && !parts.stay.length, 'a place put there by hand with the Okay is not cleared, nor listed as no longer matching');
+  ok(!parts.clear.length && !parts.look.length && !parts.stay.length, 'a place put there by hand at another time is not cleared, nor listed as no longer matching');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');

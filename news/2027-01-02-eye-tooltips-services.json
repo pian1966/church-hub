@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "Pointing at a button now shows one explanation, not two.",
+    "af": "As jy na ’n knoppie wys, verskyn nou een verduideliking, nie twee nie.",
+    "zu": "Ukukhomba inkinobho manje kuveza incazelo eyodwa, hhayi ezimbili.",
+    "xh": "Ukwalatha iqhosha ngoku kubonisa inkcazelo enye, hayi ezimbini.",
+    "st": "Ho supa konopo jwale ho bontsha tlhaloso e le nngwe, eseng tse pedi."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters", "Move the volunteers to"],
+  "text": {
+    "en": "When you delete a position under <b>Rosters</b>, <b>Move the volunteers to</b> puts them on another one first.",
+    "af": "Wanneer jy ’n posisie onder <b>Roosters</b> uitvee, plaas <b>Skuif die vrywilligers na</b> hulle eers op ’n ander een.",
+    "zu": "Uma usula isikhundla ngaphansi kwethi <b>Amarosta</b>, <b>Yisa amavolontiya ku-</b> iwafaka kwesinye kuqala.",
+    "xh": "Xa ucima isikhundla phantsi kweethi <b>Iirosta</b>, <b>Fudusela amavolontiya ku-</b> iwafaka kwesinye kuqala.",
+    "st": "Ha o hlakola boemo tlasa <b>Manane</b>, <b>Fallisetsa baithaopi ho</b> e ba beha ho bo bong pele."
+  }
+}

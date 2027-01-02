@@ -2926,6 +2926,31 @@
     S.put('positions', p, p.name + ': ' + (t ? 'what it involves set' : 'what it involves removed'));
     return true;
   }
+  /** In Delete position: where the volunteers may go first. '' when there is nobody to move or nowhere to move them. */
+  function moveChoice(p, n) {
+    if (!n) return '';
+    var opts = teams().map(function (t) {
+      return S.find('positions', function (q) { return q.teamId === t.id && q.id !== p.id; }).map(function (q) { return '<option value="' + esc(q.id) + '">' + esc(q.name + ' · ' + t.name) + '</option>'; }).join('');
+    }).join('');
+    return opts ? '<label class="field"><span>' + T('Move the volunteers to') + '</span><select id="pd-to"><option value="">' + T('Don’t move them') + '</option>' + opts + '</select></label>' +
+      '<p class="hint">' + T('Choose a position and they are moved there before this one is deleted, with the same services and how often. Anyone already on it keeps what they have there.') + '</p>' : '';
+  }
+  /** Put everyone on one position onto another, and into the same places in its teams. The old records go with the position.
+   *  Returns how many were added there (someone already on it keeps their own record). */
+  function moveVolunteers(from, to) {
+    var n = 0;
+    S.find('skills', function (k) { return k.positionId === from.id; }).forEach(function (k) {
+      if (S.find('skills', function (x) { return x.positionId === to.id && x.personId === k.personId; }).length) return;
+      var over = Object.assign({}, k, { positionId: to.id }); delete over.id;
+      S.put('skills', over, 'Moved from the position ' + from.name + ' to ' + to.name); n++;
+    });
+    if (from.teamId === to.teamId) S.find('groups', function (g) { return g.kind === 'lineup' && (g.seats || []).some(function (y) { return y.p === from.id; }); }).forEach(function (g) {
+      var seen = {};
+      S.put('groups', Object.assign({}, g, { seats: g.seats.map(function (y) { return y.p === from.id ? Object.assign({}, y, { p: to.id }) : y; })
+        .filter(function (y) { var key = y.id + '|' + y.p; if (seen[key]) return false; seen[key] = 1; return true; }) }));
+    });
+    return n;
+  }
   function positionWindow(id) {
     var p = pos(id); if (!p || !canPosition()) return;
     var more = [
@@ -3106,7 +3131,7 @@
       var on = !!slot && slot.id === x.id;
       return '<button type="button" class="ro-chip svc' + (on ? ' on' : '') + '" style="' + themeStyle(Serving.themeOf(x)) + '" aria-pressed="' + on + '" data-act="rosters:teamslot" data-s="' + esc(x.id) + '">' + esc(slotName(x.id)) + '</button>';
     };
-    if (used.length > 1) html += '<div class="ro-view team-filter" role="group" aria-label="' + esc(T('Show the departments for')) + '"><span class="muted small">' + T('Show the departments for') + '</span>' +
+    if (used.length > 1) html += '<div class="ro-view team-filter" role="group" aria-label="' + esc(T('Show departments and volunteers for')) + '"><span class="muted small">' + T('Show departments and volunteers for') + '</span>' +
       '<button type="button" class="ro-chip' + (slot ? '' : ' on') + '" aria-pressed="' + !slot + '" data-act="rosters:teamslot" data-s="">' + T('Every service') + '</button>' +
       regular.map(chip).join('') + (slot && slot.special ? chip(slot) : '') +
       specials.filter(function (x) { return !slot || x.id !== slot.id; }).map(chip).join('') + '</div>' +
@@ -4380,17 +4405,22 @@
           '<li>' + esc(TN('{n} volunteer is on this position – they stay in People.', '{n} volunteers are on this position – they stay in People.', ppl)) + '</li>' +
           '<li>' + esc(TN('{n} coming scheduled position on the roster will be removed.', '{n} coming scheduled positions on the roster will be removed.', coming)) + '</li>' +
           (past ? '<li>' + esc(TN('{n} past scheduled position will be removed from the history.', '{n} past scheduled positions will be removed from the history.', past)) + '</li>' : '') +
-          '</ul><p class="hint">' + T('If it is only not needed for a while, switch it off under Rosters → Set up → Services instead.') + '</p></div>' +
+          '</ul>' + moveChoice(p, ppl) + '<p class="hint">' + T('If it is only not needed for a while, switch it off under Rosters → Set up → Services instead.') + '</p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="rosters:posdelgo" data-p="' + esc(p.id) + '">' + T('Delete position') + '</button></div>', T('Delete position'));
       },
       posdelgo: function (el) {
         var p = pos(el.dataset.p); if (!p || !manager()) return;
+        var sel = document.getElementById('pd-to'), to = sel && sel.value ? pos(sel.value) : null, moved = 0;
+        if (sel && sel.value && (!to || to.id === p.id)) { H.toast(T('That didn’t work – please try again'), true); return; }
+        if (to && S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return; }
+        if (to) moved = moveVolunteers(p, to);
         S.find('assignments', function (a) { return a.positionId === p.id; }).forEach(function (a) { S.remove('assignments', a.id); });
         S.find('skills', function (k) { return k.positionId === p.id; }).forEach(function (k) { S.remove('skills', k.id); });
         S.find('serveOffers', function (o) { return o.positionId === p.id; }).forEach(function (o) { S.remove('serveOffers', o.id); });
         S.remove('positions', p.id, 'Deleted the position ' + p.name);
         delete openPos[p.id];
-        H.closeModal(); H.render(); H.toast(T('{position} deleted', { position: p.name }));
+        H.closeModal(); H.render();
+        H.toast(moved ? TN('{n} volunteer moved to {to}. {position} deleted', '{n} volunteers moved to {to}. {position} deleted', moved, { n: moved, to: to.name, position: p.name }) : T('{position} deleted', { position: p.name }));
       },
       askjoin: function (el) { var t = team(el.dataset.id); if (t) askJoinDialog(t); },
       askjoingo: function () {

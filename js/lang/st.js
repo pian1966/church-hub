@@ -3073,7 +3073,7 @@ I18n.add('st', {
     "Move {team}": "Tsamaisa {team}",
     "Drag to move, or use the arrow keys": "Hula ho tsamaisa, kapa o sebedise dikonopo tsa metsu",
     "Finish rearranging": "Qeta ho hlophisa botjha",
-    "Show the departments for": "Bontsha mafapha a",
+    "Show departments and volunteers for": "Bontsha mafapha le baithaopi ba",   // needs a fluent speaker
     "Every service": "Ditshebeletso tsohle",
     "No positions are needed at the {service} service yet. Choose them under Set up → Services.": "Ha ho maemo a hlokahalang tshebeletsong ya {service} hajwale. A kgethe tlasa Hlophisa → Ditshebeletso.",
     "{n} needed at each service": "{n} ba hlokahala tshebeletsong ka nngwe",
@@ -6310,6 +6310,11 @@ I18n.add('st', {
     "{n} past scheduled position will be removed from the history.": "Sebaka se {n} se fetileng se tla tlosoa nalaneng.",
     "{n} past scheduled positions will be removed from the history.": "Dibaka tse {n} tse fetileng di tla tlosoa nalaneng.",
     "If it is only not needed for a while, switch it off under Rosters → Set up → Services instead.": "Haeba ha e hlokahale nakoana feela, e tima ho Rosters → Hlophisa → Services.",
+    "Move the volunteers to": "Fallisetsa baithaopi ho",   // needs a fluent speaker
+    "Don’t move them": "O se ke wa ba fallisa",   // needs a fluent speaker
+    "Choose a position and they are moved there before this one is deleted, with the same services and how often. Anyone already on it keeps what they have there.": "Kgetha boemo, mme ba fallisetswa ho bona pele bona bo hlakolwa, ka ditshebeletso tse tshwanang le hore hangata hakae. Ya seng a le ho bona o boloka seo a nang le sona moo.",   // needs a fluent speaker
+    "{n} volunteer moved to {to}. {position} deleted": "Moithaopi a le {n} o fallisitswe ho {to}. {position} e hlakotswe",   // needs a fluent speaker
+    "{n} volunteers moved to {to}. {position} deleted": "Baithaopi ba {n} ba fallisitswe ho {to}. {position} e hlakotswe",   // needs a fluent speaker
     "Delete position": "Hlakola boemo",
     "{position} deleted": "{position} e hlakotsoe",
     "New position": "Boemo bo bocha",

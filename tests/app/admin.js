@@ -284,14 +284,14 @@ module.exports = async function (ctx) {
   // Edit volunteering: each position has its own line and its own Change (the same chips as Serve); one position never changes another's
   const mineSk = async () => Object.entries(await s.docsNow()).filter(([k, v]) => k.startsWith('skills/') && v.personId === 'p15').map(([, v]) => v);
   const openVol = async () => { await s.page.click('[data-act="people:volunteer"]'); await s.page.waitForSelector('#modal .vol-row, #modal .vol-add'); };
-  const addPos = async (pid, off) => {   // Add a position → tap it → (tap services off) → Save
+  const addPos = async (pid, on) => {   // Add a position → tap it → tap its services (none is ticked at the start) → Save
     await s.page.evaluate(() => { const d = document.querySelector('#modal details.vol-add'); if (d) d.open = true; });
     await s.page.click('#modal [data-act="people:voladd"][data-p="' + pid + '"]');
-    for (const t of off) await s.page.click('#modal [data-act="people:choose"][data-k="svc"][data-v="' + t + '"]');
+    for (const t of on) await s.page.click('#modal [data-act="people:choose"][data-k="svc"][data-v="' + t + '"]');
     await s.page.click('#modal [data-act="people:volsave"]'); await s.settle(); await s.page.waitForSelector('#modal .vol-row[data-p="' + pid + '"]');
   };
   await s.go('people/p/p15'); await openVol();
-  await addPos('pos-sound', ['17:00']); await addPos('pos-drums', ['08:00', '10:00']);
+  await addPos('pos-sound', ['08:00', '10:00']); await addPos('pos-drums', ['17:00']);
   let vsk = await mineSk(); const times = (l, id) => JSON.stringify((l.find(k => k.positionId === id) || {}).times);
   check(times(vsk, 'pos-sound') === '["08:00","10:00"]' && times(vsk, 'pos-drums') === '["17:00"]' && vsk.find(k => k.positionId === 'pos-sound').frequency === 'monthly',
     'volunteering: a position is added with its own services, starting monthly; the second keeps its own (' + times(vsk, 'pos-sound') + ' ' + times(vsk, 'pos-drums') + ')');

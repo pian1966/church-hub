@@ -118,9 +118,9 @@ module.exports = async function (ctx) {
   /* ---------- 28: Serve: two of three services ---------- */
   s = await session('tim.jacobs@example.com', base()); await s.go('serve'); await s.settle();
   await s.page.click('[data-act="serve:join"][data-p="prayer"]'); await s.page.waitForSelector('#sv-choice .sc-services .pchip');
-  check((await s.page.$$('#sv-choice .sc-services .pchip')).length === 3 && (await s.page.$$('#sv-choice .sc-services .pchip[aria-pressed="true"]')).length === 3, '28 Serve: the services are chips (all three), all on to begin with');
-  await s.page.click('#sv-choice .sc-services [data-v="17:00"]');
-  check(await s.page.getAttribute('#sv-choice .sc-services [data-v="17:00"]', 'aria-pressed') === 'false' && (await s.page.$$('#sv-choice .sc-services .pchip[aria-pressed="true"]')).length === 2, '28 …tapping one clears it: two of three');
+  check((await s.page.$$('#sv-choice .sc-services .pchip')).length === 3 && (await s.page.$$('#sv-choice .sc-services .pchip[aria-pressed="true"]')).length === 0, '28 Serve: the services are chips (all three), none ticked to begin with');
+  await s.page.click('#sv-choice .sc-services [data-v="08:00"]'); await s.page.click('#sv-choice .sc-services [data-v="10:00"]');
+  check(await s.page.getAttribute('#sv-choice .sc-services [data-v="17:00"]', 'aria-pressed') === 'false' && (await s.page.$$('#sv-choice .sc-services .pchip[aria-pressed="true"]')).length === 2, '28 …tapping two chooses them: two of three');
   await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
   const sk = Object.keys(docs).filter(k => /^(skills|serveOffers)\//.test(k) && docs[k].personId === 'p14' && docs[k].positionId === 'prayer').map(k => docs[k])[0];
   check(!!sk && JSON.stringify((sk.times || []).slice().sort()) === JSON.stringify(['08:00', '10:00']), '28 …and the two services are what is saved (' + JSON.stringify(sk && sk.times) + ')');

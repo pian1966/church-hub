@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["everyone"],
+  "app": "serve",
+  "btn": ["Serve"],
+  "text": {
+    "en": "When you join a position on <b>Serve</b>, no service is ticked for you: tap each one you can serve at.",
+    "af": "As jy op <b>Dien</b> by ’n posisie aansluit, is geen diens vir jou gemerk nie: tik op elkeen waar jy kan dien.",
+    "zu": "Lapho ujoyina isikhundla ku-<b>Khonza</b>, ayikho inkonzo oyikhethelwayo: thepha ngayinye ongakhonza kuyo.",
+    "xh": "Xa ujoyina isikhundla ku-<b>Khonza</b>, akukho nkonzo uyikhethelweyo: cofa nganye onokukhonza kuyo.",
+    "st": "Ha o kena boemong ho <b>Sebeletsa</b>, ha ho tshebeletso e o tshwailweng: tobetsa e nngwe le e nngwe eo o ka sebeletsang ho yona."
+  }
+}

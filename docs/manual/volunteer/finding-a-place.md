@@ -25,8 +25,8 @@ Some roles say *Child-protection check first*. You still ask to join. The church
 ## The steps
 
 1. Tap **Join** or **Ask to join** on the role. One window opens.
-2. The window says *You'll usually be asked about once a month.* If that suits you, leave it. If not, tap **Change** and tap **Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly** or **Emergency only**.
-3. If the role is at more than one service, **Which services?** has them all switched on. Tap a service to switch it off.
+2. If the role is at more than one service, **Which services?** comes first. None is switched on. Tap each service you can serve at. The button at the bottom waits until you have tapped one.
+3. The window says *You'll usually be asked about once a month.* If that suits you, leave it. If not, tap **Change** and tap **Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly** or **Emergency only**.
 4. Read the line that says what you chose, then tap the button at the bottom of the window. It has the same name as the one you tapped.
 
 ![The window for joining. The button at the bottom is ringed.](img/serve-offer.png)

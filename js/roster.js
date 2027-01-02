@@ -1728,6 +1728,8 @@ var RosterCore = (function () {
    *          same day (elsewhere says which team, which turn and which service, and whether it is a draft, so the screen can say who is
    *          rostering them – the office's Add someone window reads the same list), or it would put them over what they asked for (overcommitted);
    *   red    can't: not available, away (leaders only ever see "Away"), said no, kept apart from someone serving, taking a break…
+   * A red line with ask ('conflict', 'day' or 'service') stays on offer behind an Okay (rosters.okay). 'service': the person doesn't serve
+   * at this service (only: the services they do; too / tooWhy: the other reason to say in the same Okay). Nothing else ever places them there.
    * data: what the engine takes (people, positions, skills, services, assignments of every team – drafts too –, groups, away, specialSlots)
    * and optionally teams. opts.emergency: also offers people who only help in emergencies.
    * Returns [{ personId, level, why, elsewhere: [{ teamId, turnId, serviceId, draft }], trainee }], green first, then amber, then red, each by name.
@@ -1750,7 +1752,6 @@ var RosterCore = (function () {
       var freq = freqAt(k, slotOf(svc), svc.date), away = awayReason(data, pid, svc.date, slotOf(svc));
       if (freq === 'break') red(T('taking a break'));
       else if (freq === 'emergency' && !opts.emergency) red(T('only available in emergencies'));
-      else if (!servesAt(k, slotOf(svc))) red(T('serves at other services'));
       else if (away) red(away);
       else if (here.some(function (a) { return a.personId === pid && a.status === 'declined'; })) red(T('said no to this service'));
       else if (groupsOf(data, pid, 'apart').some(function (g) { return g.memberIds.some(function (o) { return o !== pid && here.some(function (a) { return a.personId === o && live(a); }); }); })) red(T('kept apart from someone already serving'));
@@ -1779,6 +1780,12 @@ var RosterCore = (function () {
             if (worse) { c.level = 'amber'; c.why = worse; }
           }
         }
+      }
+      // a service they didn't choose (position-services-clear): on offer only with an Okay, and only when nothing else stands in the way.
+      // The one Okay must not hide another: too = the other Okay that applies as well, tooWhy = what else there is to know
+      if (!servesAt(k, slotOf(svc)) && (c.level !== 'red' || c.ask)) {
+        c.too = c.ask || ''; c.tooWhy = c.why; c.only = (k.times || []).slice();
+        red(T('serves at other services')); c.ask = 'service';
       }
       out.push(c);
     });

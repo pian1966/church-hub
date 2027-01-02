@@ -60,11 +60,19 @@
     var title = c.open ? T('Join') : T('Ask to join');
     joining = { card: c, st: ServeChoice.start({ pos: c.pos, folded: true }) };
     H.modal(H.dialogHead(title, c.pos.name + ' · ' + c.team.name) + '<div class="dlg-body sc-win">' +
-      '<div id="sv-choice">' + ServeChoice.html(joining.st, 'serve', true) + '</div>' +
+      '<div id="sv-choice">' + ServeChoice.html(joining.st, 'serve') + '</div>' +
+      '<p id="sv-why" class="note warn" role="alert" hidden></p>' +
       '<p id="sv-sum" class="sc-sum" aria-live="polite">' + esc(ServeChoice.summary(joining.st, c.pos.name)) + '</p>' +
       '<p class="sc-next">' + (c.open ? T('You’ll join straight away.') : esc(lookAt(c.team))) + '</p>' +
       '<p id="sv-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="serve:send" data-p="' + esc(c.pos.id) + '">' + title + '</button></div>', title);
+    joinState();
+  }
+  /** Nothing is ticked at the start: the button is off, with the reason, until a service is chosen. */
+  function joinState() {
+    var why = ServeChoice.problem(joining.st), line = document.getElementById('sv-why'), go = document.querySelector('#modal [data-act="serve:send"]');
+    if (line) { line.textContent = why; line.hidden = !why; }
+    if (go) go.disabled = !!why || !!joining.sending;
   }
 
   /** The three things to do after joining a team (also sent as the leader's welcome: js/mod-rosters.js). */
@@ -90,7 +98,7 @@
   function send(positionId, button) {
     var j = joining, u = me(); if (!j || j.card.pos.id !== positionId) return H.closeModal();
     var c = j.card, why = ServeChoice.problem(j.st); if (why) return problem(why);
-    if (button) button.disabled = true;
+    j.sending = true; if (button) button.disabled = true;
     S.joinServing(positionId, ServeChoice.value(j.st)).then(function (r) {
       joining = null;
       if (r.how === 'saved') {
@@ -107,7 +115,7 @@
       H.closeModal(); H.render();
       H.toast(who ? T('Sent to {name}', { name: who }) : T('Sent – the church office will be in touch'));
     }, function (e) {
-      if (button) button.disabled = false;
+      j.sending = false; if (button) button.disabled = false;
       if (!e || e.message !== 'view only') problem(T((e && e.message) || 'That didn’t work – please try again'));
     });
   }
@@ -121,7 +129,8 @@
       send: function (el) { send(el.dataset.p, el); },
       choose: function (el) {
         var box = document.getElementById('sv-choice'); if (!joining || !box) return;
-        ServeChoice.redraw(joining.st, el, box, 'serve', true);
+        ServeChoice.redraw(joining.st, el, box, 'serve');
+        joinState();
         document.getElementById('sv-sum').textContent = ServeChoice.summary(joining.st, joining.card.pos.name);
         document.getElementById('sv-err').hidden = true;
       },

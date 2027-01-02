@@ -466,8 +466,8 @@ Open **Rosters → Volunteers**. For a department, tap the **☰** beside its na
 For: Roster coordinators, Administrators
 Also asked: Add a volunteer. Who can serve in each position?
 
-Open **Rosters → Volunteers**, find the position and tap **Add**. Tap the names of everyone you want (find one with **Find a name**), choose how often and at which services
-(it starts on **Monthly**, at all of the position's services, or only the service you are showing at the top), then tap the button at the bottom, for example **Add 3 volunteers**. The list leaves out people who are already on the position. If you search for one of them, their name shows greyed, with **Already on** and the position, and how often they serve; it can't be tapped. Everyone you tapped gets the same choice; change one person afterwards on their page.
+Open **Rosters → Volunteers**, find the position and tap **Add**. Tap the names of everyone you want (find one with **Find a name**), choose at which services and how often
+(**Monthly** to start with; no service is chosen for you, so tap each one that applies – all may be chosen. If you are showing one service at the top, that one is already chosen), then tap the button at the bottom, for example **Add 3 volunteers**. The list leaves out people who are already on the position. If you search for one of them, their name shows greyed, with **Already on** and the position, and how often they serve; it can't be tapped. Everyone you tapped gets the same choice; change one person afterwards on their page.
 Staff can also do this from the person's page with **Edit volunteering**: each position they serve in has its own line and **Change**, so changing one never changes another,
 and **Add a position** puts them in a new one.
 
@@ -757,6 +757,14 @@ Filling the roster (Suggest) never puts a volunteer on two positions that confli
 What happens next: with the switch on, Suggest may give one person two positions that do not conflict at a service. It still never breaks a conflict for a volunteer. If nobody else is free, it asks the people listed as **Happy to cover** last, and says so in its summary. To change it, tap the switch again; Suggest gives each person one position at a service again.
 
 Who sees it: the switch is for Administrators. Nothing is sent to anyone when you change it.
+
+## Can I add someone at a service they didn't choose?
+For: Roster coordinators, Administrators, Pastors, department leaders
+Also asked: Needs an Okay. Serves at 5pm only. Why is this person not Available? Add a 5pm volunteer at 8am. Wrong service. Okay for one Sunday.
+
+Yes, once, with an Okay. In **Add someone** (and **Change person**), a volunteer who serves in the position at other services only is listed below the people who are **Available**, says for example **Serves at 5pm only**, and has the tag **Needs an Okay**. Tap the name: the window asks, for example, "Belinda serves at Door at 5pm only. Ask for 8am this once?" and anything else that applies is said in the same window. Tap **Okay** to go ahead or **Cancel**. A department's leaders see the same in **Who could serve?**, with **Add with an Okay…** where they roster the department. Someone who is away, on a break, or has said no can't be added this way.
+
+What happens next: they are added and asked as usual. What they chose does not change, so they are not offered at that service by itself next time. Filling the roster, teams, asking someone to take a place and swaps never put anyone at a service they didn't choose. To change what someone serves at, use **Edit volunteering** on their page.
 
 ## Can I put someone on two positions that conflict?
 For: Roster coordinators, Administrators, department leaders

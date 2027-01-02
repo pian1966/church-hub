@@ -1,8 +1,9 @@
 /* Church & Trellis – "which services, how often", in chips (docs/architecture/handover/per-service-frequency-screens-sonnet.md). Built once:
  * Serve (joining) and Me → Serving (changing) use it, and the church office's screens can too. Chips only: no lists, tick boxes or grid.
  *
- *   var st = ServeChoice.start({ pos, skill, folded, only })   skill: the person's record, to change it; none, to join (all services on,
- *                                                        how often = Serving.JOIN_FREQ; only: one service id, to start with just that one on). folded: "how often" is one line with Change.
+ *   var st = ServeChoice.start({ pos, skill, folded, only })   skill: the person's record, to change it; none, to add or join: no service is
+ *                                                        on until it is tapped (a position at one service asks nothing), how often =
+ *                                                        Serving.JOIN_FREQ; only: one service id, to start with that one on. folded: "how often" is one line with Change.
  *   ServeChoice.html(st, prefix)      the chips; a tap is the action '<prefix>:choose', which calls
  *   ServeChoice.tap(st, button)       and the screen draws html() again (ServeChoice.redraw does both and keeps the focus)
  *   ServeChoice.value(st)             { frequency, times, at } – what Store.joinServing, serveChange and setServing take
@@ -35,8 +36,10 @@
       if (c.commits.length && c.commits.every(function (m) { return m.slot; })) st.freq = Serving.rarest(words);
       st.each = Object.keys(st.at).length > 0;
     } else {
-      var one = st.slots.some(function (x) { return x.id === o.only; });   // only: start with that one service (the others can still be tapped)
-      st.slots.forEach(function (x) { if (!one || x.id === o.only) st.on[x.id] = true; });
+      // nothing ticked: whoever adds or joins chooses the services (2 Jan 2027). only: start with that one (the others can still be tapped);
+      // a position at one service asks nothing
+      var one = st.slots.some(function (x) { return x.id === o.only; });
+      st.slots.forEach(function (x) { if (one ? x.id === o.only : st.slots.length < 2) st.on[x.id] = true; });
     }
     st.was = { on: copy(st.on), at: copy(st.at) };
     return st;
@@ -111,9 +114,9 @@
       (two.length === 2 ? '<p class="hint">' + esc(T('Monthly at {a} and monthly at {b} can be two services a month. Monthly at either is one.', { a: label(two[0].id), b: label(two[1].id) })) + '</p>' : '') +
       '<p class="sc-links">' + (rest.length > 1 ? link(prefix, 'each', T('Different for each service')) : '') + link(prefix, 'any', anyWords(st)) + '</p></div>';
   }
-  /** folded (joining): "how often" first, then the services; otherwise the services, then how often. */
-  function html(st, prefix, folded) {
-    return '<div class="sc">' + (folded ? howPart(st, prefix) + servicesPart(st, prefix) : servicesPart(st, prefix) + howPart(st, prefix)) + '</div>';
+  /** The services first (they have to be chosen), then how often. */
+  function html(st, prefix) {
+    return '<div class="sc">' + servicesPart(st, prefix) + howPart(st, prefix) + '</div>';
   }
 
   function tap(st, el) {
@@ -129,10 +132,10 @@
     else if (k === 'open') st.open = true;
   }
   /** After a tap: draw the chips again in their box, with the focus where it was (for a keyboard). */
-  function redraw(st, el, box, prefix, folded) {
+  function redraw(st, el, box, prefix) {
     var d = copy(el.dataset);
     tap(st, el);
-    box.innerHTML = html(st, prefix, folded);
+    box.innerHTML = html(st, prefix);
     var same = [].filter.call(box.querySelectorAll('[data-k]'), function (b) { return b.dataset.k === d.k && b.dataset.v === d.v && b.dataset.s === d.s; })[0];
     var next = same || box.querySelector(d.k === 'open' ? '.sc-how .pchip.on' : '.sc-link, .pchip.on');
     if (next) next.focus();

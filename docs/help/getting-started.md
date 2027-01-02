@@ -113,6 +113,14 @@ Also asked: Can I install Church & Trellis? Is it on the Play Store / App Store?
   (**Church & Trellis on your iPhone**).
 - On any computer or phone you can also just use the website in a browser.
 
+## Why does everything look very small on my phone?
+For: Everyone
+Also asked: Zoomed out. Tiny writing. Desktop view on my phone. Desktop mode. The app looks like a computer screen. Text too small to read.
+
+Your phone is asking for the desktop website. In your web browser (usually **Chrome**) tap **⋮** → **Settings** → **Site settings** → **Desktop site** and choose **Mobile site**. If **app.churchandtrellis.com** is listed there, remove it. Then close Church & Trellis (swipe it away from your recent apps) and open it again. This also puts right the **Android app**, which is drawn by your phone's browser; if you normally use a different browser, check Chrome as well.
+
+A note with these steps shows at the top when Church & Trellis sees this on a phone held upright. **Close** hides it for good on that phone.
+
 ## How do I update the app?
 For: Everyone
 Also asked: Am I on the latest version? Something looks old.

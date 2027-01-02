@@ -2314,3 +2314,7 @@ html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([
 .empty .starter-list { display: table; margin: 0 auto 12px; }
 .aw-still { align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .aw-still p { margin: 0; flex: 1 1 200px; }
+
+/* A phone asking for the desktop website (js/desktop-hint.js): drawn bigger by as much as the page is shrunk */
+.desk-hint { zoom: var(--dh-zoom, 1); display: grid; gap: var(--s2); justify-items: start; padding: var(--s3) var(--s4); background: var(--info-soft); color: var(--info); border-bottom: 1px solid var(--info); }
+.desk-hint p { margin: 0; }

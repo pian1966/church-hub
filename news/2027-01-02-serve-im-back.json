@@ -1,0 +1,18 @@
+{
+  "date": "2027-01-02",
+  "who": [
+    "everyone"
+  ],
+  "app": "serve",
+  "btn": [
+    "Serve",
+    "I’m back"
+  ],
+  "text": {
+    "en": "You can now tap <b>I’m back</b> on <b>Serve</b> to end a break.",
+    "af": "Jy kan nou op <b>Dien</b> op <b>Ek is terug</b> tik om ’n breek te beëindig.",
+    "zu": "Manje ungathepha u-<b>Sengibuyile</b> ku-<b>Khonza</b> ukuze uqede ikhefu.",
+    "xh": "Ngoku ungacofa u-<b>Ndibuyile</b> ku-<b>Khonza</b> ukuze uphelise ikhefu.",
+    "st": "Jwale o ka tobetsa <b>Ke kgutlile</b> ho <b>Sebeletsa</b> ho qeta kgefutso."
+  }
+}

@@ -5,6 +5,7 @@
 .serve-line { font-size: 14px; }
 .serve-mine { display: flex; flex-wrap: wrap; gap: 6px; }
 .serve-mine .tag { white-space: normal; }
+.serve-break { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .serve-check { display: flex; gap: 6px; align-items: center; font-weight: 600; }
 .serve-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: auto; padding-top: 6px; }
 .serve-leads { margin-top: -6px; }

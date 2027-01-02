@@ -34,12 +34,15 @@
       (c.communion || c.special ? '<p class="serve-line">' + (c.communion ? T('On communion Sundays') : T('At special services')) + '</p>' : '');
   }
 
-  /** A role I'm in: which services and how often (or the break), and Change – the same window as on Me → Serving (js/mod-me.js). */
+  /** A role I'm in: which services and how often, each break with I’m back, and Change – the same actions as on Me → Serving (js/mod-me.js). */
   function mineHtml(c) {
     var how = Serving.choice(c.mine, c.pos, S.settings(), RosterCore.churchDay(Date.now()), function (d) { return H.fmt(d, true); });
     return cardTop(c) +
       '<p class="serve-mine"><span class="tag ok">' + T('You serve here') + '</span>' + (c.asked ? ' <span class="tag warn">' + T('Waiting for an answer') + '</span>' : '') + '</p>' +
-      '<p class="serve-line serve-how">' + esc(how.lines.join(' · ')) + '</p>' +
+      (how.commits.length ? '<p class="serve-line serve-how">' + esc(how.lines.slice(0, how.commits.length).join(' · ')) + '</p>' : '') +
+      how.breaks.map(function (b, i) {
+        return '<p class="serve-line serve-break"><span>' + esc(how.lines[how.commits.length + i]) + '</span> <button class="btn small" data-act="me:back" data-p="' + esc(c.pos.id) + '" data-s="' + esc(b.slot) + '">' + T('I’m back') + '</button></p>';
+      }).join('') +
       (how.served.length ? '' : '<p class="serve-line"><span class="tag grey">' + T('Not at any service at the moment') + '</span></p>') +
       '<div class="serve-foot"><button class="btn small quiet" data-act="me:change" data-p="' + esc(c.pos.id) + '">' + T('Change') + '</button></div></article>';
   }

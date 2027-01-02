@@ -7,7 +7,7 @@ whether a child-protection check comes first. A role you already serve in keeps 
 For: Everyone who serves
 Also asked: A role is missing from Serve. I can't find Tea Duty. What does You serve here mean? Change how I serve from the Serve page.
 
-It is in its usual place, under its department. The card says **You serve here**, then which services and how often, or that you are taking a break. It has no **Join** button. Tap **Change** for the same choices as on **Me → Serving**: **Change how often or where**, **Take a break** or **Stop serving here**. If you are waiting for an answer to a change, the card also says **Waiting for an answer**. To come back from a break, tap **I'm back** on **Me → Serving**.
+It is in its usual place, under its department. The card says **You serve here**, then which services and how often, or that you are taking a break. It has no **Join** button. Tap **Change** for the same choices as on **Me → Serving**: **Change how often or where**, **Take a break** or **Stop serving here**. If you are waiting for an answer to a change, the card also says **Waiting for an answer**. To come back from a break, tap **I'm back** on the card, or on **Me → Serving**.
 
 ## How do I join a position?
 For: Everyone

@@ -10,6 +10,27 @@ module.exports = async function (ctx) {
   const turns = s => s.page.evaluate(() => Store.list('assignments').map(a => a.id));
   const has = async (s, id, want) => { for (let i = 0; i < 40; i++) { if ((await turns(s)).includes(id) === want) return true; await s.page.waitForTimeout(50); } return false; };
 
+  /* ---------- the roster page stays still: the database hands records back with their boxes in another order ---------- */
+  {
+    const d = seedDocs(); d['rosterConfig/main'] = { draftsOn: true }; d['rosterConfig/leaders'] = { by: { tech: 'p14' } };
+    d['teams/tech'] = Object.assign({}, d['teams/tech'], { leaderIds: ['p14'], rosteredBy: 'leaders' });
+    const s = await session('linda.pillay@example.com', d, { fake: { sortKeys: true } });
+    await s.go('rosters'); await s.page.waitForSelector('#ro-wrap'); await s.page.waitForTimeout(3000);
+    const saves = () => s.page.evaluate(() => window.__fake.writes.flat().filter(p => /^(teamPools|crews)\//.test(p)).length);
+    const before = await saves(); await s.page.waitForTimeout(4000);
+    check(Object.keys(await s.docsNow()).some(k => k.startsWith('teamPools/')) && await saves() === before, 'the roster page stays still: a department’s list and “who’s serving” are not saved again when nothing changed (' + (await saves() - before) + ' saves in 4 s)');
+    // The slider: never on screen before the page knows the roster is wider than the screen
+    const arrived = await s.page.evaluate(() => new Promise(done => {
+      const first = [], o = new MutationObserver(list => list.forEach(x => x.addedNodes.forEach(n => { const r = n.querySelector && n.querySelector('.ro-slide'); if (r) first.push(r.hidden); })));
+      o.observe(document.body, { childList: true, subtree: true }); Hub.render(); setTimeout(() => { o.disconnect(); done(first); }, 100);
+    }));
+    check(arrived.length > 0 && arrived.every(Boolean), 'the slider arrives hidden, and shows only once the roster is known to be wider than the screen');
+    await s.page.setViewportSize({ width: 800, height: 800 });
+    await s.page.evaluate(() => Hub.render()); await s.page.waitForTimeout(100);
+    check(await s.page.evaluate(() => { const r = document.querySelector('.ro-slide'), w = document.getElementById('ro-wrap'); return !!r && r.hidden === (w.scrollWidth - w.clientWidth < 4); }), '…and it does show when there is more roster than fits');
+    await finish(s);
+  }
+
   /* ---------- an Administrator prepares the existing rosters, opens a month, publishes it ---------- */
   const seed = seedDocs();   // Pieter (p03, staff) is on the sound desk and has approved sick leave
   Object.assign(seed, { 'skills/kLv': { personId: 'p03', positionId: 'sound', frequency: 'monthly' }, 'leaveRequests/Lv9': { staffId: 'p03', type: 'SL', status: 'Approved', start: '2031-01-04', end: '2031-01-06', half: 'None', reason: 'An operation' }, 'away/Lv9': { personId: 'p03', from: '2031-01-04', to: '2031-01-06' } });

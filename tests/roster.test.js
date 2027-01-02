@@ -1713,5 +1713,16 @@ console.log('Someone who doesn’t serve at that service: not offered there at a
   ok(!parts.clear.length && !parts.look.length && !parts.stay.length, 'a place put there by hand at another time is not cleared, nor listed as no longer matching');
 }
 
+console.log('The database hands a record back with its boxes in another order (step flash-fix)');
+{
+  const turned = x => Array.isArray(x) ? x.map(turned) : x && typeof x === 'object' ? Object.keys(x).reverse().reduce((o, k) => (o[k] = turned(x[k]), o), {}) : x;
+  const pool = { people: [{ id: 'a', n: 'A', s: true }], ids: ['a'], skills: [{ personId: 'a', positionId: 'desk', frequency: 'weekly', times: ['10:00', '08:00'], at: { '10:00': 'monthly' } }], away: [{ personId: 'a', from: '2027-01-10', to: '2027-01-10', slot: '08:00' }], groups: [{ id: 'g', kind: 'together', strength: 'must', name: '', memberIds: ['a', 'b'] }] };
+  ok(R.poolSig(turned(pool)) === R.poolSig(pool), 'a department’s list is the same list whatever order its boxes come in');
+  ok(R.poolSig(Object.assign({}, pool, { ids: ['a', 'b'] })) !== R.poolSig(pool), '…and a real change is still seen');
+  ok(R.poolSig(Object.assign({}, pool, { skills: [Object.assign({}, pool.skills[0], { times: ['08:00', '10:00'] })] })) !== R.poolSig(pool), '…as is a list in another order');
+  const crew = { people: ['a'], list: [{ id: 'a', n: 'A', p: 'desk', t: true, l: 'team1' }] };
+  ok(R.crewSig(turned(crew)) === R.crewSig(crew) && R.crewSig(crew) !== R.crewSig({ people: ['a'], list: [{ id: 'a', n: 'A', p: 'door' }] }), '“who’s serving with you” likewise');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');
 process.exit(fails ? 1 : 0);

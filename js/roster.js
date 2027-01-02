@@ -1701,8 +1701,18 @@ var RosterCore = (function () {
     });
   }
 
+  /** The database hands a record back with the boxes inside it in an order of its own. So what is stored and what it should be are compared with
+   *  every box put in the order of its name: by order alone a record would look changed every time, and be saved again and again. Lists keep
+   *  their order, which means something. */
+  function still(x) {
+    if (Array.isArray(x)) return '[' + x.map(still).join(',') + ']';
+    if (x && typeof x === 'object') return '{' + Object.keys(x).sort().filter(function (k) { return x[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + still(x[k]); }).join(',') + '}';
+    return JSON.stringify(x === undefined ? null : x);
+  }
   /** What a department's list says, to compare it with what it should say: rewritten only when this changes (the marks included). */
-  function poolSig(x) { var p = x || {}; return JSON.stringify([p.people || [], p.ids || [], p.skills || [], p.away || [], p.groups || []]); }
+  function poolSig(x) { var p = x || {}; return still([p.people || [], p.ids || [], p.skills || [], p.away || [], p.groups || []]); }
+  /** The same for "who's serving with you" at one service (crews). */
+  function crewSig(x) { var c = x || {}; return still([c.people || [], c.list || []]); }
 
   /* ---------- who could fill a place, and the check before a month is published (screens: js/mod-rosters.js) ---------- */
   var LEVELS = { green: 0, amber: 1, red: 2 };
@@ -1826,7 +1836,7 @@ var RosterCore = (function () {
   }
 
   return { pageLine: pageLine, pageTurn: pageTurn, pagesWant: pagesWant, pagesDiff: pagesDiff, SWAP_DAYS: SWAP_DAYS, swapUntil: swapUntil, swapTo: swapTo, swapDates: swapDates, swapHalf: swapHalf, swapStands: swapStands, swapFree: swapFree, draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
-    monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
+    monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, crewSig: crewSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
     isCancelled: isCancelled, setPlace: setPlace, untold: untold, toldPlace: toldPlace, toldOfPlace: toldOfPlace, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, overcommittedWhen: overcommittedWhen, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, askedName: askedName, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, ymAdd: ymAdd, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, rosterOut: rosterOut, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,

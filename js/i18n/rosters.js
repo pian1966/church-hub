@@ -215,7 +215,7 @@ I18n.rows([
     ["{n} backup", "{n} rugsteun", "{n} abasekeli", "{n} abaxhasi"],
     ["Each position, the services it’s needed at, and who can fill it.", "Elke posisie, die dienste waar dit nodig is, en wie dit kan vul.", "Isikhundla ngasinye, izinkonzo esidingeka kuzo, nokuthi ubani ongasigcwalisa.", "Isikhundla ngasinye, iinkonzo esifuneka kuzo, nokuba ngubani onokusizalisa."],
     ["Finish rearranging", "Klaar herrangskik", "Qeda ukuhlela kabusha", "Gqiba ukulungelelanisa kwakhona"],
-    ["Show the departments for", "Wys die departemente vir", "Bonisa iminyango ye-", "Bonisa amasebe e-"],
+    ["Show departments and volunteers for", "Wys departemente en vrywilligers vir", "Bonisa iminyango namavolontiya ye-", "Bonisa amasebe namavolontiya e-"],   // zu, xh: needs a fluent speaker
     ["Every service", "Elke diens", "Zonke izinkonzo", "Zonke iinkonzo"],
     ["Showing {service} only", "Wys net {service}", "Kuboniswa i-{service} kuphela", "Kuboniswa i-{service} kuphela"],   // zu, xh: needs a fluent speaker
     ["Already on {position}", "Reeds op {position}", "Usevele eku-{position}", "Sele eku-{position}"],   // zu, xh: needs a fluent speaker

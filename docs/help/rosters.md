@@ -437,8 +437,8 @@ Under each department's name is one line, **Rostered by the office** or **Roster
   (e.g. 2 at the 10am but 1 at the 5pm): the roster, the gaps and the printed roster follow it. The window also has **How people join**, **What it involves**
   (a short note that volunteers read on **Serve**), **Conflicts with…**, **Rename…** and **Delete this position…**. Tap **Done** when you have finished.
 - **What it involves** can be written by Administrators, the Rector and the assistant ministers.
-- Tap **8am**, **10am** or **5pm** at the top to see only that service's departments. The chip you chose is filled and ticked, a line says **Showing 5pm only**
-  (with your service's name), each position shows only that service, and **Add** then starts with only that service chosen (you can still tap the others).
+- Tap **8am**, **10am** or **5pm** beside **Show departments and volunteers for** to see only that service's departments and the people who serve at it. The chip you chose is filled and ticked, a line says **Showing 5pm only**
+  (with your service's name), each position shows only that service and only its volunteers, and **Add** then starts with only that service chosen (you can still tap the others).
   Tap **Every service** to see everything again.
 - Drag a department by the dots beside its name to move it (or use the arrow keys on a computer); the roster shows them in that order.
 - Drag a position by the dots beside its name to move it up or down inside its department, for example the children’s church teacher above the assistant teacher. The roster shows positions in that order too.

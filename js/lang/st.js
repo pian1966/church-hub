@@ -3073,7 +3073,7 @@ I18n.add('st', {
     "Move {team}": "Tsamaisa {team}",
     "Drag to move, or use the arrow keys": "Hula ho tsamaisa, kapa o sebedise dikonopo tsa metsu",
     "Finish rearranging": "Qeta ho hlophisa botjha",
-    "Show the departments for": "Bontsha mafapha a",
+    "Show departments and volunteers for": "Bontsha mafapha le baithaopi ba",   // needs a fluent speaker
     "Every service": "Ditshebeletso tsohle",
     "No positions are needed at the {service} service yet. Choose them under Set up → Services.": "Ha ho maemo a hlokahalang tshebeletsong ya {service} hajwale. A kgethe tlasa Hlophisa → Ditshebeletso.",
     "{n} needed at each service": "{n} ba hlokahala tshebeletsong ka nngwe",

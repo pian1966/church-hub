@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "Under <b>Rosters</b>, the service buttons on People and positions now stay at the top while you scroll.",
+    "af": "Onder <b>Roosters</b> bly die diensknoppies by Mense en posisies nou bo terwyl jy rol.",
+    "zu": "Ngaphansi kwe-<b>Amarosta</b>, izinkinobho zezinkonzo ekhasini labantu nezikhundla manje zihlala phezulu ngenkathi uskrola.",
+    "xh": "Phantsi kwe-<b>Iirosta</b>, amaqhosha eenkonzo kwiphepha labantu nezikhundla ngoku ahlala phezulu xa uskrola.",
+    "st": "Tlasa <b>Mananane</b>, dikonopo tsa ditshebeletso leqepheng la batho le maemo jwale di dula hodimo ha o phenya."
+  }
+}

@@ -254,6 +254,19 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .team-filter .ro-chip.svc.on { background: var(--svc-ink); border-color: var(--svc-ink); color: var(--surface); }
 .team-filter .ro-chip.svc.on::before { content: "✓ "; }
 .svc-only { margin: -8px 0 16px; font-size: var(--t-sm); font-weight: 600; }
+.team-stick { position: sticky; top: 0; z-index: 3; margin: 0 -12px 16px; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line-strong); border-radius: 0 0 var(--radius) var(--radius); box-shadow: var(--shadow); }
+.team-stick > :last-child { margin-bottom: 0; }
+.team-stick .team-filter { margin-bottom: 10px; }
+.team-stick .svc-only { margin: 0 0 8px; }
+html:has(.demo) .team-stick { top: 47px; }
+html:has(.viewas-stick) .team-stick { top: var(--under); }
+@media (max-width: 860px) {
+  .team-stick, html:has(.demo) .team-stick { top: 64px; }   /* under the top bar (the demo's bar lies over it, and is about as tall) */
+  .team-stick .team-filter > .muted { flex: 1 0 100%; }
+  .team-stick .sort-hint { margin-top: 0; }
+  html:has(.viewas-stick) .team-stick { top: var(--under); }
+}
+@media print { .team-stick { position: static; box-shadow: none; } }
 /* A service named as a chip in its own colours (Teams, Me → Serving): it is always clear which service is meant */
 .svc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 2px; }
 .svc-chip { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--svc-soft); color: var(--svc-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--svc-line) 45%, transparent); white-space: nowrap; }

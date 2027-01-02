@@ -79,7 +79,7 @@ const DR = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, order: i })), dragged = sh
 ok(dragged(['d', 'a', 'b', 'c']) === 'd,a,b,c', 'a team dragged to the front');
 ok(dragged(['c', 'a']) === 'c,b,a,d', 'with a service chosen, the teams not shown stay where they are');
 ok(dragged(['zz', 'b', 'b']) === 'a,b,c,d', 'unknown or repeated ids change nothing');
-// The order of positions inside a department (dragged on Volunteers and positions)
+// The order of positions inside a department (dragged on Departments and positions)
 const CP = [{ id: 'asst', teamId: 'kids' }, { id: 'door', teamId: 'wel' }, { id: 'teach', teamId: 'kids' }, { id: 'helper', teamId: 'kids' }];
 const pids = l => l.map(p => p.id).join();
 ok(pids(S.orderPositions(CP)) === 'asst,door,teach,helper', 'positions nobody has moved stay as they were');

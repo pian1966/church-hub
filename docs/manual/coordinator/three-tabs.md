@@ -2,14 +2,20 @@
 
 **Rosters** has a tab for each kind of job, on one row.
 
-![Rosters, as a roster coordinator sees it. The Volunteers tab is ringed.](img/who-coordinator.png)
+![Rosters, as a roster coordinator sees it. The Departments and positions tab (Departments on a phone) is ringed.](img/who-coordinator.png)
 
 ## The tabs
 
 - **Roster**: the services across the top and the positions down the side. This is where you fill, check and publish.
-- **Volunteers**: the departments, the positions, who can fill each one, and the teams.
+- **Departments and positions**: the departments, the positions, who can fill each one, and the teams.
 - **Set up**: what you change seldom: the services, how often rosters are made, who rosters each department, serving together and conflicts.
 - **Dates**: the Sundays and special services coming up. You add, move and cancel them there.
+
+On a phone the second tab is shortened to **Departments**.
+
+To be reminded what a tab holds, point at it with the mouse, or press and hold it on a phone.
+
+On the **Roster** tab, the **Position** box at the top of the table has a link to **Departments and positions**, where departments and positions are added and changed.
 
 ## The top of the Roster tab
 

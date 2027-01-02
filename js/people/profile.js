@@ -355,7 +355,7 @@
       TeamsUI.personTeams(p) +
       (sk.length && !me ? smsRecord(p) : '') +
       '<div class="btns" style="margin-top:10px">' + (canVolunteer() ? '<button class="btn small" data-act="people:volunteer" data-id="' + p.id + '">' + T('Edit volunteering') + '</button>' : '') +
-      (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteerView() ? '<a class="btn small" href="#/rosters/teams">' + T('Volunteers and positions') + '</a>' : '') + '</div></section>';
+      (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteerView() ? '<a class="btn small" href="#/rosters/teams">' + T('Departments and positions') + '</a>' : '') + '</div></section>';
   }
   /** Roster reminders by SMS (catch-up plan step 7): for someone with no email address, the office records that they agreed – or no longer
    *  want it. Administrators, Pastors and Roster coordinators only (the store checks too); the number is never shown here. */
@@ -391,7 +391,7 @@
         return '<button type="button" class="pchip" data-act="people:voladd" data-id="' + esc(p.id) + '" data-p="' + esc(x.id) + '">' + esc(x.name) + '</button>';
       }).join('') + '</div>';
     });
-    var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → Volunteers') + '</a>' }) + '</p>'
+    var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → Departments and positions') + '</a>' }) + '</p>'
       : (mine ? '<div class="list vol-list">' + mine + '</div>' : '<p class="hint">' + T('Not serving in any position yet.') + '</p>') +
         (add ? '<details class="vol-add"' + (mine ? '' : ' open') + '><summary>' + T('Add a position') + '</summary>' + add + '</details>' : '');
     H.modal(H.dialogHead(T('Volunteering: {name}', { name: H.name(p) }), T('Which services they serve at, and in which departments and positions. Rostering uses this.')) +

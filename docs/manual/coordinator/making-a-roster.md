@@ -12,7 +12,7 @@ Tap **See all steps** on the **Getting started with rosters** card on **Home**. 
 
 1. **Services**: add the services that are coming, to the end of the roster you are making.
 2. **Departments and positions**: the jobs on the roster.
-3. **Volunteers**: put people in the positions.
+3. **Departments and positions**: put people in the positions.
 4. **Who rosters** (optional): the office, or a department's leaders.
 5. **Ask who's away** (optional): so nobody is put on a day they can't come.
 6. **Fill the roster**: start a draft and put names on it. See [Fill the gaps](#/coordinator/fill-the-gaps).

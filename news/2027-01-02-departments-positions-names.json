@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters", "Departments and positions"],
+  "text": {
+    "en": "The <b>Volunteers</b> tab under <b>Rosters</b> is now called <b>Departments and positions</b>.",
+    "af": "Die <b>Vrywilligers</b>-oortjie onder <b>Roosters</b> heet nou <b>Departemente en posisies</b>.",
+    "zu": "Ithebhu ethi <b>Amavolontiya</b> ngaphansi kwethi <b>Amarosta</b> isibizwa ngokuthi <b>Iminyango nezikhundla</b>.",
+    "xh": "Ithebhu ethi <b>Amavolontiya</b> phantsi kweethi <b>Iirosta</b> ngoku ibizwa ngokuba <b>Amasebe nezikhundla</b>.",
+    "st": "Tebe ya <b>Baithaopi</b> tlasa <b>Manane</b> jwale e bitswa <b>Mafapha le maemo</b>."
+  }
+}

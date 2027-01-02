@@ -1,10 +1,10 @@
-# Volunteers and positions
+# Departments and positions
 
 Put each person in the positions they can serve in. Only people in a position can be put on the roster.
 
-![Volunteers and positions. The settings button beside a position is ringed.](img/co-positions.png)
+![Departments and positions. The settings button beside a position is ringed.](img/co-positions.png)
 
-## Departments and positions
+## Adding and changing
 
 - Tap **New department** to add a department. Then tap **Add a position** (or **Add the first position**).
 - Tap a position's name to open **Position settings**: how many are needed, **How people join**, what the job involves, **Conflicts with…**, **Rename…** and **Delete this position…**.

@@ -911,10 +911,13 @@
     // Rosters is the planners' workroom; everyone's own serving (their turns, positions, days away) is on Me → Serving
     // Someone who only sets service dates (a Pastor, the church secretary) gets the way back above the title (head), not the planners' tabs
     if (!manager()) return '';
-    // Three tabs (Days away is reached from Roster; Services and Serving together from Set up) and Dates for those who set them. Their names are
-    // short (docs/DESIGN-SYSTEM.md "The tabs"); the pages keep their titles, Volunteers and positions and Service dates
-    var t = [['', T('Roster')], ['teams', T('Volunteers')], ['setup', T('Set up')]].concat(setsDates() ? [['dates', T('Dates')]] : []);
-    return '<nav class="seg" aria-label="' + T('Rosters') + '" style="margin-bottom:var(--s4)">' + t.map(function (x) { return '<a href="#/rosters' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === active ? 'on' : '') + '"' + (x[0] === active ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';
+    // Three tabs (Days away is reached from Roster; Services and Serving together from Set up) and Dates for those who set them. Each has a
+    // tooltip saying what it holds (hover, or press and hold on a phone)
+    var t = [['', T('Roster'), T('Who is serving at each service. Fill the places, check and publish.')],
+      ['teams', narrow() ? T('Departments') : T('Departments and positions'), T('The departments, the positions, who can fill each one, and the teams.')],
+      ['setup', T('Set up'), T('Services, how often rosters are made, who rosters each department, serving together and conflicts.')]]
+      .concat(setsDates() ? [['dates', T('Dates'), T('The Sundays and special services coming up. Add, move or cancel them.')]] : []);
+    return '<nav class="seg" aria-label="' + T('Rosters') + '" style="margin-bottom:var(--s4)">' + t.map(function (x) { return '<a href="#/rosters' + (x[0] ? '/' + x[0] : '') + '" title="' + esc(x[2]) + '" class="' + (x[0] === active ? 'on' : '') + '"' + (x[0] === active ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';
   }
   /** Above the title for everyone but the planners: back to their own serving, and to the service dates for those who set them. */
   function wayBack(active) { return '<div class="crumb-bar">' + H.back('#/me/serve', T('My serving')) + (active !== 'dates' && setsDates() ? '<a class="crumb" href="#/rosters/dates">' + T('Service dates') + '</a>' : '') + '</div>'; }
@@ -1869,7 +1872,7 @@
   function duePreview() { var c = rhythmChosen(), el = document.getElementById('rs-next'); if (c && el) el.textContent = dueLine(c); }
 
   /* ---------- Set up: one page of cards (#/rosters/setup): services, how often, who rosters, serving together, conflicts, preparing ---------- */
-  /** Who has a Set up page: the roster team, and whoever else may see Volunteers and positions (the Rector, who may choose who rosters). */
+  /** Who has a Set up page: the roster team, and whoever else may see Departments and positions (the Rector, who may choose who rosters). */
   function canSetup() { return manager() || volunteerViewer(); }
   /** A card that opens a page or a window: its name, one line saying what it is for, and what it is set to now. */
   function setupLink(attrs, tag, title, line, value) {
@@ -1897,7 +1900,7 @@
     if (!rows && !late) return '';
     return '<section class="panel" id="setup-who"><h2>' + T('Who rosters each department') + '</h2><p class="hint">' + T('The church office, or the department’s own leaders, and what happens when someone can’t make it.') + '</p>' +
       (draftsOn() || !manager() || !S.list('assignments').length ? '' : '<p class="note info">' + T('The office makes every roster until an Administrator has tapped Prepare existing rosters.') + '</p>') +
-      (teams().length ? rows : '<p class="empty">' + T('No departments yet. Add them under Volunteers and positions.') + ' <a href="#/rosters/teams">' + T('Volunteers and positions') + '</a></p>') + late + '</section>';
+      (teams().length ? rows : '<p class="empty">' + T('No departments yet. Add them under Departments and positions.') + ' <a href="#/rosters/teams">' + T('Departments and positions') + '</a></p>') + late + '</section>';
   }
   /** Prepare existing rosters: an Administrator, in a church that already has scheduled positions. */
   function prepareCard() {
@@ -1965,7 +1968,7 @@
     if (at) { state.deptAt = at; state.dept = at; }
     if (!deptId) state.deptAt = '';
     var mgr = manager(), d = R.dueSettings(config()), every = LENGTHS.filter(function (x) { return x[0] === d.every; })[0];
-    var html = head(T('Set up'), T('How rosters work at your church. Set these once and change them when you need to.'), '', mgr ? '' : H.back('#/rosters/teams', T('Volunteers and positions'))) + tabs('setup') + '<div class="setup">' +
+    var html = head(T('Set up'), T('How rosters work at your church. Set these once and change them when you need to.'), '', mgr ? '' : H.back('#/rosters/teams', T('Departments and positions'))) + tabs('setup') + '<div class="setup">' +
       (mgr ? setupLink('href="#/rosters/services"', 'a', T('Services'), T('How each service looks, and which positions it needs.')) : '') +
       (H.can('rosters.publish') ? setupLink('type="button" data-act="rosters:rhythm"', 'button', T('How often rosters are made'), T('How long each roster is, when it is due, and when leaders are reminded.'), T(every[1])) : '') +
       whoCard() +
@@ -2228,10 +2231,10 @@
           var open = !Serving.needsCheck(p) && Serving.joinMode(p) === 'open';
           return '<li class="mk-row"><span class="grow"><button type="button" class="link mk-pos" data-act="rosters:posset" data-p="' + esc(p.id) + '">' + esc(p.name) + '</button></span><span class="tag grey">' + (open ? T('Anyone can join') : T('They ask first')) + '</span></li>';
         }).join('') + '</ul>' : '<button type="button" class="btn small" data-act="rosters:newpos" data-t="' + esc(t.id) + '">' + T('Add the first position') + '</button>') + '</div>';
-      }).join('') + mkP(T('To change how people join, tap a position, then <b>How people join</b>. Until you change it, they ask first.'), 'hint') + mkGo(mkLink('rosters/teams', T('Volunteers and positions'), true));
+      }).join('') + mkP(T('To change how people join, tap a position, then <b>How people join</b>. Until you change it, they ask first.'), 'hint') + mkGo(mkLink('rosters/teams', T('Departments and positions'), true));
     },
     people: function () {
-      if (!hasPositions()) return mkP(T('Add departments and positions first.')) + mkGo(mkLink('rosters/teams', T('Volunteers and positions')));
+      if (!hasPositions()) return mkP(T('Add departments and positions first.')) + mkGo(mkLink('rosters/teams', T('Departments and positions')));
       var skills = S.list('skills'), missed = {};
       var html = teams().map(function (t) {
         var ps = deptPositions(t); if (!ps.length) return '';
@@ -2252,7 +2255,7 @@
       return html + mkP(T('Someone still learning never fills a place: they go as an extra, beside someone who is signed off.'), 'hint') +
         (cant.length ? '<div class="mk-cant">' + mkP(esc(TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', cant.length))) +
           '<details class="pos-names"><summary>' + T('Who are they?') + '</summary><p class="small">' + cant.join(', ') + '</p></details></div>' : '') +
-        mkGo(mkLink('rosters/teams', T('Volunteers and positions'), true));
+        mkGo(mkLink('rosters/teams', T('Departments and positions'), true));
     },
     who: function () {
       if (!teams().length) return mkP(T('Add departments and positions first.'));
@@ -2395,7 +2398,7 @@
     var newDay = {};   // the first column of each later date: a gap and a line run down it (css .day-start)
     svcs.forEach(function (s, i) { if (i && s.date !== svcs[i - 1].date) newDay[s.id] = true; });
     var gapCls = function (s) { return newDay[s.id] ? ' class="day-start"' : ''; };
-    html += '<div class="matrix-wrap" id="ro-wrap"><table class="matrix"' + ' style="min-width:' + (posW + colW * svcs.filter(function (s) { return !R.isCancelled(s); }).length + 76 * svcs.filter(function (s) { return R.isCancelled(s); }).length) + 'px"' + '><thead><tr><th scope="col">' + T('Position') + '</th>' + svcs.map(function (s) {
+    html += '<div class="matrix-wrap" id="ro-wrap"><table class="matrix"' + ' style="min-width:' + (posW + colW * svcs.filter(function (s) { return !R.isCancelled(s); }).length + 76 * svcs.filter(function (s) { return R.isCancelled(s); }).length) + 'px"' + '><thead><tr><th scope="col">' + T('Position') + (manager() ? '<span class="pos-note small muted">' + T('To add or change departments or positions, go to {link}.', { link: '<a href="#/rosters/teams">' + T('Departments and positions') + '</a>' }) + '</span>' : '') + '</th>' + svcs.map(function (s) {
       var eye = '<button type="button" class="icon-btn ghost svc-eye" data-act="rosters:hideslot" data-v="' + esc(Serving.slotOf(s)) + '" aria-label="' + esc(T('Hide the {service} for now', { service: s.name })) + '" title="' + esc(T('Hide the {service} for now', { service: s.name })) + '">' + H.icon(H.ICON.eye, 16) + '</button>';
       var more = manager() ? H.menu('⋯', ['<button data-act="rosters:cancelsvc" data-s="' + esc(s.id) + '">' + (R.isCancelled(s) ? T('Put this service back…') : T('Cancel this service…')) + '</button>'], 'row-menu', T('More for the {service} on {date}', { service: s.name, date: H.fmt(s.date) })) : '';
       if (R.isCancelled(s)) return '<th scope="col" class="svc-col cx' + (newDay[s.id] ? ' day-start' : '') + '" data-s="' + esc(s.id) + '" style="' + svcStyle(s) + '" title="' + esc(s.time + ' · ' + s.name) + '">' + eye + esc(H.fmt(s.date)) + '<br><span class="muted small">' + esc(s.time) + '</span><span class="tag grey">' + T('Cancelled') + '</span>' + more + '</th>';
@@ -2661,7 +2664,7 @@
           '<span class="grow"><b>' + esc(H.name(c.p)) + '</b>' + (line ? '<small>' + esc(line) + '</small>' : '') + '</span>' +
           (c.why ? '<span class="tag grey">' + T('Not available') + '</span>' : c.ask ? '<span class="tag bad">' + T('Needs an Okay') + '</span>' : c.also ? '<span class="tag warn">' + T('Check first') + '</span>' : c.warn ? '<span class="tag warn">' + T('Draft') + '</span>' : '<span class="tag ok">' + T('Available') + '</span>') + '</button>';
       }).join('') + '</div>' : '<p class="empty">' + esc(noVolunteers(po, when, !!old && R.servesAt(S.find('skills', function (k) { return k.positionId === positionId && k.personId === old.personId; })[0], slot))) + '</p>') + '</div>' +
-      '<div class="dlg-foot"><a class="btn" href="#/rosters/teams" data-act="hub:close">' + H.icon('M5 12h14M13 6l6 6-6 6', 16) + T('Volunteers and positions') + '</a>' +
+      '<div class="dlg-foot"><a class="btn" href="#/rosters/teams" data-act="hub:close">' + H.icon('M5 12h14M13 6l6 6-6 6', 16) + T('Departments and positions') + '</a>' +
       (emergency ? '<button class="btn" data-act="rosters:regularassign" data-s="' + serviceId + '" data-p="' + positionId + '"' + rAttr + '>' + T('Show regular volunteers') + '</button>' :
         hasEmergency ? '<button class="btn" data-act="rosters:emergencyassign" data-s="' + serviceId + '" data-p="' + positionId + '"' + rAttr + '>' + T('Show emergency helpers') + '</button>' : '') +
       '<button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', old ? T('Change person') : T('Add someone'));
@@ -2749,7 +2752,7 @@
             return '<button class="pchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="rosters:svcpos" data-s="' + esc(x.id) + '" data-p="' + esc(p.id) + '">' + (on ? H.icon(H.ICON.check, 15) : '') + esc(p.name) +
               (Serving.isCommunion(p) ? '<span class="comm-mark" title="' + esc(T('Only when there is communion')) + '">' + H.icon(CHALICE, 13) + '</span>' : '') + '</button>';
           }).join('') + '</div></div>';
-      }).join('') + '</div>' : '<p class="empty">' + T('No departments yet. Add them under Volunteers and positions.') + ' <a href="#/rosters/teams">' + T('Volunteers and positions') + '</a></p>') + '</section>';
+      }).join('') + '</div>' : '<p class="empty">' + T('No departments yet. Add them under Departments and positions.') + ' <a href="#/rosters/teams">' + T('Departments and positions') + '</a></p>') + '</section>';
     if (x.special && look) html += '<p style="margin-top:16px"><button class="btn" data-act="rosters:svcremove" data-s="' + esc(x.id) + '">' + H.icon(H.ICON.trash, 16) + T('Remove this service') + '</button></p>';
     return html + '</div>';
   }
@@ -2880,7 +2883,7 @@
     b.setAttribute('aria-invalid', 'true'); b.focus();
     b.addEventListener('input', function () { note.remove(); b.removeAttribute('aria-invalid'); }, { once: true });
   }
-  /* ---------- Position settings: everything about one position, in one window (tap its name or ☰ on Volunteers and positions) ---------- */
+  /* ---------- Position settings: everything about one position, in one window (tap its name or ☰ on Departments and positions) ---------- */
   function canPosition() { return manager() || canTooltip() || H.can('rosters.conflicts'); }
   /** − and + for how many a position needs, at every service (slot '') or at one. */
   function needStep(p, slot, n, label) {
@@ -3086,7 +3089,7 @@
     var st = S.settings(), all = Serving.allSlots(st), slot = all.filter(function (x) { return x.id === state.teamSlot; })[0] || null;
     if (!slot) state.teamSlot = '';
     var tl = teams();
-    var html = head(T('Volunteers and positions'), T('Each position, the services it’s needed at, and who can fill it.'),
+    var html = head(T('Departments and positions'), T('Each position, the services it’s needed at, and who can fill it.'),
       manager() && tl.length ? '<button class="btn main" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams') +
       (manager() && tl.length ? H.cardRow('sl-link', '#/rosters/load', 'M4 21h16M7 21v-7M12 21V5M17 21v-11', T('How often people serve'), T('Who may be doing too much')) : '');
     html += renderOffers();
@@ -4395,7 +4398,7 @@
         var role = po.name + ' · ' + ((team(po.teamId) || {}).name || '');
         // A leader writes to one person at a time (firestore.rules leaderNote lead); turns = the role it is about
         S.rosterTeam().forEach(function (id) {
-          var m = Msg.rosterNote('lead', [id], [po.id], me, T('Someone for a department'), T('{name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → Volunteers if they say yes.', { name: Msg.nameOf(me), who: nm, role: role }) + (note ? '\n\n' + note : ''));
+          var m = Msg.rosterNote('lead', [id], [po.id], me, T('Someone for a department'), T('{name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → Departments and positions if they say yes.', { name: Msg.nameOf(me), who: nm, role: role }) + (note ? '\n\n' + note : ''));
           if (!m.error && S.put('messages', m).id) n++;
         });
         if (n) S.audit('Asked the roster team to add someone to a team', 'positions/' + po.id);

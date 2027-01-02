@@ -37,7 +37,7 @@ module.exports = async function (ctx) {
   check(c && c.next === 'departments' && c.count === '1 of 7 done' && c.href === '#/rosters/teams', 'a service date added: 1 of 7, and departments and positions are next');
   await s.page.evaluate(() => { Store.put('teams', { id: 'gt', name: 'Welcome' }); Store.put('positions', { id: 'gp', teamId: 'gt', name: 'Door', count: 1 }); });
   await s.settle(); c = await home(s, 'people');
-  check(c && c.next === 'people' && c.count === '2 of 7 done' && c.button === 'Volunteers and positions', 'a department and a position: Volunteers is next');
+  check(c && c.next === 'people' && c.count === '2 of 7 done' && c.button === 'Departments and positions', 'a department and a position: Volunteers is next');
   await s.page.evaluate(() => Store.put('skills', { personId: 'p14', positionId: 'gp' }));
   await s.settle(); c = await home(s, 'fill');
   check(c && c.next === 'fill' && c.count === '3 of 7 done' && c.button === 'Open the roster', 'someone in the position: Fill the roster is next (the two optional steps are passed over)');

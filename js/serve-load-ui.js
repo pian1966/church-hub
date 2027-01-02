@@ -68,7 +68,7 @@
   function page() {
     var ym = state.ym || RosterCore.monthOf(H.today()), list = L.months(state.kind, ym), res = L.analyse(share.data(), list);
     var kind = function (k, text) { return '<button type="button" class="chip-pill' + (state.kind === k ? ' on' : '') + '" aria-pressed="' + (state.kind === k) + '" data-act="rosters:loadkind" data-k="' + k + '">' + text + '</button>'; };
-    var html = share.head(T('How often people serve'), T('See at a glance who may be doing too much, and who could do more.'), '', H.back('#/rosters/teams', T('Volunteers and positions'))) + share.tabs('teams') +
+    var html = share.head(T('How often people serve'), T('See at a glance who may be doing too much, and who could do more.'), '', H.back('#/rosters/teams', T('Departments and positions'))) + share.tabs('teams') +
       '<div class="sl-pick"><div class="sl-kinds" role="group" aria-label="' + esc(T('How long')) + '">' + kind('month', T('A month')) + kind('quarter', T('A quarter')) + '</div>' +
       '<div class="sl-when"><button type="button" class="icon-btn" data-act="rosters:loadstep" data-d="-1" aria-label="' + esc(T('Earlier')) + '">' + H.icon(H.ICON.back, 18) + '</button><b role="status">' + esc(title(list)) + '</b>' +
       '<button type="button" class="icon-btn sl-next" data-act="rosters:loadstep" data-d="1" aria-label="' + esc(T('Later')) + '">' + H.icon(H.ICON.back, 18) + '</button></div></div>';

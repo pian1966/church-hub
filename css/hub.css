@@ -219,6 +219,9 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 @media (max-width: 699px) { .matrix-wrap { max-height: calc(100vh - 200px); max-height: calc(100dvh - 200px); } }
 .matrix thead th { z-index: 2; }
 .matrix thead th:first-child { left: 0; z-index: 3; }
+/* under Position: where departments and positions are changed */
+.matrix thead .pos-note { display: block; max-width: 170px; margin-top: var(--s2); font-weight: 400; }
+@media (max-width: 699px) { .matrix thead .pos-note { max-width: 94px; overflow-wrap: anywhere; } }
 .ro-view { display: flex; align-items: center; gap: 16px; margin: 0 0 10px; flex-wrap: wrap; }
 .ro-count { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ro-step { display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; box-shadow: var(--shadow); }

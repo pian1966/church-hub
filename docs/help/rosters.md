@@ -21,7 +21,7 @@ they can find someone if nobody takes your place. You only see your schedule onc
 For: Roster coordinators, Administrators
 Also asked: Who is on duty this Sunday? Show the roster.
 
-Open **Rosters**. People who plan the rosters see the tabs **Roster**, **Departments and positions**, **Set up** and **Dates** (service dates) at the top, and open on **Roster**. Point at a tab (or press and hold it on a phone) to see what it holds. To add or change a department or a position, tap **Departments and positions**; the **Position** box at the top of the roster table links there. The table shows each position down the side, in the order of a service (Welcome, Service Leading,
+Open **Rosters**. People who plan the rosters see the tabs **Roster**, **Departments and positions** (on a phone, **Departments**), **Set up** and **Dates** (service dates) at the top, and open on **Roster**. Point at a tab (or press and hold it on a phone) to see what it holds. To add or change a department or a position, tap **Departments and positions**; the **Position** box at the top of the roster table links there. The table shows each position down the side, in the order of a service (Welcome, Service Leading,
 Hospitality, Music and so on), and the services across the top in time order, each in its own colour. Just under the tabs, tap
 the arrows **‹** and **›** either side of the date to move to earlier or later services, or tap the date (or its calendar)
 to jump straight to a day. Colours show **Accepted**, **Waiting

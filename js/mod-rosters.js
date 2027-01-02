@@ -914,7 +914,7 @@
     // Three tabs (Days away is reached from Roster; Services and Serving together from Set up) and Dates for those who set them. Each has a
     // tooltip saying what it holds (hover, or press and hold on a phone)
     var t = [['', T('Roster'), T('Who is serving at each service. Fill the places, check and publish.')],
-      ['teams', T('Departments and positions'), T('The departments, the positions, who can fill each one, and the teams.')],
+      ['teams', narrow() ? T('Departments') : T('Departments and positions'), T('The departments, the positions, who can fill each one, and the teams.')],
       ['setup', T('Set up'), T('Services, how often rosters are made, who rosters each department, serving together and conflicts.')]]
       .concat(setsDates() ? [['dates', T('Dates'), T('The Sundays and special services coming up. Add, move or cancel them.')]] : []);
     return '<nav class="seg" aria-label="' + T('Rosters') + '" style="margin-bottom:var(--s4)">' + t.map(function (x) { return '<a href="#/rosters' + (x[0] ? '/' + x[0] : '') + '" title="' + esc(x[2]) + '" class="' + (x[0] === active ? 'on' : '') + '"' + (x[0] === active ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';

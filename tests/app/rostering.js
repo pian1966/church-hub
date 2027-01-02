@@ -1846,10 +1846,10 @@ module.exports = async function (ctx) {
   const onTab = async s => (await s.page.$$eval('main nav.seg a.on', els => els.map(e => e.getAttribute('href')).join()));
   const h1 = s => s.page.textContent('main h1');
   s = await session('sipho.dlamini@example.com', seedDocs()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
-  check(await tabs(s) === 'Roster #/rosters *|Volunteers #/rosters/teams|Set up #/rosters/setup|Dates #/rosters/dates', 'a Roster coordinator, who also sets dates: Roster, Volunteers, Set up, Dates');
+  check(await tabs(s) === 'Roster #/rosters *|Departments and positions #/rosters/teams|Set up #/rosters/setup|Dates #/rosters/dates', 'a Roster coordinator, who also sets dates: Roster, Departments and positions, Set up, Dates');
   // (every coordinator sets dates today: the three tabs are what is left for someone who plans rosters but doesn't)
   await s.page.evaluate(() => { const can = Hub.can; Hub.can = (p, a, b, c) => p === 'rosters.dates' ? false : can(p, a, b, c); Hub.render(); });
-  check(await tabs(s) === 'Roster #/rosters *|Volunteers #/rosters/teams|Set up #/rosters/setup', 'without setting dates: three tabs');
+  check(await tabs(s) === 'Roster #/rosters *|Departments and positions #/rosters/teams|Set up #/rosters/setup', 'without setting dates: three tabs');
   await finish(s);
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
   const away = await s.page.evaluate(() => { const d = Store.list('services').filter(x => x.date >= Hub.today()).sort((a, b) => a.date < b.date ? -1 : 1)[0].date; Store.put('blockouts', { id: 'bTabs', personId: 'p15', from: d, to: d }); Hub.render(); return document.querySelector('.ro-away').textContent; });

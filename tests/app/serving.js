@@ -69,6 +69,10 @@ module.exports = async function (ctx) {
     if (opened) { await t.page.click('#modal [data-act="me:rest"]'); await t.page.click('#modal [data-act="me:restgo"]'); await t.settle();
       if (await t.page.$('#modal [data-act="me:restalso"]')) await t.page.click('#modal .dlg-foot [data-act="hub:close"]'); }   // “a break from the others too?” – no
     check(/Taking a break/.test(await words()) && /You serve here/.test(await words()), 'a break shows as a break, on the card at once');
+    const back = mine + ' [data-act="me:back"]', had = await t.page.$(back);
+    check(!!had && /I’m back/.test(await had.textContent()), '…with an I’m back button on the card');
+    if (had) { await t.page.click(back); await t.settle(); }
+    check(!/Taking a break/.test(await words()) && (await words()).includes('Monthly, at 10am') && !(await t.page.$(back)), 'I’m back ends the break at once, and the card says how they serve again');
     if (await change()) { await t.page.click('#modal [data-act="me:how"]'); await t.page.click('#modal [data-act="me:choose"][data-k="freq"][data-v="weekly"]'); await t.page.click('#mo-save'); await t.settle(); }
     check(/Waiting for an answer/.test(await words()) && /You serve here/.test(await words()), 'a change that needs a yes: the card says it is waiting');
     if (await change()) { await t.page.click('#modal [data-act="me:stop"]'); await t.page.click('#modal [data-act="me:stopgo"]'); await t.settle(); }
@@ -85,6 +89,15 @@ module.exports = async function (ctx) {
     await t.go('serve');
     const names = await t.page.$$eval('.serve-team h2', xs => xs.map(x => x.textContent));
     check(names.includes(seed['teams/' + team].name), 'a department where they serve in every position still shows');
+    await finish(t);
+  }
+  {
+    const seed = tidy(seedDocs());
+    seed['skills/kp14tea'] = { personId: 'p14', positionId: 'tea', frequency: 'break', times: ['10:00'] };
+    const t = await session('tim.jacobs@example.com', seed), back = '.serve-card[data-role="tea"] [data-act="me:back"]';
+    await t.go('serve');
+    if (await t.page.$(back)) await t.page.click(back);
+    check(!!(await t.page.$('#modal [data-act="me:backgo"]')), 'an older break with no “how often”: I’m back asks how often, as on Me → Serving');
     await finish(t);
   }
 

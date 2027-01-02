@@ -3104,13 +3104,16 @@
       var on = !!slot && slot.id === x.id;
       return '<button type="button" class="ro-chip svc' + (on ? ' on' : '') + '" style="' + themeStyle(Serving.themeOf(x)) + '" aria-pressed="' + on + '" data-act="rosters:teamslot" data-s="' + esc(x.id) + '">' + esc(slotName(x.id)) + '</button>';
     };
-    if (used.length > 1) html += '<div class="ro-view team-filter" role="group" aria-label="' + esc(T('Show the departments for')) + '"><span class="muted small">' + T('Show the departments for') + '</span>' +
+    // The service chips, "Showing … only" and the drag hint stay in sight while the page scrolls
+    var stick = '';
+    if (used.length > 1) stick += '<div class="ro-view team-filter" role="group" aria-label="' + esc(T('Show the departments for')) + '"><span class="muted small">' + T('Show the departments for') + '</span>' +
       '<button type="button" class="ro-chip' + (slot ? '' : ' on') + '" aria-pressed="' + !slot + '" data-act="rosters:teamslot" data-s="">' + T('Every service') + '</button>' +
       regular.map(chip).join('') + (slot && slot.special ? chip(slot) : '') +
       specials.filter(function (x) { return !slot || x.id !== slot.id; }).map(chip).join('') + '</div>' +
       (slot ? '<p class="svc-only" role="status">' + esc(T('Showing {service} only', { service: slotName(slot.id) })) + '</p>' : '');
     var movable = manager() && (tl.length > 1 || S.list('positions').length > 1);
-    if (movable) html += '<p class="hint sort-hint">' + Polish.svg('grip', 14) + T('Drag a department or a position by its dots to change the order. It is the order on the roster too.') + '</p>';
+    if (movable) stick += '<p class="hint sort-hint">' + Polish.svg('grip', 14) + T('Drag a department or a position by its dots to change the order. It is the order on the roster too.') + '</p>';
+    if (stick) html += '<div class="team-stick">' + stick + '</div>';
     var skills = S.list('skills'), tdata = manager() ? engineData() : null;
     var shown = tl.map(function (t) { return { t: t, ps: S.find('positions', function (p) { return p.teamId === t.id && (!slot || Serving.runsAtSlot(p, slot)); }) }; }).filter(function (x) { return !slot || x.ps.length; });
     if (slot && !shown.length) html += '<p class="empty">' + T('No positions are needed at the {service} service yet. Choose them under Set up → Services.', { service: slot.label }) + '</p>';

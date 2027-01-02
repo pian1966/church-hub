@@ -170,6 +170,10 @@ module.exports = async function (ctx) {
   check(await s.page.$$eval('.pos-row', rs => rs.length > 0 && rs.every(r => [...r.querySelectorAll('.svc-chip')].some(c => c.textContent === '8am'))), 'Show the teams for 8am: only the positions needed at 8am');
   check(await s.page.$$eval('.pos-row', rs => rs.every(r => [...r.querySelectorAll('.svc-chip')].map(c => c.textContent).join() === '8am')) && (await s.page.textContent('.svc-only')) === 'Showing 8am only', '… each row shows only the 8am tag, and a line says so');
   check(await s.page.$eval('.team-filter .ro-chip.on', on => { const off = on.parentNode.querySelector('.ro-chip.svc:not(.on)'); return getComputedStyle(on).backgroundColor !== getComputedStyle(off).backgroundColor && /✓/.test(getComputedStyle(on, '::before').content); }), '… and the chosen chip is filled and ticked');
+  check(await s.page.$eval('.team-stick', b => getComputedStyle(b).position === 'sticky' && !!b.querySelector('.team-filter') && !!b.querySelector('.svc-only') && !!b.querySelector('.sort-hint')), '… the chips, that line and the drag hint are one block that stays in sight');
+  await s.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  check(await s.page.$eval('.team-stick', b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.top < 80; }), '… still at the top when the page is scrolled to the bottom');
+  await s.page.evaluate(() => window.scrollTo(0, 0));
   await s.page.click('.pos-row [data-act="rosters:addmember"]'); await s.page.waitForSelector('#modal .am-win');
   const ticked = () => s.page.$$eval('#modal .sc-services .pchip', els => els.map(e => e.textContent + ':' + e.getAttribute('aria-pressed')));
   const start = await ticked();

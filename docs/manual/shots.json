@@ -160,6 +160,19 @@
       ]
     },
     {
+      "id": "serve-mine",
+      "file": "serve-mine.png",
+      "who": "volunteer",
+      "route": "serve",
+      "ring": {
+        "text": "Change",
+        "exact": true
+      },
+      "mustShow": [
+        "You serve here"
+      ]
+    },
+    {
       "id": "serve-offer",
       "file": "serve-offer.png",
       "who": "volunteer",

@@ -337,5 +337,18 @@ console.log('Serving less, at once (step B1b)');
   ok(S.wholeBreak(k('break'), day).until === '' && S.wholeBreak(k('monthly', [], null, { '*': day }), day).until === day && S.wholeBreak(k('monthly', [], null, { '*': '2027-01-31' }), day) === null && S.wholeBreak(k('monthly', [], null, { [T8]: '' }), day) === null, 'wholeBreak: the position’s break, until its last day');
 }
 
+console.log('The Serve page’s cards');
+{
+  const teams = [{ id: 'hosp', name: 'Hospitality' }], at = { times: ['10:00'] };
+  const positions = [Object.assign({ id: 'door', teamId: 'hosp', name: 'Door', order: 0 }, at), Object.assign({ id: 'tea', teamId: 'hosp', name: 'Tea Duty', order: 1 }, at), Object.assign({ id: 'urn', teamId: 'hosp', name: 'Urn', order: 2 }, at)];
+  const mine = { id: 'p1_tea', personId: 'p1', positionId: 'tea', frequency: 'monthly' };
+  const cards = (offers, skills) => S.serveCards({ teams, positions, skills: skills || [mine], offers, settings: {} });
+  const c = cards([]);
+  ok(c.map(x => x.pos.id).join() === 'door,tea,urn' && c[1].mine === mine && !c[0].mine && !c[2].mine, 'a position I’m in keeps its card, in the same place, marked as mine');
+  const o = (positionId, status) => ({ id: 'o' + status, positionId, status });
+  ok(cards([o('tea', 'declined')])[1].asked === null && cards([o('tea', 'waiting')])[1].asked.status === 'waiting' && cards([o('door', 'declined')])[0].asked.status === 'declined', 'mine shows only a request that is still waiting; the others are as before');
+  ok(cards([], positions.map(p => ({ positionId: p.id }))).length === 3, 'in every position of a department: the department is still there');
+}
+
 if (fails) { console.log('\n' + fails + ' serving test(s) FAILED'); process.exit(1); }
 console.log('\nAll serving tests passed');

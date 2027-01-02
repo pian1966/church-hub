@@ -26,12 +26,28 @@
     return who ? T('{name} or the church office will look at your request.', { name: who }) : T('The church office will look at your request.');
   }
 
-  function cardHtml(c) {
-    var o = c.asked, waiting = o && o.status === 'waiting';
+  /** The top of a card, the same for a role I could join and one I'm in: its name, what it is and when it is needed. */
+  function cardTop(c) {
     return '<article class="panel serve-card" data-role="' + esc(c.pos.id) + '"><h3>' + esc(c.pos.name) + '</h3>' +
       (c.pos.tooltip ? '<p class="serve-what">' + esc(c.pos.tooltip) + '</p>' : '') +
       '<span class="svc-chips">' + c.slots.map(chip).join('') + '</span>' +
-      (c.communion || c.special ? '<p class="serve-line">' + (c.communion ? T('On communion Sundays') : T('At special services')) + '</p>' : '') +
+      (c.communion || c.special ? '<p class="serve-line">' + (c.communion ? T('On communion Sundays') : T('At special services')) + '</p>' : '');
+  }
+
+  /** A role I'm in: which services and how often (or the break), and Change – the same window as on Me → Serving (js/mod-me.js). */
+  function mineHtml(c) {
+    var how = Serving.choice(c.mine, c.pos, S.settings(), RosterCore.churchDay(Date.now()), function (d) { return H.fmt(d, true); });
+    return cardTop(c) +
+      '<p class="serve-mine"><span class="tag ok">' + T('You serve here') + '</span>' + (c.asked ? ' <span class="tag warn">' + T('Waiting for an answer') + '</span>' : '') + '</p>' +
+      '<p class="serve-line serve-how">' + esc(how.lines.join(' · ')) + '</p>' +
+      (how.served.length ? '' : '<p class="serve-line"><span class="tag grey">' + T('Not at any service at the moment') + '</span></p>') +
+      '<div class="serve-foot"><button class="btn small quiet" data-act="me:change" data-p="' + esc(c.pos.id) + '">' + T('Change') + '</button></div></article>';
+  }
+
+  function cardHtml(c) {
+    if (c.mine) return mineHtml(c);
+    var o = c.asked, waiting = o && o.status === 'waiting';
+    return cardTop(c) +
       (c.check ? '<p class="serve-line serve-check">' + H.icon(H.ICON.check, 15) + T('Child-protection check first') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line muted">' + T('New to this? You can learn alongside someone.') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line serve-next">' + T('You’ll join straight away.') + '</p>' : '') +
@@ -125,7 +141,7 @@
     show: function () { return H.isOn('rosters'); },
     render: render,
     actions: {
-      join: function (el) { var c = card(el.dataset.p); if (c) joinDialog(c); },
+      join: function (el) { var c = card(el.dataset.p); if (c && !c.mine) joinDialog(c); },
       send: function (el) { send(el.dataset.p, el); },
       choose: function (el) {
         var box = document.getElementById('sv-choice'); if (!joining || !box) return;

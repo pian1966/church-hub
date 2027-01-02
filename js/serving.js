@@ -746,18 +746,21 @@ var Serving = (function () {
   /** A role open to all can't also need a check first: it asks first instead. */
   function joinMode(pos) { return isOpenRole(pos) && !needsCheck(pos) ? 'open' : 'approval'; }
   /**
-   * The Serve page's cards, in the church's team order: one per role that is used at some service and that I'm not already in.
+   * The Serve page's cards, in the church's team order: one per role that is used at some service, the ones I'm already in too.
    * d = { teams, positions, skills (mine), offers (mine), settings }
-   * → [{ pos, team, slots, open, check, communion, special, asked (my waiting or answered offer, or null) }]
+   * → [{ pos, team, slots, open, check, communion, special, mine (my record for a role I'm in, or null),
+   *      asked (my offer, or null; for a role I'm in, only one that is still waiting) }]
    */
   function serveCards(d) {
     var out = [];
     orderTeams(d.teams).forEach(function (t) {
       (d.positions || []).filter(function (p) { return p.teamId === t.id; }).forEach(function (p) {
         var at = positionSlots(p, d.settings);
-        if (!at.length || (d.skills || []).some(function (k) { return k.positionId === p.id; })) return;
+        if (!at.length) return;
+        var mine = (d.skills || []).filter(function (k) { return k.positionId === p.id; })[0] || null;
         out.push({ pos: p, team: t, slots: at, open: joinMode(p) === 'open', check: needsCheck(p), communion: isCommunion(p),
-          special: at.every(function (x) { return x.special; }), asked: (d.offers || []).filter(function (o) { return o.positionId === p.id; })[0] || null });
+          special: at.every(function (x) { return x.special; }), mine: mine,
+          asked: (d.offers || []).filter(function (o) { return o.positionId === p.id && (!mine || o.status === 'waiting'); })[0] || null });
       });
     });
     return out;

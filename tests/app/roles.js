@@ -312,7 +312,7 @@ module.exports = async function (ctx) {
   check(!(await s.page.isVisible('.me-family')) && await s.page.locator('#me-more > summary').textContent() === 'More options', 'serving with family and the rarer choices are under one More options fold');
   check(!(await s.page.$('nav a[href="#/rosters"]')), 'a member has no separate Rosters entry: their serving is on Me and Serve');
   await s.go('serve'); t = await s.text();
-  check(!!(await s.page.$('.serve-card[data-role="tea"]')) && !(await s.page.$('.serve-card[data-role="sound"]')) && !/Needs approval|Open role|safeguarding/i.test(t), 'Serve: a card per role they aren’t in yet, with no “Open” or “Needs approval” chips');
+  check(!!(await s.page.$('.serve-card[data-role="tea"]')) && !(await s.page.$('.serve-card[data-role="sound"] [data-act="serve:join"]')) && !/Needs approval|Open role|safeguarding/i.test(t), 'Serve: a card per role, nothing to join on the one they are in, with no “Open” or “Needs approval” chips');
   check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Ask to join', 'a role with nothing set asks first');
   check(/church office will look at your request\./i.test(await s.page.textContent('.serve-card[data-role="tea"]')) && !/You’ll join straight away/.test(await s.page.textContent('.serve-card[data-role="tea"]')), 'a role where someone looks first says who will look at the request (the leader or the church office)');
   await s.page.click('.serve-card[data-role="tea"] [data-act="serve:join"]');

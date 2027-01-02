@@ -51,6 +51,43 @@ module.exports = async function (ctx) {
     await finish(u);
   }
 
+  /* ---------- the Serve page keeps the positions they serve in, marked as theirs ---------- */
+  {
+    const seed = tidy(seedDocs());
+    seed['positions/tea'].name = 'Tea Duty';
+    seed['skills/kp14tea'] = { personId: 'p14', positionId: 'tea', frequency: 'monthly', times: ['10:00'] };
+    const t = await session('tim.jacobs@example.com', seed), mine = '.serve-card[data-role="tea"]';
+    await t.go('serve');
+    const words = async () => ((await t.page.$(mine)) ? await t.page.textContent(mine) : '(no card)');
+    const dept = () => t.page.$$eval('.serve-team', (xs, sel) => xs.filter(x => x.querySelector(sel)).map(x => x.querySelector('h2').textContent).join(), mine);
+    check(await dept() === seed['teams/' + seed['positions/tea'].teamId].name && /You serve here/.test(await words()) && (await words()).includes('Monthly, at 10am'), 'Serve: the position they serve in has its card under its department, with “You serve here” and how they serve');
+    check(!!(await t.page.$(mine)) && !(await t.page.$(mine + ' [data-act="serve:join"]')) && !/New to this|straight away|will look at your request|Child-protection/.test(await words()), '…with no Join or Ask to join, and nothing meant for newcomers');
+    check(await t.page.$$eval('.serve-card [data-act="serve:join"]', xs => xs.length > 0 && xs.every(x => /^(Join|Ask to join)$/.test(x.textContent))), '…and the positions they are not in still offer Join or Ask to join');
+    const change = async () => { if (!(await t.page.$(mine + ' [data-act="me:change"]'))) return false; await t.page.click(mine + ' [data-act="me:change"]'); return true; };
+    const opened = await change(), head = opened ? ((await t.page.textContent('#modal .dlg-h')) || '') : '';
+    check(opened && /Change/.test(head) && /Tea Duty/.test(head) && await t.page.locator('#modal [data-act="me:how"][data-p="tea"]').count() === 1, 'Change opens that position’s change window, the one from Me → Serving');
+    if (opened) { await t.page.click('#modal [data-act="me:rest"]'); await t.page.click('#modal [data-act="me:restgo"]'); await t.settle();
+      if (await t.page.$('#modal [data-act="me:restalso"]')) await t.page.click('#modal .dlg-foot [data-act="hub:close"]'); }   // “a break from the others too?” – no
+    check(/Taking a break/.test(await words()) && /You serve here/.test(await words()), 'a break shows as a break, on the card at once');
+    if (await change()) { await t.page.click('#modal [data-act="me:how"]'); await t.page.click('#modal [data-act="me:choose"][data-k="freq"][data-v="weekly"]'); await t.page.click('#mo-save'); await t.settle(); }
+    check(/Waiting for an answer/.test(await words()) && /You serve here/.test(await words()), 'a change that needs a yes: the card says it is waiting');
+    if (await change()) { await t.page.click('#modal [data-act="me:stop"]'); await t.page.click('#modal [data-act="me:stopgo"]'); await t.settle(); }
+    check(!/You serve here/.test(await words()) && !!(await t.page.$(mine + ' [data-act="serve:join"]')), 'after stopping, the card offers to join again at once');
+    await t.page.click(mine + ' [data-act="serve:join"]'); await t.page.click('#modal .sc-services .pchip'); await t.page.click('#modal [data-act="serve:send"]'); await t.settle();
+    check(/Waiting for an answer/.test(await words()) && !!(await t.page.$(mine + ' [data-act="serve:withdraw"]')), 'asking to join: the waiting card, as before');
+    await finish(t);
+  }
+  {
+    const seed = tidy(seedDocs());
+    const team = seed['positions/tea'].teamId;
+    Object.keys(seed).filter(k => k.startsWith('positions/') && seed[k].teamId === team).forEach(k => { const id = k.slice(10); seed['skills/kp14' + id] = { personId: 'p14', positionId: id, frequency: 'monthly', times: [] }; });
+    const t = await session('tim.jacobs@example.com', seed);
+    await t.go('serve');
+    const names = await t.page.$$eval('.serve-team h2', xs => xs.map(x => x.textContent));
+    check(names.includes(seed['teams/' + team].name), 'a department where they serve in every position still shows');
+    await finish(t);
+  }
+
   /* ---------- 1. the person themselves ---------- */
   let s = await session('tim.jacobs@example.com', tidy(seedDocs())), docs;
   // Me → Serving → Change → one of the three choices

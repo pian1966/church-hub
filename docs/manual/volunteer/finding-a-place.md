@@ -13,9 +13,15 @@ Use **Serve** when you would like to help somewhere new, for example with the we
 
 ![The Serve page. Join is ringed.](img/serve-volunteer.png)
 
+## Roles you already serve in
+
+A role you already serve in is in its usual place too. Its card says **You serve here**, and then which services and how often, or that you are taking a break. Tap **Change** to change how often or where, take a break, or stop. It is the same window as on **Me → Serving**. To come back from a break, tap **I'm back** on **Me → Serving**. See [How often you serve](#/volunteer/how-often).
+
+![A role you serve in, on Serve. Change is ringed.](img/serve-mine.png)
+
 ## Join, or ask to join
 
-Each card has one button.
+A card for a role you are not in yet has one button.
 
 - **Join** puts you in the role at once. The card says *You'll join straight away.*
 - **Ask to join** sends a request. The card says who will look at it, for example *The church office will look at your request.*

@@ -151,7 +151,7 @@ you are in the position at once. With **Ask to join**, the department's leader o
 For: Everyone
 Also asked: I'm too busy, can I serve less? Leave a position. Change services. Serve once a quarter. Different how often at 8am and 10am. Must someone say yes before I stop?
 
-On **Me → Serving**, find the position under **How I serve** and tap **Change**. There are three choices.
+On **Me → Serving**, find the position under **How I serve** and tap **Change**. Or, on **Serve**, tap **Change** on the card marked **You serve here**. There are three choices.
 
 **Change how often or where:** tap the services on or off under **Which services?**, and tap **Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly** or **Emergency only**. **Any of my services** is one "how often" for all of them together, at whichever service suits. **Different for each service** gives each its own: monthly at 8am and monthly at 10am can be two services a month, while monthly at either is one. The window says what will happen, then tap **Save** (or **Send**).
 

@@ -18,6 +18,7 @@
   var H = Hub, S = Store, R = RosterCore, T = I18n.t, TN = I18n.tn, esc = H.esc;
   var PHONE = 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2';
   var CHAT = 'M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z';
+  var CAL_TICK = 'M8 3v4M16 3v4M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9 15l2 2 4-4';
   var rosters = null;   // the Rosters module: its pickers are what Find someone opens
 
   function manages() { return H.can('rosters.manage') || H.can('*'); }
@@ -135,7 +136,7 @@
   function link(v) {
     if (['', 'team', 'dates'].indexOf(v) < 0 || !viewer()) return;
     var main = document.querySelector('main'); if (!main || main.querySelector('.td-link')) return;
-    var at = main.querySelector('nav.seg') || main.querySelector('.page-head'); if (at) at.insertAdjacentHTML('afterend', '<p class="td-link"><a href="#/rosters/today">' + esc(T('Serving today')) + ' ›</a></p>');
+    var at = main.querySelector('nav.seg') || main.querySelector('.page-head'); if (at) at.insertAdjacentHTML('afterend', H.cardRow('td-link', '#/rosters/today', CAL_TICK, T('Serving today'), T('Who is on, and any gaps')));
   }
 
   /** Find someone: the office's picker for that place, or a department leader's own, exactly as from the roster. */

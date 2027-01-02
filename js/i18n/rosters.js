@@ -1559,6 +1559,8 @@ I18n.rows([
     ['Not one of their services', 'Nie een van hul dienste nie', 'Akuyona enye yezinkonzo zabo', 'Asiyonye yeenkonzo zabo'],   // zu, xh: needs a fluent speaker
     ['You can do this. Their volunteering record stays as it is.', 'Jy kan dit doen. Hul vrywilligerrekord bly soos dit is.', 'Ungakwenza lokhu. Irekhodi labo lokuvolontiya lihlala linjalo.', 'Ungakwenza oku. Irekhodi labo lokuvolontiya lihlala linjalo.'],   // zu, xh: needs a fluent speaker
     // How often people serve (js/serve-load-ui.js)
+    ["Who may be doing too much", "Wie dalk te veel doen", "Ubani okungenzeka wenza kakhulu", "Ngubani onokuba wenza kakhulu"],   // zu, xh: needs a fluent speaker
+    ["Who is on, and any gaps", "Wie aan diens is, en enige gapings", "Ubani okhona, nezikhala", "Ngubani okhoyo, nezikhewu"],   // zu, xh: needs a fluent speaker
     ["How often people serve", "Hoe gereeld mense dien", "Abantu bakhonza kangaki", "Abantu bakhonza kangaphi"],   // zu, xh: needs a fluent speaker
     ["See at a glance who may be doing too much, and who could do more.", "Sien vinnig wie dalk te veel doen, en wie meer kan doen.", "Bona ngokushesha ukuthi ubani okungenzeka wenza okuningi kakhulu, nokuthi ubani ongenza okwengeziwe.", "Bona ngokukhawuleza ngubani onokuba wenza kakhulu, nongubani onokwenza ngakumbi."],   // zu, xh: needs a fluent speaker
     ["May be serving too much", "Dien dalk te veel", "Kungenzeka bakhonza kakhulu", "Basenokuba bakhonza kakhulu"],   // zu, xh: needs a fluent speaker

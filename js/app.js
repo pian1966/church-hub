@@ -337,6 +337,12 @@ var Hub = (function () {
     menu: 'M4 6h16M4 12h16M4 18h16', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', download: 'M12 3v12M7 10l5 5 5-5M4 21h16', trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15', sparkle: 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'
   };
 
+  /** The way from a tab into a page of its own: one card row, the whole of it tapped. The words come in already translated. */
+  function cardRow(cls, href, path, name, line) {
+    return '<div class="list sections card-row ' + cls + '"><a class="item" href="' + href + '"><span class="sec-ico" style="--c:var(--accent)" aria-hidden="true">' + icon(path, 20) + '</span>' +
+      '<span class="grow"><b>' + esc(name) + '</b><small>' + esc(line) + '</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>';
+  }
+
   /** Running inside the Church & Trellis Android app (android/), which adds window.ChurchHubApp. */
   function inApp() { return !!(window.ChurchHubApp && window.ChurchHubApp.googleSignIn); }
   /** Opened from the phone's home screen (iPhone "Add to Home Screen", or Android's "Install app"), not in a browser tab. */
@@ -2074,7 +2080,7 @@ var Hub = (function () {
   /** The name of a screen this person may open (by the id of its part of the app), or '' if there is none for them – Help's "Open …" buttons. */
   function openName(id) { if (id === 'home') return T('Home'); var m = moduleById(id); return m && opens(m) ? T(m.name) : ''; }
   return { bioCard: bioCard, nameChip: nameChip, openName: openName, groupMods: groupMods, tip: tip, speed: function () { return speed; }, register: register, isOn: isOn, start: start, render: render, go: go, can: can, user: function () { return user; }, ROLES: ROLES,
-    menu: menu, back: back, esc: esc, fmt: fmt, today: today, name: name, byName: byName, names: names, familyName: familyName, avatar: avatar, shrinkPhoto: shrinkPhoto, cropPhoto: cropPhoto, icon: icon, brandMark: brandMark, ICON: ICON, mapLink: mapLink, pause: pause, modal: modal, closeModal: closeModal, autoForget: autoForget,
+    menu: menu, back: back, cardRow: cardRow, esc: esc, fmt: fmt, today: today, name: name, byName: byName, names: names, familyName: familyName, avatar: avatar, shrinkPhoto: shrinkPhoto, cropPhoto: cropPhoto, icon: icon, brandMark: brandMark, ICON: ICON, mapLink: mapLink, pause: pause, modal: modal, closeModal: closeModal, autoForget: autoForget,
     THEMES: THEMES, themeOf: themeOf, themeFrom: themeFrom, themeFor: themeFor, myColor: myColor, myLook: myLook, applyTheme: applyTheme,
     dialogHead: dialogHead, noConnection: noConnection, toast: toast, busy: busy, matches: matches, markRequired: markRequired, reqKey: reqKey, download: download, confirmBtn: confirmBtn, MON: MON, DOW: DOW, roleLabel: roleLabel, personRole: personRole, tags: function () { return user ? homeTags() : ['everyone']; }, myLabel: myLabel, attendee: attendee, attendeeCan: attendeeCan, partnerAccess: partnerAccess, isRector: function () { return realRector() && !Store.preview(); }, canViewAs: function () { return canViewAs() && !Store.preview(); }, viewChoices: function () { return canViewAs() ? viewChoices() : []; }, isSenior: isSenior, PASTOR_CAN: PASTOR_CAN, T: T, mon: function () { return I18n.mon(); } };
 })();

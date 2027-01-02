@@ -237,6 +237,9 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .ro-slide[hidden] { display: none; }
 .svc-eye { float: right; margin: -6px -4px 0 4px; opacity: .55; }
 .svc-eye:hover, .svc-eye:focus-visible { opacity: 1; }
+.svc-acts { display: flex; flex-direction: row-reverse; margin: -6px -4px 0 0; }
+.svc-acts .svc-eye { float: none; margin: 0; }
+.svc-eye.svc-cancel, .svc-cancel svg { color: var(--bad); opacity: 1; }
 .ro-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 .ro-hidden .btn { gap: 6px; }
 .ro-slide input { width: 100%; accent-color: var(--accent); cursor: ew-resize; height: 22px; }

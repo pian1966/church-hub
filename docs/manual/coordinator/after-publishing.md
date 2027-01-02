@@ -42,7 +42,7 @@ When the church office took someone off a position on their page and they still 
 
 ## Cancel a service
 
-Tap the button under the date, **Cancel this service…**. The service stays on the roster, marked *Cancelled*, and you can tell everyone on it.
+Tap the dark red calendar with a cross beside the date, **Cancel this service…**. The service stays on the roster, marked *Cancelled*, and you can tell everyone on it.
 
 ## People who haven't answered
 

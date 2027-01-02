@@ -1,9 +1,10 @@
 /* How often people serve (js/serve-load-ui.js). Red: too much; amber: worth a look; blue: could do more; green: about right. */
+.sl-link { margin: calc(-1 * var(--s2)) 0 var(--s1); font-weight: 600; }   /* on Volunteers, under the tabs, as Serving today has on Roster */
+.sl-link a { display: inline-flex; align-items: center; min-height: 36px; }
 .sl-over { --sl: var(--bad); --sl-soft: var(--bad-soft); }
 .sl-busy { --sl: var(--warn); --sl-soft: var(--warn-soft); }
-.sl-little { --sl: #1F5F99; --sl-soft: #E2EEFA; }
+.sl-little { --sl: var(--info); --sl-soft: var(--info-soft); }
 .sl-fine { --sl: var(--ok); --sl-soft: var(--ok-soft); }
-html[data-mode=dark] .sl-little { --sl: #8FC1F0; --sl-soft: #1B2C3D; }
 .sl-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
 .sl-kinds { display: flex; gap: 8px; }
 .sl-when { display: flex; align-items: center; gap: 8px; }
@@ -13,9 +14,10 @@ html[data-mode=dark] .sl-little { --sl: #8FC1F0; --sl-soft: #1B2C3D; }
 .sl-tile { text-align: left; font: inherit; color: var(--sl); background: var(--sl-soft); border: 1px solid transparent; border-radius: var(--r-lg); padding: 12px 14px; cursor: pointer; }
 .sl-tile:hover { border-color: var(--sl); }
 .sl-tile[disabled] { opacity: .6; cursor: default; }
-.sl-tile b { display: block; font-size: 28px; line-height: 1.1; }
+.sl-tile b { display: block; font-size: var(--t-title); line-height: 1.1; }
 .sl-tile span { font-size: var(--t-sm); font-weight: 600; }
 .sl-group { border-left: 5px solid var(--sl); margin-bottom: 16px; scroll-margin-top: 90px; }
+.sl-group > .hint { margin-bottom: 10px; }
 .sl-group > summary { font-weight: 700; cursor: pointer; min-height: 40px; display: flex; align-items: center; }
 .sl-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-2); color: inherit; text-decoration: none; }
 .sl-row:hover .sl-who > b { text-decoration: underline; }
@@ -23,14 +25,14 @@ html[data-mode=dark] .sl-little { --sl: #8FC1F0; --sl-soft: #1B2C3D; }
 .sl-who small { display: block; font-size: var(--t-sm); }
 .sl-why { color: var(--sl); font-weight: 600; }
 .sl-days { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.sl-days i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--line); font: 700 10px/12px inherit; font-style: normal; font-size: 10px; line-height: 12px; text-align: center; color: var(--surface); }
+.sl-days i { width: 15px; height: 15px; border-radius: var(--r-full); border: 1.5px solid var(--line); font-style: normal; font-weight: 700; font-size: var(--t-xs); line-height: 12px; text-align: center; color: var(--surface); }
 .sl-days i.on { background: var(--sl); border-color: var(--sl); }
 .sl-n { flex: 0 0 auto; text-align: center; color: var(--sl); background: var(--sl-soft); border-radius: var(--r-md); padding: 6px 10px; min-width: 56px; }
-.sl-n b { display: block; font-size: 22px; line-height: 1.1; }
-.sl-n small { font-size: 12px; }
+.sl-n b { display: block; font-size: var(--t-xl); line-height: 1.1; }
+.sl-n small { font-size: var(--t-xs); }
 .sl-spread { margin-bottom: 16px; }
 .sl-bar { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: var(--t-sm); }
 .sl-bar > span:first-child { flex: 0 0 84px; }
 .sl-bar b { flex: 0 0 84px; font-weight: 600; }
 .sl-track { flex: 1 1 auto; min-width: 0; }
-.sl-track i { display: block; height: 14px; border-radius: 7px; background: var(--accent); }
+.sl-track i { display: block; height: 14px; border-radius: var(--r-full); background: var(--accent); }

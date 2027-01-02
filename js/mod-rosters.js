@@ -3079,7 +3079,8 @@
     if (!slot) state.teamSlot = '';
     var tl = teams();
     var html = head(T('Volunteers and positions'), T('Each position, the services it’s needed at, and who can fill it.'),
-      manager() && tl.length ? '<button class="btn main" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button><a class="btn" href="#/rosters/load">' + T('How often people serve') + '</a>' : '') + tabs('teams');
+      manager() && tl.length ? '<button class="btn main" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams') +
+      (manager() && tl.length ? '<p class="sl-link"><a href="#/rosters/load">' + T('How often people serve') + ' ›</a></p>' : '');
     html += renderOffers();
     if (!tl.length) return html + '<div class="empty"><p>' + T('No departments yet.') + '</p>' + (manager() ? starterList(starterSet()) + '<div class="btns"><button class="btn main" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button><button class="btn" data-act="rosters:newteam">' + T('Add the first department') + '</button></div>' : '') + '</div>';
     var add = starterSet();

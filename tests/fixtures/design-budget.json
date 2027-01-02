@@ -21,6 +21,7 @@
     "css/petty.css": {"colours": 15, "sizes": 13, "corners": 8},
     "css/prayer.css": {"colours": 3, "sizes": 0, "corners": 2},
     "css/reading.css": {"colours": 17, "sizes": 6, "corners": 3},
+    "css/serve-load.css": {"colours": 0, "sizes": 0, "corners": 0},
     "css/serve.css": {"colours": 2, "sizes": 4, "corners": 1},
     "css/songs.css": {"colours": 1, "sizes": 5, "corners": 2},
     "css/stand.css": {"colours": 11, "sizes": 7, "corners": 0},

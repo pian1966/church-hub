@@ -16,7 +16,7 @@ module.exports = async function (ctx) {
     return d;
   };
   const names = async (s, g) => s.page.$$eval('#sl-' + g + ' .sl-row b:first-child', els => els.filter(e => e.closest('.sl-who')).map(e => e.textContent));
-  let s = await session('thandi.mokoena@example.com', church(), AT);
+  let s = await session('linda.pillay@example.com', church(), AT);
   if (!(await s.page.evaluate(() => Hub.can('*')))) check(false, 'the tester is an Administrator');
   await s.go('rosters/teams'); await s.page.click('a[href="#/rosters/load"]'); await s.page.waitForSelector('.sl-tiles');
   const tiles = await s.page.$$eval('.sl-tile b', els => els.map(e => e.textContent).join());

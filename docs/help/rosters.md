@@ -786,6 +786,21 @@ What happens next: staff may be scheduled at each service they chose, even on th
 
 Who sees it: staff details are kept by the church office. To change who counts as staff, change it in **Leave**.
 
+## How do I see who serves too much or too little?
+For: Roster coordinators, Administrators
+Also asked: Overcommitted volunteers. Who serves every week? Who never serves? How often does someone serve? Burnout. Statistics. Monthly or quarterly report of serving.
+
+Open **Rosters → Volunteers** and tap **How often people serve**. Choose **A month** or **A quarter**, and use the arrows to go earlier or later. Four boxes give the numbers; tap one to go to the names:
+
+- **May be serving too much** (red): on more days than they asked for in a position, at two services on one day without saying yes to that, or on three quarters of the service days or more without having asked for every week.
+- **Serving a lot** (amber): on that many days because they asked for every week, or more than twice as often as most people. It is worth asking how they are.
+- **Could serve more** (blue): on less than half of the days they said they could, or not at all.
+- **About right** (green): everyone else who serves.
+
+Each person's row says why, with one mark for each service day, filled when they serve. Tap a name to open their page. **How it is shared out** shows how many people serve on one day, two days and so on.
+
+Two services on one day count as one day. Someone who said no, a cancelled service, a break and days away don't count against anyone. Someone who is new, still learning or there for emergencies only is never shown as too little, and employed staff are left out. Draft places are counted, and the page says so. Nothing is saved or sent, and nobody in the lists is told.
+
 ## Who is told when someone may be overcommitted?
 For: Roster coordinators, Administrators, department leaders
 Also asked: May be overcommitted. People at more than one service on a day. To do count.

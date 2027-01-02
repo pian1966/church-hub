@@ -8371,6 +8371,27 @@ I18n.add('st', {
     "Venue: {now}": "Sebaka: {now}",   // needs a fluent speaker
     "the church": "kereke",   // needs a fluent speaker
     "If you have already answered, your answer stays. If this doesn’t suit you, please tap “I can’t make it”. Thank you for serving! 🙏": "Haeba o se o arabile, karabo ya hao e dula e le jwalo. Haeba sena se sa o tshwanele, ka kopo tobetsa “Nke ke ka kgona”. Re leboha tshebeletso ya hao! 🙏",   // needs a fluent speaker
+    "How often people serve": "Batho ba sebeletsa hangata hakae",   // needs a fluent speaker
+    "See at a glance who may be doing too much, and who could do more.": "Bona kapele hore ke mang ya ka nnang a etsa ho feta tekano, le ya ka etsang ho feta.",   // needs a fluent speaker
+    "May be serving too much": "Ba ka nna ba sebeletsa ho feta tekano",   // needs a fluent speaker
+    "Serving a lot": "Ba sebeletsa haholo",   // needs a fluent speaker
+    "Could serve more": "Ba ka sebeletsa ho feta",   // needs a fluent speaker
+    "About right": "E batla e lokile",   // needs a fluent speaker
+    "More than they asked for, or on most service days.": "Ho feta seo ba se kopileng, kapa matsatsing a mangata a ditshebeletso.",   // needs a fluent speaker
+    "It fits what they asked for, but is worth a look.": "E dumellana le seo ba se kopileng, empa e lokela ho shejwa.",   // needs a fluent speaker
+    "On less than half of the days they said they could.": "Ka tlase ho halofo ya matsatsi ao ba itseng ba ka kgona ka ona.",   // needs a fluent speaker
+    "{position}: {days}, but asked for {often}": "{position}: {days}, empa o kopile {often}",   // needs a fluent speaker
+    "At two services on one day, {n} time": "Ditshebeletsong tse pedi ka letsatsi le le leng, makgetlo a {n}",   // needs a fluent speaker
+    "At two services on one day, {n} times": "Ditshebeletsong tse pedi ka letsatsi le le leng, makgetlo a {n}",   // needs a fluent speaker
+    "On {n} of the {of} service days": "Matsatsing a {n} ho a {of} a ditshebeletso",   // needs a fluent speaker
+    "More than twice as often as most people": "Ho feta habedi ho feta batho ba bangata",   // needs a fluent speaker
+    "Not scheduled at all. Could do {days}": "Ha a behwa ho hang. A ka etsa {days}",   // needs a fluent speaker
+    "Could do {days}": "A ka etsa {days}",   // needs a fluent speaker
+    "How it is shared out": "Kamoo ho arolelanweng kateng",   // needs a fluent speaker
+    "{people} serve. The middle person serves on {middle} and the average is {average}.": "{people} ba a sebeletsa. Motho ya mahareng o sebeletsa {middle} mme palohare ke {average}.",   // needs a fluent speaker
+    "Nobody is on the roster in this period.": "Ha ho motho lenaneng nakong ena.",   // needs a fluent speaker
+    "Draft places are counted too, so this can still change.": "Dibaka tsa moralo le tsona di a balwa, kahoo sena se ntse se ka fetoha.",   // needs a fluent speaker
+    "Each mark is a service day. A “no”, a break and days away don’t count against anyone, and employed staff are left out. Only the church office sees this page.": "Letshwao ka leng ke letsatsi la tshebeletso. “Tjhe”, kgefutso le matsatsi a ho ba siyo ha di balwe kgahlanong le motho, mme basebetsi ba hirilweng ha ba kenyeletswe. Ke ofisi ya kereke feela e bonang leqephe lena.",   // needs a fluent speaker
 },
 
 });

@@ -856,6 +856,8 @@
   var EYE_OFF = 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 4l16 16';   // the eye, crossed out
   /** A hidden service's name as the roster shows it ("5pm service"). */
   function hiddenName(v) { var s = S.find('services', function (x) { return Serving.slotOf(x) === v; })[0]; return s ? s.name : slotName(v); }
+  /** "8am services" for all the 8am services. */
+  function allOf(name) { return /service$/i.test(name) ? name + 's' : name; }
   function slotName(id) { return Serving.slotLabel(id, S.settings()); }
   function narrow() { return window.innerWidth < 700; }
   function upcoming() { var t = H.today(); return S.list('services').filter(function (s) { return s.date >= t && !R.isCancelled(s); }).sort(Serving.byWhen); }
@@ -1040,7 +1042,7 @@
   function dateRow(s, st) {
     var th = Serving.themeOfService(s, st), off = R.isCancelled(s), when = H.fmt(s.date, true);
     var acts = ['<button data-act="rosters:editdate" data-s="' + esc(s.id) + '">' + T('Change time or venue') + '</button>',
-      '<button data-act="rosters:cancelsvc" data-s="' + esc(s.id) + '">' + (off ? T('Put this service back…') : T('Cancel this service…')) + '</button>'];
+      '<button' + (off ? '' : ' class="svc-cancel"') + ' data-act="rosters:cancelsvc" data-s="' + esc(s.id) + '">' + (off ? H.icon(H.ICON.undo, 17) + T('Put this service back…') : T('Cancel this service…')) + '</button>'];
     if (mayRemove()) acts.push('<button class="menu-danger" data-act="rosters:delsvc" data-s="' + esc(s.id) + '">' + T('Remove this service (and its roster)') + '</button>');
     return '<div class="item svc-tint date-row' + (off ? ' cx' : '') + '" data-s="' + esc(s.id) + '" style="--svc-ink:' + th.ink + ';--svc-line:' + th.line + ';--svc-soft:' + th.soft + '"><span class="grow"><b>' + esc(when) +
       (s.special ? ' <span class="tag">' + T('Special') + '</span>' : '') + (off ? ' <span class="tag grey">' + T('Cancelled') + '</span>' : '') + '</b><small>' +
@@ -2378,7 +2380,7 @@
     }
     html += weekOffer() + sum.html;
     if (state.hidden.length) html += '<div class="ro-hidden"><span class="muted small">' + T('Hidden for now:') + '</span>' + state.hidden.map(function (v) {
-      return '<button type="button" class="btn small" data-act="rosters:showslot" data-v="' + esc(v) + '" title="' + esc(T('Show the {service} again', { service: hiddenName(v) })) + '">' + H.icon(EYE_OFF, 16) + esc(hiddenName(v)) + '</button>';
+      return '<button type="button" class="btn small" data-act="rosters:showslot" data-v="' + esc(v) + '" title="' + esc(T('Show all {services} again', { services: allOf(hiddenName(v)) })) + '">' + H.icon(EYE_OFF, 16) + esc(allOf(hiddenName(v))) + '</button>';
     }).join('') + (state.hidden.length > 1 ? '<button type="button" class="btn small ghost" data-act="rosters:showslot" data-v="">' + T('Show all') + '</button>' : '') + '</div>';
     if (!svcs.length && state.hidden.length) return html + '<p class="empty">' + T('Every service is hidden. Tap one above to show it again.') + '</p><p>' + awayLink(svcs) + '</p>';
     html += '<div class="ro-bar">' + nav + awayLink(svcs);
@@ -2399,8 +2401,11 @@
     svcs.forEach(function (s, i) { if (i && s.date !== svcs[i - 1].date) newDay[s.id] = true; });
     var gapCls = function (s) { return newDay[s.id] ? ' class="day-start"' : ''; };
     html += '<div class="matrix-wrap" id="ro-wrap"><table class="matrix"' + ' style="min-width:' + (posW + colW * svcs.filter(function (s) { return !R.isCancelled(s); }).length + 76 * svcs.filter(function (s) { return R.isCancelled(s); }).length) + 'px"' + '><thead><tr><th scope="col">' + T('Position') + (manager() ? '<span class="pos-note small muted">' + T('To add or change departments or positions, go to {link}.', { link: '<a href="#/rosters/teams">' + T('Departments and positions') + '</a>' }) + '</span>' : '') + '</th>' + svcs.map(function (s) {
-      var eye = '<button type="button" class="icon-btn ghost svc-eye" data-act="rosters:hideslot" data-v="' + esc(Serving.slotOf(s)) + '" aria-label="' + esc(T('Hide the {service} for now', { service: s.name })) + '" title="' + esc(T('Hide the {service} for now', { service: s.name })) + '">' + H.icon(H.ICON.eye, 16) + '</button>';
-      var more = manager() ? H.menu('⋯', ['<button data-act="rosters:cancelsvc" data-s="' + esc(s.id) + '">' + (R.isCancelled(s) ? T('Put this service back…') : T('Cancel this service…')) + '</button>'], 'row-menu', T('More for the {service} on {date}', { service: s.name, date: H.fmt(s.date) })) : '';
+      var eye = '<button type="button" class="icon-btn ghost svc-eye" data-act="rosters:hideslot" data-v="' + esc(Serving.slotOf(s)) + '" aria-label="' + esc(T('Hide all {services} for now', { services: allOf(s.name) })) + '" title="' + esc(T('Hide all {services} for now', { services: allOf(s.name) })) + '">' + H.icon(H.ICON.eye, 16) + '</button>';
+      // Cancel is its own dark red button beside the eye (a calendar with a cross, so it can't be read as cancelling communion)
+      if (manager() && !R.isCancelled(s)) eye += '<button type="button" class="icon-btn ghost svc-eye svc-cancel" data-act="rosters:cancelsvc" data-s="' + esc(s.id) + '" aria-label="' + esc(T('Cancel this service…')) + '" title="' + esc(T('Cancel this service…')) + '">' + H.icon(H.ICON.calx, 16) + '</button>';
+      if (manager() && !R.isCancelled(s)) eye = '<span class="svc-acts">' + eye + '</span>';   // a row of their own, so the date keeps the column’s width
+      var more = manager() && R.isCancelled(s) ? H.menu('⋯', ['<button data-act="rosters:cancelsvc" data-s="' + esc(s.id) + '">' + H.icon(H.ICON.undo, 17) + T('Put this service back…') + '</button>'], 'row-menu', T('More for the {service} on {date}', { service: s.name, date: H.fmt(s.date) })) : '';
       if (R.isCancelled(s)) return '<th scope="col" class="svc-col cx' + (newDay[s.id] ? ' day-start' : '') + '" data-s="' + esc(s.id) + '" style="' + svcStyle(s) + '" title="' + esc(s.time + ' · ' + s.name) + '">' + eye + esc(H.fmt(s.date)) + '<br><span class="muted small">' + esc(s.time) + '</span><span class="tag grey">' + T('Cancelled') + '</span>' + more + '</th>';
       return '<th scope="col" class="svc-col' + (newDay[s.id] ? ' day-start' : '') + '" data-s="' + esc(s.id) + '" style="' + svcStyle(s) + '">' + eye + esc(H.fmt(s.date)) + '<br><span class="muted small">' + esc(s.time + ' · ' + s.name) + '</span>' + communionChip(s, st) + more + '</th>';
     }).join('') + '</tr></thead><tbody>';
@@ -2924,6 +2929,31 @@
     S.put('positions', p, p.name + ': ' + (t ? 'what it involves set' : 'what it involves removed'));
     return true;
   }
+  /** In Delete position: where the volunteers may go first. '' when there is nobody to move or nowhere to move them. */
+  function moveChoice(p, n) {
+    if (!n) return '';
+    var opts = teams().map(function (t) {
+      return S.find('positions', function (q) { return q.teamId === t.id && q.id !== p.id; }).map(function (q) { return '<option value="' + esc(q.id) + '">' + esc(q.name + ' · ' + t.name) + '</option>'; }).join('');
+    }).join('');
+    return opts ? '<label class="field"><span>' + T('Move the volunteers to') + '</span><select id="pd-to"><option value="">' + T('Don’t move them') + '</option>' + opts + '</select></label>' +
+      '<p class="hint">' + T('Choose a position and they are moved there before this one is deleted, with the same services and how often. Anyone already on it keeps what they have there.') + '</p>' : '';
+  }
+  /** Put everyone on one position onto another, and into the same places in its teams. The old records go with the position.
+   *  Returns how many were added there (someone already on it keeps their own record). */
+  function moveVolunteers(from, to) {
+    var n = 0;
+    S.find('skills', function (k) { return k.positionId === from.id; }).forEach(function (k) {
+      if (S.find('skills', function (x) { return x.positionId === to.id && x.personId === k.personId; }).length) return;
+      var over = Object.assign({}, k, { positionId: to.id }); delete over.id;
+      S.put('skills', over, 'Moved from the position ' + from.name + ' to ' + to.name); n++;
+    });
+    if (from.teamId === to.teamId) S.find('groups', function (g) { return g.kind === 'lineup' && (g.seats || []).some(function (y) { return y.p === from.id; }); }).forEach(function (g) {
+      var seen = {};
+      S.put('groups', Object.assign({}, g, { seats: g.seats.map(function (y) { return y.p === from.id ? Object.assign({}, y, { p: to.id }) : y; })
+        .filter(function (y) { var key = y.id + '|' + y.p; if (seen[key]) return false; seen[key] = 1; return true; }) }));
+    });
+    return n;
+  }
   function positionWindow(id) {
     var p = pos(id); if (!p || !canPosition()) return;
     var more = [
@@ -3114,7 +3144,7 @@
       var on = !!slot && slot.id === x.id;
       return '<button type="button" class="ro-chip svc' + (on ? ' on' : '') + '" style="' + themeStyle(Serving.themeOf(x)) + '" aria-pressed="' + on + '" data-act="rosters:teamslot" data-s="' + esc(x.id) + '">' + esc(slotName(x.id)) + '</button>';
     };
-    if (used.length > 1) html += '<div class="ro-view team-filter" role="group" aria-label="' + esc(T('Show the departments for')) + '"><span class="muted small">' + T('Show the departments for') + '</span>' +
+    if (used.length > 1) html += '<div class="ro-view team-filter" role="group" aria-label="' + esc(T('Show departments and volunteers for')) + '"><span class="muted small">' + T('Show departments and volunteers for') + '</span>' +
       '<button type="button" class="ro-chip' + (slot ? '' : ' on') + '" aria-pressed="' + !slot + '" data-act="rosters:teamslot" data-s="">' + T('Every service') + '</button>' +
       regular.map(chip).join('') + (slot && slot.special ? chip(slot) : '') +
       specials.filter(function (x) { return !slot || x.id !== slot.id; }).map(chip).join('') + '</div>' +
@@ -4388,17 +4418,22 @@
           '<li>' + esc(TN('{n} volunteer is on this position – they stay in People.', '{n} volunteers are on this position – they stay in People.', ppl)) + '</li>' +
           '<li>' + esc(TN('{n} coming scheduled position on the roster will be removed.', '{n} coming scheduled positions on the roster will be removed.', coming)) + '</li>' +
           (past ? '<li>' + esc(TN('{n} past scheduled position will be removed from the history.', '{n} past scheduled positions will be removed from the history.', past)) + '</li>' : '') +
-          '</ul><p class="hint">' + T('If it is only not needed for a while, switch it off under Rosters → Set up → Services instead.') + '</p></div>' +
+          '</ul>' + moveChoice(p, ppl) + '<p class="hint">' + T('If it is only not needed for a while, switch it off under Rosters → Set up → Services instead.') + '</p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="rosters:posdelgo" data-p="' + esc(p.id) + '">' + T('Delete position') + '</button></div>', T('Delete position'));
       },
       posdelgo: function (el) {
         var p = pos(el.dataset.p); if (!p || !manager()) return;
+        var sel = document.getElementById('pd-to'), to = sel && sel.value ? pos(sel.value) : null, moved = 0;
+        if (sel && sel.value && (!to || to.id === p.id)) { H.toast(T('That didn’t work – please try again'), true); return; }
+        if (to && S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return; }
+        if (to) moved = moveVolunteers(p, to);
         S.find('assignments', function (a) { return a.positionId === p.id; }).forEach(function (a) { S.remove('assignments', a.id); });
         S.find('skills', function (k) { return k.positionId === p.id; }).forEach(function (k) { S.remove('skills', k.id); });
         S.find('serveOffers', function (o) { return o.positionId === p.id; }).forEach(function (o) { S.remove('serveOffers', o.id); });
         S.remove('positions', p.id, 'Deleted the position ' + p.name);
         delete openPos[p.id];
-        H.closeModal(); H.render(); H.toast(T('{position} deleted', { position: p.name }));
+        H.closeModal(); H.render();
+        H.toast(moved ? TN('{n} volunteer moved to {to}. {position} deleted', '{n} volunteers moved to {to}. {position} deleted', moved, { n: moved, to: to.name, position: p.name }) : T('{position} deleted', { position: p.name }));
       },
       askjoin: function (el) { var t = team(el.dataset.id); if (t) askJoinDialog(t); },
       askjoingo: function () {

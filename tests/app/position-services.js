@@ -154,4 +154,16 @@ module.exports = async function (ctx) {
   await s.page.click('#sv-choice .sc-services [data-v="08:00"]');
   check(await s.page.isDisabled(send) && await s.page.isVisible('#sv-why'), '…and clearing it switches it off again');
   await finish(s);
+
+  /* ---------- Delete a position: move its volunteers first ---------- */
+  s = await session('sipho.dlamini@example.com', base((d, sk) => { sk('p20', 'prayer', { times: ['10:00'] }); })); await s.go('rosters/teams');
+  await s.page.click('.pos-more[data-p="door"]'); await s.page.click('#modal [data-act="rosters:posdel"]'); await s.page.waitForSelector('#pd-to');
+  check(await s.page.$eval('#pd-to', e => e.value) === '', 'Delete position: nobody is moved unless a position is chosen');
+  await s.page.selectOption('#pd-to', 'prayer');
+  await s.page.click('#modal [data-act="rosters:posdelgo"]'); await s.settle(); docs = await s.docsNow();
+  const onPos = q => Object.keys(docs).filter(k => /^skills\//.test(k) && docs[k].positionId === q);
+  check(!docs['positions/door'] && !onPos('door').length, '…the position and its records are gone');
+  check(['p14', 'p07', 'p22', 'p20'].every(p => onPos('prayer').some(k => docs[k].personId === p)), '…everyone on it is now on the chosen position');
+  check(JSON.stringify((docs['skills/p22_prayer'] || {}).times) === '["08:00","10:00"]' && JSON.stringify(docs['skills/p20_prayer'].times) === '["10:00"]', '…with their own services, and someone already there keeps what they had');
+  await finish(s);
 };

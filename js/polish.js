@@ -19,7 +19,7 @@ var Polish = (function () {
     users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 7M18 15c3 1 4 3 4 6',
     person: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
     swap: 'M5 8h14M15 4l4 4-4 4M19 16H5M9 12l-4 4 4 4', camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', cal: 'M8 3v4M16 3v4M3 9h18M5 5h14v16H5z',
-    ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12', undo: 'M4 9h11a5 5 0 0 1 0 10h-3M8 5 4 9l4 4',
+    calx: 'M8 3v4M16 3v4M3 9h18M5 5h14v16H5zM9.500 12.500l5 5M14.500 12.500l-5 5', ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12', undo: 'M4 9h11a5 5 0 0 1 0 10h-3M8 5 4 9l4 4',
     stop: 'M6 6h12v12H6z', gift: 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C9 7 7 3 9.500 3S12 7 12 7s0-4 2.500-4S15 7 12 7',
     heart: 'M12 20S3 14 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 14 12 20 12 20z', pause: 'M9 5v14M15 5v14',
     folder: 'M3 6h6l2 3h10v11H3z', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7h.01', shield: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z',
@@ -41,7 +41,7 @@ var Polish = (function () {
     [/:rename$/, 'pen'], [/:chainstop$/, 'undo'], [/:asknext$/, 'chat'],
     [/:pagescheck$/, 'check'], [/:pagesoff$/, 'stop'], [/:pageson$/, 'undo'],
     [/:(offerno|takeno|pendno|lateno)$/, 'x'], [/:(offeryes|takeyes|lateyes|yesall)$|:save|save$|done$/, 'check'],
-    [/:(cancelsvc|cancel)$/, 'ban'], [/(restore|putback|reopen)/, 'undo'], [/:(close|ldiscard|discard)$|decline|:no$|reject/, 'x'],
+    [/:cancelsvc$/, 'calx'], [/:cancel$/, 'ban'], [/(restore|putback|reopen)/, 'undo'], [/:(close|ldiscard|discard)$|decline|:no$|reject/, 'x'],
     [/(del|purge|remove|drop|unskill|delask|posdel|trash|clear)/, 'trash'], [/(print)/, 'print'], [/(csv|download|export|backup)/, 'download'],
     [/(import|upload|attach)/, 'upload'], [/(report|policy|rules|notice|statement|minutes)/, 'doc'], [/(timeline|history|versions|:past$)/, 'clock'],
     [/(scan|photo|camera|cover)/, 'camera'], [/(remind)/, 'bell'], [/(away)/, 'cal'], [/(fill|summar|suggest|autofill)/, 'sparkle'],
@@ -148,8 +148,10 @@ var Polish = (function () {
     root.querySelectorAll('nav.seg > a.on:not([aria-current])').forEach(function (el) { el.setAttribute('aria-current', 'page'); });   // which tab is open, for a screen reader
     // A button that is only a picture says what it does when pointed at
     root.querySelectorAll('button[aria-label]:not([title]), a[aria-label]:not([title])').forEach(function (el) {
-      if (words(el).length <= 2) el.setAttribute('title', el.getAttribute('aria-label'));
+      if (words(el).length <= 2 && !el.getAttribute('data-tip')) el.setAttribute('title', el.getAttribute('aria-label'));
     });
+    // Moved off `title` as soon as it is drawn: the browser's own white box must never show beside our dark one
+    root.querySelectorAll('[title]:not(iframe)').forEach(tipText);
   }
 
   /* ---------- Tabs on one row ----------
@@ -197,7 +199,10 @@ var Polish = (function () {
   var bubble = null, tipFor = null, tipTimer = 0, press = null, swallow = false;
   function tipText(el) {
     var t = el.getAttribute('title');
-    if (t) { el.setAttribute('data-tip', t); el.removeAttribute('title'); if (!el.getAttribute('aria-label') && !words(el)) el.setAttribute('aria-label', t); }
+    if (t) {
+      el.setAttribute('data-tip', t); el.removeAttribute('title');
+      if (!el.getAttribute('aria-label')) el.setAttribute(words(el) ? 'aria-description' : 'aria-label', t);   // a screen reader still hears it
+    }
     return el.getAttribute('data-tip') || '';
   }
   function hideTip() { clearTimeout(tipTimer); tipFor = null; if (bubble) bubble.classList.remove('on'); }

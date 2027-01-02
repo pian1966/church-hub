@@ -949,7 +949,7 @@ module.exports = async function (ctx) {
     await s.go('people'); let b = await seen('main .page-head .btns > .btn, main .page-head .btns summary');
     check(b.length === 2 && b[0].t === 'Add person' && sight(b) === b.map(x => x.t).join(' | ') && b[0].y === b[1].y, 'People: Add person first, then ☰, on one row, for the eye and the keyboard (' + sight(b) + ')');
     await s.go('board'); b = await seen('main .page-head .btns .btn'); check(/^Pin a notice \|/.test(sight(b)), 'Community board: the main button first, whatever order the page wrote (' + sight(b) + ')');
-    await speak('xh'); const bar = await s.page.$$eval('.tabbar > *', l => l.map(x => [x.lastElementChild.getBoundingClientRect().height, x.title, x.lastElementChild.textContent]));
+    await speak('xh'); const bar = await s.page.$$eval('.tabbar > *', l => l.map(x => [x.lastElementChild.getBoundingClientRect().height, x.getAttribute('data-tip') || x.title, x.lastElementChild.textContent]));
     check(new Set(bar.map(x => x[0])).size === 1 && bar[0][0] < 24 && bar.every(x => x[1] === x[2]), 'isiXhosa: the bottom bar’s names keep to one line, the whole name in the tooltip');
     await s.go('rosters'); const i = await s.page.evaluate(() => { const h = document.querySelector('main .page-head').getBoundingClientRect(), r = document.querySelector('main .lead-i').getBoundingClientRect(); return (r.right - 12 - h.left) / h.width; });
     check(i <= 0.76, 'isiXhosa: Rosters’ title and its “i” keep to three quarters of the strip (' + i.toFixed(2) + ')');

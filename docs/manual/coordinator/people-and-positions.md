@@ -8,7 +8,7 @@ Put each person in the positions they can serve in. Only people in a position ca
 
 - Tap **New department** to add a department. Then tap **Add a position** (or **Add the first position**).
 - Tap a position's name to open **Position settings**: how many are needed, **How people join**, what the job involves, **Conflicts with…**, **Rename…** and **Delete this position…**.
-- **Anyone can join** puts a person in the position as soon as they tap **Join**. **They ask first** sends you a request.
+- **Delete this position…** lets you choose a position under *Move the volunteers to* first, so that nobody has to be added again by hand.\n- **Anyone can join** puts a person in the position as soon as they tap **Join**. **They ask first** sends you a request.
 - To change the order, drag a department, or a position inside it, by the dots beside its name. The roster shows them in that order.
 - The button beside a department's name opens **Department settings**: rename it, join it with another, or let a leader roster it.
 

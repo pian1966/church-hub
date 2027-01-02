@@ -49,7 +49,7 @@ reason, if you gave one).
 For: Roster coordinators, Pastors, Administrators, the church secretary
 Also asked: Service cancelled. No service this Sunday. Public holiday. Put a service back. Tell volunteers a service is off. Don't delete the service.
 
-Open **Rosters**, tap the **⊘** (**Cancel this service…**) under the service's date. You can say why (for example
+Open **Rosters**, tap the dark red calendar with a cross (**Cancel this service…**) at the top of the service's column. You can say why (for example
 *Public holiday*), and if more than one service is held that day, cancel just this one or all of them. **Let the people
 serving know** starts ticked: each of them gets a friendly message in Church & Trellis (untick it to send nothing), and anyone
 who can't open the app yet is counted so you can tell them yourself. The service stays on the roster as a narrow hatched
@@ -438,10 +438,10 @@ Under each department's name is one line, **Rostered by the office** or **Roster
   (e.g. 2 at the 10am but 1 at the 5pm): the roster, the gaps and the printed roster follow it. The window also has **How people join**, **What it involves**
   (a short note that volunteers read on **Serve**), **Conflicts with…**, **Rename…** and **Delete this position…**. Tap **Done** when you have finished.
 - **What it involves** can be written by Administrators, the Rector and the assistant ministers.
-- Tap **8am**, **10am** or **5pm** at the top to see only that service's departments. The chip you chose is filled and ticked, a line says **Showing 5pm only**
-  (with your service's name), each position shows only that service, and **Add** then starts with only that service chosen (you can still tap the others).
+- Tap **8am**, **10am** or **5pm** beside **Show departments and volunteers for** to see only that service's departments and the people who serve at it. The chip you chose is filled and ticked, a line says **Showing 5pm only**
+  (with your service's name), each position shows only that service and only its volunteers, and **Add** then starts with only that service chosen (you can still tap the others).
   Tap **Every service** to see everything again.
-- Drag a department by the dots beside its name to move it (or use the arrow keys on a computer); the roster shows them in that order.
+- **Deleting a position that has volunteers:** in the delete window choose a position under **Move the volunteers to** and they are moved there first, with the same services and how often. Anyone already on it keeps what they have there. Their places on the old position’s roster are still removed.\n- Drag a department by the dots beside its name to move it (or use the arrow keys on a computer); the roster shows them in that order.
 - Drag a position by the dots beside its name to move it up or down inside its department, for example the children’s church teacher above the assistant teacher. The roster shows positions in that order too.
 - **Everything about one department**: tap the **☰** beside its name to open **Department settings**: **Rename…**, **Join with another department…** (two
   departments doing the same thing, e.g. Music and Worship: its positions, people and their place on the roster move across, and nobody is in it twice),

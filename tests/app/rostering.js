@@ -1056,7 +1056,7 @@ module.exports = async function (ctx) {
   };
   s = await session('grace.ndlovu@example.com', drafts(kidsLead)); await myTeam(s);
   check(!(await s.page.$('.lsvc .lother')) && (await s.page.getAttribute('#ro-others', 'aria-pressed')) === 'false', 'Children’s ministry: other teams’ drafts are hidden when Rosters opens, and the switch is off');
-  const sw = await s.page.$eval('#ro-others', e => ({ t: e.textContent, title: e.title, svg: !!e.querySelector('svg'), more: /More|▾/.test(e.textContent) }));
+  const sw = await s.page.$eval('#ro-others', e => ({ t: e.textContent, title: e.getAttribute('data-tip') || e.title, svg: !!e.querySelector('svg'), more: /More|▾/.test(e.textContent) }));
   check(/Show other departments’ drafts/.test(sw.t) && sw.svg && !sw.more && /hidden to keep this page tidy/.test(sw.title), '…a switch with an icon and a tooltip, not a “More” menu');
   await s.page.click('.lsvc .chip.gap[data-s="svJan"][data-p="ss"]'); await s.page.waitForSelector('#modal .cand');   // the 9:30 service
   let cand = n => s.page.$$eval('#modal .cand', (els, n) => els.filter(e => e.querySelector('b').textContent === n).map(e => ({ t: e.textContent, cls: e.className, tag: !!e.querySelector('.tag.warn'), add: !!e.querySelector('[data-act="rosters:lpickgo"]') }))[0], n);

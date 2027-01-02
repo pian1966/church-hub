@@ -49,7 +49,7 @@ reason, if you gave one).
 For: Roster coordinators, Pastors, Administrators, the church secretary
 Also asked: Service cancelled. No service this Sunday. Public holiday. Put a service back. Tell volunteers a service is off. Don't delete the service.
 
-Open **Rosters**, tap the **⊘** (**Cancel this service…**) under the service's date. You can say why (for example
+Open **Rosters**, tap the dark red calendar with a cross (**Cancel this service…**) at the top of the service's column. You can say why (for example
 *Public holiday*), and if more than one service is held that day, cancel just this one or all of them. **Let the people
 serving know** starts ticked: each of them gets a friendly message in Church & Trellis (untick it to send nothing), and anyone
 who can't open the app yet is counted so you can tell them yourself. The service stays on the roster as a narrow hatched

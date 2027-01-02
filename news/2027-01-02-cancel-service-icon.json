@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "On <b>Rosters</b>, a service is now cancelled with the dark red calendar with a cross beside its date.",
+    "af": "Op <b>Roosters</b> word ’n diens nou gekanselleer met die donkerrooi kalender met ’n kruisie langs die datum.",
+    "zu": "Ku-<b>Amarosta</b>, inkonzo manje ikhanselwa ngekhalenda elibomvu ngokujulile elinesiphambano eduze kosuku.",
+    "xh": "Kwi-<b>Iirosta</b>, inkonzo ngoku irhoxiswa ngekhalenda ebomvu enzulu enomnqamlezo ecaleni komhla.",
+    "st": "Ho <b>Manane</b>, tshebeletso jwale e hlakolwa ka khalendara e kgubedu e lefifi e nang le sefapano pela letsatsi."
+  }
+}

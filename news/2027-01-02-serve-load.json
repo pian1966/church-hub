@@ -1,0 +1,18 @@
+{
+  "date": "2027-01-02",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "How often people serve"
+  ],
+  "text": {
+    "en": "See at a glance who may be serving too much and who could serve more, by month or quarter: Rosters → Volunteers → <b>How often people serve</b>.",
+    "af": "Sien vinnig wie dalk te veel dien en wie meer kan dien, per maand of kwartaal: Roosters → Vrywilligers → <b>Hoe gereeld mense dien</b>.",
+    "zu": "Bona ngokushesha ukuthi ubani okungenzeka ukhonza kakhulu nokuthi ubani ongakhonza kakhudlwana, ngenyanga noma ngekota: Uhlelo lokusebenza → Amavolontiya → <b>Abantu bakhonza kangaki</b>.",
+    "xh": "Bona ngokukhawuleza ngubani onokuba ukhonza kakhulu nongubani onokukhonza ngakumbi, ngenyanga okanye ngekota: Uludwe lomsebenzi → Amavolontiya → <b>Abantu bakhonza kangaphi</b>.",
+    "st": "Bona kapele hore ke mang ya ka nnang a sebeletsa ho feta tekano le ya ka sebeletsang ho feta, ka kgwedi kapa kotara: Manane a tshebeletso → Baithaopi → <b>Batho ba sebeletsa hangata hakae</b>."
+  }
+}

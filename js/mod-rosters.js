@@ -3079,7 +3079,7 @@
     if (!slot) state.teamSlot = '';
     var tl = teams();
     var html = head(T('Volunteers and positions'), T('Each position, the services it’s needed at, and who can fill it.'),
-      manager() && tl.length ? '<button class="btn main" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams');
+      manager() && tl.length ? '<button class="btn main" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button><a class="btn" href="#/rosters/load">' + T('How often people serve') + '</a>' : '') + tabs('teams');
     html += renderOffers();
     if (!tl.length) return html + '<div class="empty"><p>' + T('No departments yet.') + '</p>' + (manager() ? starterList(starterSet()) + '<div class="btns"><button class="btn main" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button><button class="btn" data-act="rosters:newteam">' + T('Add the first department') + '</button></div>' : '') + '</div>';
     var add = starterSet();
@@ -4472,6 +4472,7 @@
     }, serviceActions, TeamsUI.actions, ConflictsUI.actions, TogetherUI.actions, SwapUI.actions)
   });
   if (window.TodayUI) TodayUI.join(MOD);
+  if (window.ServeLoadUI) ServeLoadUI.join(MOD, { data: engineData, monthName: monthName, head: head, tabs: tabs });   // How often people serve (#/rosters/load)
   /** Service plan's "Add someone to the roster" (js/mod-order.js): this page's own "Add someone" window for that service and position, with all its
    *  checks and its own request to the person. may: who may change that roster today, the church office or the department's leader. */
   window.RosterDoor = {

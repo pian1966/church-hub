@@ -1476,7 +1476,9 @@ learning, and the team they serve in. No name, contact detail, answer or reason,
 else is serving” is off); written by the church office's app. A name still comes only from the names list, so somebody who withdraws “Church directory”, leaves or dies shows nowhere, whatever a page says. A position taken off leaves the
 page in the same write (when the church office deletes a whole service: straight after, before the service itself goes). When a person is deleted their coming positions leave the pages; past ones stay as a number without a name, as the past positions themselves do.
 
-
+**How often people serve** (2 Jan 2027; Rosters → Volunteers; `js/serve-load.js`): the church office sees, for a month or a quarter, on how many days each volunteer is scheduled, against how often they asked to serve, so that
+nobody is worn out and nobody is overlooked. Basis: the church's care for the people who serve, with what it already holds. It is worked out on the office's own phone each time; nothing is kept, sent or exported. Only Administrators and whoever
+makes the rosters have it. Why someone said no or is away is never shown; employed staff are left out.
 
 ## Pray for the nations (`js/mod-prayer.js`)
 - **What:** a page that shows Operation World's own web widget (a country to pray for each day). Church & Trellis keeps and copies none of their words.

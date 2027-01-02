@@ -8394,6 +8394,9 @@ I18n.add('st', {
     "Nobody is on the roster in this period.": "Ha ho motho lenaneng nakong ena.",   // needs a fluent speaker
     "Draft places are counted too, so this can still change.": "Dibaka tsa moralo le tsona di a balwa, kahoo sena se ntse se ka fetoha.",   // needs a fluent speaker
     "Each mark is a service day. A “no”, a break and days away don’t count against anyone, and employed staff are left out. Only the church office sees this page.": "Letshwao ka leng ke letsatsi la tshebeletso. “Tjhe”, kgefutso le matsatsi a ho ba siyo ha di balwe kgahlanong le motho, mme basebetsi ba hirilweng ha ba kenyeletswe. Ke ofisi ya kereke feela e bonang leqephe lena.",   // needs a fluent speaker
+    "Does everything look very small?": "Na ntho e nngwe le e nngwe e bonahala e le nyenyane haholo?",   // needs a fluent speaker
+    "Your phone is asking for the desktop website. Open your web browser (usually Chrome) and tap ⋮ → Settings → Site settings → Desktop site.": "Founu ya hao e kopa websaete ya khomphutha. Bula sebatli sa hao sa webo (hangata ke Chrome) mme o tobetse ⋮ → Settings → Site settings → Desktop site.",   // needs a fluent speaker
+    "Choose Mobile site, and remove {site} if it is listed there. Then close Church & Trellis and open it again.": "Kgetha Mobile site, mme o tlose {site} haeba e thathamisitswe moo. Ebe o kwala Church & Trellis mme o e bula hape.",   // needs a fluent speaker
 },
 
 });

@@ -144,6 +144,7 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
   a small coloured icon (`sec-ico`, 36 px, `--r-md`, the icon white on the colour in `--c`), a name, one line, and an arrow (`chev`). A tap opens the section, with
   **‹ Settings** above its title to go back. Search stays at the top. On a computer Settings keeps its list down the side.
   The colours are the nine theme colours of `THEMES` in `js/app.js`, in order; not new ones.
+- **A page opened from inside a tab** gets a card row (`Hub.cardRow`), never a bare underlined link.
 - **Numbers** (`stat`): a figure with a few words. At most four in a row of two on a phone.
 
 ## Empty and "all clear"

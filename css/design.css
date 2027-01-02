@@ -264,6 +264,7 @@ button.item { width: 100%; border: 0; background: transparent; text-align: left;
 
 /* A list of sections (Settings on a phone): .list.sections, each row a small coloured icon (.sec-ico, its colour in --c), a name, one line and .chev; .sec-gl is the small heading above a group */
 .sec-ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-md); background: var(--c, var(--accent)); color: #fff; }
+.card-row { margin-bottom: var(--s4); }   /* a page opened from inside a tab: one row of its own (Hub.cardRow) */
 .sec-gl { margin: var(--s5) 0 var(--s2); padding: 0 var(--s1); font-size: var(--t-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 
 /* A tag says what something is; it can't be tapped. Grey, unless it warns or confirms */

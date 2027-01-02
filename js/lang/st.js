@@ -8372,6 +8372,8 @@ I18n.add('st', {
     "the church": "kereke",   // needs a fluent speaker
     "If you have already answered, your answer stays. If this doesn’t suit you, please tap “I can’t make it”. Thank you for serving! 🙏": "Haeba o se o arabile, karabo ya hao e dula e le jwalo. Haeba sena se sa o tshwanele, ka kopo tobetsa “Nke ke ka kgona”. Re leboha tshebeletso ya hao! 🙏",   // needs a fluent speaker
     "How often people serve": "Batho ba sebeletsa hangata hakae",   // needs a fluent speaker
+    "Who may be doing too much": "Ke mang ya ka nnang a etsa ho feta tekano",   // needs a fluent speaker
+    "Who is on, and any gaps": "Ke mang ya teng, le dikgeo",   // needs a fluent speaker
     "See at a glance who may be doing too much, and who could do more.": "Bona kapele hore ke mang ya ka nnang a etsa ho feta tekano, le ya ka etsang ho feta.",   // needs a fluent speaker
     "May be serving too much": "Ba ka nna ba sebeletsa ho feta tekano",   // needs a fluent speaker
     "Serving a lot": "Ba sebeletsa haholo",   // needs a fluent speaker

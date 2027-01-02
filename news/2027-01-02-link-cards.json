@@ -1,0 +1,19 @@
+{
+  "date": "2027-01-02",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "How often people serve",
+    "Serving today"
+  ],
+  "text": {
+    "en": "<b>How often people serve</b> and <b>Serving today</b> are now cards you can tap anywhere, so they are easier to find.",
+    "af": "<b>Hoe gereeld mense dien</b> en <b>Dien vandag</b> is nou kaarte wat jy enige plek kan tik, sodat hulle makliker is om te vind.",
+    "zu": "<b>Abantu bakhonza kangaki</b> kanye <b>Abakhonza namuhla</b> manje sekungamakhadi ongawathinta noma kuphi, ukuze kube lula ukuwathola.",
+    "xh": "<b>Abantu bakhonza kangaphi</b> kunye <b>Abakhonza namhlanje</b> ngoku ngamakhadi onokuwacofa naphi na, ukuze kube lula ukuwafumana.",
+    "st": "<b>Batho ba sebeletsa hangata hakae</b> le <b>Ba sebeletsang kajeno</b> jwale ke dikarete tseo o ka di tobetsang hohle, e le hore ho be bonolo ho di fumana."
+  }
+}

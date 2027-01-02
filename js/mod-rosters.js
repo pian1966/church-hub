@@ -3000,7 +3000,7 @@
     var chips = people.map(function (p) {
       return '<button type="button" class="pchip am-who" aria-pressed="false" data-act="rosters:ampick" data-id="' + esc(p.id) + '">' + who(p) + '</button>';
     }).join('') + already.map(function (p) {
-      return '<span class="am-has" data-id="' + esc(p.id) + '" hidden><b>' + who(p) + '</b><small>' + esc(T('Already on {position}', { position: po.name })) + ' · ' + esc(serveShort(have[p.id], po)) + '</small></span>';
+      return '<span class="am-has" data-id="' + esc(p.id) + '" hidden><b>' + who(p) + '</b><small>' + esc(T('Already on {position}', { position: po.name })) + ' · ' + serveChips(have[p.id], po) + '</small></span>';
     }).join('');
     H.modal(H.dialogHead(title, (team(po.teamId) || {}).name) + '<div class="dlg-body am-win">' + (people.length ? '' : '<p class="empty am-all">' + T('Everyone is on this position already.') + '</p>') + (active.length
       ? '<div class="am-findrow"><label class="search">' + H.icon(H.ICON.search, 18) + '<input id="am-find" type="search" autocomplete="off" aria-label="' + esc(T('Find a name')) + '" placeholder="' + esc(T('Find a name')) + '"></label>' + mic + '</div>' +
@@ -3064,18 +3064,28 @@
       (Serving.isCommunion(p) ? '<span class="svc-note">' + H.icon(CHALICE, 13) + T('Communion services only') + '</span>' : '') + '</span>';
   }
   /** A person's place in a position, said short: "Monthly", "10am monthly · 5pm weekly", "On a break until Wed 31 Mar". */
-  function serveShort(k, p) {
-    var st = S.settings(), c = Serving.choice(k, p, st, H.today()), all = Serving.positionSlots(p, st).length;
-    var names = function (ids) { var w = ids.map(slotName); return w.length < 2 ? w.join('') : T('{list} or {last}', { list: w.slice(0, -1).join(', '), last: w[w.length - 1] }); };
+  function serveShort(k, p, name) {
+    var st = S.settings(), nm = name || slotName, c = Serving.choice(k, p, st, H.today()), all = Serving.positionSlots(p, st).length;
+    var names = function (ids) { var w = ids.map(nm); return w.length < 2 ? w.join('') : T('{list} or {last}', { list: w.slice(0, -1).join(', '), last: w[w.length - 1] }); };
     var bits = c.commits.map(function (m) {
       var how = T(Serving.freqShort(m.frequency));   // a position at two services or more always says which, also when it is all of them
       return all < 2 || !m.slots.length ? how : T('{services} {how}', { services: names(m.slots), how: how.toLowerCase() });
     });
     c.breaks.forEach(function (b) {
       var what = b.until ? T('On a break until {date}', { date: H.fmt(b.until) }) : T('On a break');
-      bits.push(b.slot === '*' ? what : T('{service}: {what}', { service: slotName(b.slot), what: what.toLowerCase() }));
+      bits.push(b.slot === '*' ? what : T('{service}: {what}', { service: nm(b.slot), what: what.toLowerCase() }));
     });
     return bits.join(' · ');
+  }
+  /** A service's time inside a line of words: a chip in its colour; plain words for a service that is no longer there. */
+  function timeChip(id) {
+    var x = Serving.allSlots(S.settings()).filter(function (y) { return y.id === id; })[0];
+    return x ? svcChip(x) : esc(slotName(id));
+  }
+  /** serveShort as HTML, for a person's page and People and positions: the same words in the same order, each time a chip. */
+  function serveChips(k, p) {
+    var chips = [], text = serveShort(k, p, function (id) { return '\u0001' + (chips.push(timeChip(id)) - 1) + '\u0002'; });
+    return '<span class="svc-words">' + esc(text).replace(/\u0001(\d+)\u0002/g, function (m, i) { return chips[i]; }) + '</span>';
   }
   /** "8 people · 3 any week · 1 once a month · 4 backup" – who can fill it, counted by how often. */
   function fillLine(c) {
@@ -3159,7 +3169,7 @@
           (set ? '<button type="button" class="icon-btn ghost pos-more" data-act="rosters:posset" data-p="' + esc(p.id) + '" aria-label="' + esc(T('Position settings: {position}', { position: p.name })) + '" title="' + esc(T('Position settings')) + '">' + H.icon(H.ICON.menu, 18) + '</button>' : '') + '</div>' +
           (ks.length ? '<details class="pos-names" data-p="' + esc(p.id) + '"' + (openPos[p.id] ? ' open' : '') + '><summary>' + esc(fillLine(Serving.fillCount(ks, p, slot || null, H.today()))) + '</summary><div class="list" style="margin-top:8px">' + ks.map(function (k) {
             var pp = person(k.personId);
-            return '<div class="item">' + H.avatar(pp, 30) + '<span class="grow">' + nameLink(pp) + (k.trainee ? ' <span class="tag grey">' + T('Still learning') + '</span>' : '') + '<small>' + esc(serveShort(k, p)) + '</small></span>' +
+            return '<div class="item">' + H.avatar(pp, 30) + '<span class="grow">' + nameLink(pp) + (k.trainee ? ' <span class="tag grey">' + T('Still learning') + '</span>' : '') + '<small>' + serveChips(k, p) + '</small></span>' +
               (manager() ? '<button class="icon-btn ghost" data-act="rosters:unskill" data-id="' + k.id + '" aria-label="' + esc(T('Remove {name} from {position}', { name: H.name(pp), position: p.name })) + '">' + H.icon(H.ICON.x, 18) + '</button>' : '') + '</div>';
           }).join('') + '</div></details>' : '<p class="hint">' + (slot ? T('No one at this service yet.') : T('No one yet.')) + '</p>') + '</div>';
       }).join('') + (slot || !manager() ? '' : '<button class="btn small" data-act="rosters:newpos" data-t="' + t.id + '">' + H.icon(H.ICON.plus, 16) + (ps.length ? T('Add a position') : T('Add the first position')) + '</button>') +
@@ -4555,5 +4565,5 @@
   }
   SwapUI.setHelpers({ open: openTurn, cant: function (id) { MOD.actions.reply({ dataset: { id: id, s: 'declined' } }); } });
 
-  window.RosterHelpers = { awayWords: awayWords, serveShort: serveShort,  crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, chainView: chainView, chainStop: chainStop, moveDue: moveDue, scheduleDue: scheduleDue, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };
+  window.RosterHelpers = { awayWords: awayWords, serveShort: serveShort, serveChips: serveChips, timeChip: timeChip, crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, chainView: chainView, chainStop: chainStop, moveDue: moveDue, scheduleDue: scheduleDue, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };
 })();

@@ -344,13 +344,13 @@
     S.list('positions').forEach(function (x) { pos[x.id] = x; });
     var office = Hub.can('rosters.manage') || Hub.can('*');   // Keep apart is for the church office only, also on your own page
     var gr = S.find('groups', function (g) { return (g.kind === 'together' || (g.kind === 'apart' && office)) && g.memberIds.indexOf(p.id) >= 0; });   // a team (kind lineup) is listed under them by TeamsUI.personTeams
-    var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + ': ' + RosterHelpers.serveShort(k, x) + (k.trainee ? ' (' + T('Still learning') + ')' : '')); });
+    var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push('<b>' + esc(x.name) + '</b>: ' + RosterHelpers.serveChips(k, x) + (k.trainee ? ' (' + esc(T('Still learning')) + ')' : '')); });
     var teams = S.list('teams').filter(function (t) { return byTeam[t.id]; });
     if (!sk.length && !canVolunteerView() && !me) return '';
     return '<section class="panel"><h2>' + T('Volunteering') + '</h2><dl class="kv">' +
       '<dt>' + F('Volunteer') + '</dt><dd>' + (sk.length ? T('Yes') : T('No')) + '</dd>' +
-      (sk.length ? '<dt>' + F('Services') + '</dt><dd>' + esc(serveTimes(sk).map(slotName).join(', ')) + '</dd>' +
-        teams.map(function (t) { return '<dt>' + esc(t.name) + '</dt><dd>' + byTeam[t.id].map(esc).join('<br>') + '</dd>'; }).join('') : '') + '</dl>' +
+      (sk.length ? '<dt>' + F('Services') + '</dt><dd><span class="svc-chips">' + serveTimes(sk).map(RosterHelpers.timeChip).join('') + '</span></dd>' +
+        teams.map(function (t) { return '<dt>' + esc(t.name) + '</dt><dd>' + byTeam[t.id].join('<br>') + '</dd>'; }).join('') : '') + '</dl>' +
       gr.map(function (g) { var names = esc(g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(S.get('people', m)); }).join(', ')); return '<p class="hint">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split, 14) + ' ' + T(g.kind === 'together' ? 'Serves together with {names}' : 'Kept apart from {names}', { names: names }) + ' (' + esc(T(g.strength === 'must' ? 'always' : 'when possible')) + ')</p>'; }).join('') +
       TeamsUI.personTeams(p) +
       (sk.length && !me ? smsRecord(p) : '') +
@@ -383,7 +383,7 @@
         var k = have[x.id];
         if (!k) { free.push(x); return; }
         mine += '<div class="item vol-row" data-p="' + esc(x.id) + '"><span class="grow"><b>' + esc(x.name) + '</b>' + (k.trainee ? ' <span class="tag grey">' + T('Still learning') + '</span>' : '') +
-          '<small>' + esc(t.name) + ' · ' + esc(RosterHelpers.serveShort(k, x)) + '</small></span>' +
+          '<small>' + esc(t.name) + ' · ' + RosterHelpers.serveChips(k, x) + '</small></span>' +
           '<button type="button" class="btn small" data-act="people:volchange" data-id="' + esc(p.id) + '" data-p="' + esc(x.id) + '">' + T('Change') + '</button>' +
           '<button type="button" class="icon-btn ghost" data-act="people:voloff" data-id="' + esc(p.id) + '" data-p="' + esc(x.id) + '" aria-label="' + esc(T('Remove {name} from {position}', { name: H.name(p), position: x.name })) + '">' + H.icon(H.ICON.x, 18) + '</button></div>';
       });

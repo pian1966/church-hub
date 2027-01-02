@@ -3073,7 +3073,7 @@ I18n.add('st', {
     "Move {team}": "Tsamaisa {team}",
     "Drag to move, or use the arrow keys": "Hula ho tsamaisa, kapa o sebedise dikonopo tsa metsu",
     "Finish rearranging": "Qeta ho hlophisa botjha",
-    "Show the departments for": "Bontsha mafapha a",
+    "Show departments and volunteers for": "Bontsha mafapha le baithaopi ba",   // needs a fluent speaker
     "Every service": "Ditshebeletso tsohle",
     "No positions are needed at the {service} service yet. Choose them under Set up → Services.": "Ha ho maemo a hlokahalang tshebeletsong ya {service} hajwale. A kgethe tlasa Hlophisa → Ditshebeletso.",
     "{n} needed at each service": "{n} ba hlokahala tshebeletsong ka nngwe",
@@ -3698,7 +3698,7 @@ I18n.add('st', {
     "1 month": "Kgwedi e 1",
     "1 quarter": "Kotara e 1",
     "Every service is hidden. Tap one above to show it again.": "Ditshebeletso tsohle di patilwe. Tobetsa e nngwe ka hodimo ho e bontsha hape.",
-    "Hide the {service} for now": "Pata {service} hajwale",
+    "Hide all {services} for now": "Pata {services} kaofela hajwale",
     "Service cancelled? Don’t delete it: tap ⊘ under its date on Rosters and choose Cancel this service… – the roster keeps a narrow column for it, and you can tell everyone on it kindly.": "Tšebeletso e hlakotswe? Se e hlakole ka ho feletseng: tobetsa ⊘ tlas’a letsatsi la yona ho Lenane mme o kgethe Hlakola tšebeletso ena… – lenane le boloka kholomo e nyane, mme o ka tsebisa bohle ba ho yona ka mofuthu.",
     "Also print positions that are still empty, to fill in by hand": "Hatisa le maemo a ntseng a se na letho, ho a tlatsa ka letsoho",
     "Otherwise only positions with names on them are printed.": "Ho seng jwalo ho hatiswa feela maemo a nang le mabitso.",
@@ -3769,7 +3769,7 @@ I18n.add('st', {
     "Nobody is on the roster for these services yet.": "Ha ho motho lenaneng la ditshebeletso tsena hajwale.",
     "page {n} of {total}": "leqephe {n} ho {total}",
     "Printed {date}": "E hatisitswe ka {date}",
-    "Show the {service} again": "Bontsha {service} hape",
+    "Show all {services} again": "Bontsha {services} kaofela hape",
     "Hidden for now:": "Ho patilwe hajwale:",
     "Show all": "Bontsha tsohle",
     "Slide across to see more services": "Sutumetsa ka lehlakoreng ho bona ditshebeletso tse ding",
@@ -6310,6 +6310,11 @@ I18n.add('st', {
     "{n} past scheduled position will be removed from the history.": "Sebaka se {n} se fetileng se tla tlosoa nalaneng.",
     "{n} past scheduled positions will be removed from the history.": "Dibaka tse {n} tse fetileng di tla tlosoa nalaneng.",
     "If it is only not needed for a while, switch it off under Rosters → Set up → Services instead.": "Haeba ha e hlokahale nakoana feela, e tima ho Rosters → Hlophisa → Services.",
+    "Move the volunteers to": "Fallisetsa baithaopi ho",   // needs a fluent speaker
+    "Don’t move them": "O se ke wa ba fallisa",   // needs a fluent speaker
+    "Choose a position and they are moved there before this one is deleted, with the same services and how often. Anyone already on it keeps what they have there.": "Kgetha boemo, mme ba fallisetswa ho bona pele bona bo hlakolwa, ka ditshebeletso tse tshwanang le hore hangata hakae. Ya seng a le ho bona o boloka seo a nang le sona moo.",   // needs a fluent speaker
+    "{n} volunteer moved to {to}. {position} deleted": "Moithaopi a le {n} o fallisitswe ho {to}. {position} e hlakotswe",   // needs a fluent speaker
+    "{n} volunteers moved to {to}. {position} deleted": "Baithaopi ba {n} ba fallisitswe ho {to}. {position} e hlakotswe",   // needs a fluent speaker
     "Delete position": "Hlakola boemo",
     "{position} deleted": "{position} e hlakotsoe",
     "New position": "Boemo bo bocha",

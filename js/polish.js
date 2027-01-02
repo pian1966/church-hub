@@ -148,8 +148,10 @@ var Polish = (function () {
     root.querySelectorAll('nav.seg > a.on:not([aria-current])').forEach(function (el) { el.setAttribute('aria-current', 'page'); });   // which tab is open, for a screen reader
     // A button that is only a picture says what it does when pointed at
     root.querySelectorAll('button[aria-label]:not([title]), a[aria-label]:not([title])').forEach(function (el) {
-      if (words(el).length <= 2) el.setAttribute('title', el.getAttribute('aria-label'));
+      if (words(el).length <= 2 && !el.getAttribute('data-tip')) el.setAttribute('title', el.getAttribute('aria-label'));
     });
+    // Moved off `title` as soon as it is drawn: the browser's own white box must never show beside our dark one
+    root.querySelectorAll('[title]:not(iframe)').forEach(tipText);
   }
 
   /* ---------- Tabs on one row ----------
@@ -197,7 +199,10 @@ var Polish = (function () {
   var bubble = null, tipFor = null, tipTimer = 0, press = null, swallow = false;
   function tipText(el) {
     var t = el.getAttribute('title');
-    if (t) { el.setAttribute('data-tip', t); el.removeAttribute('title'); if (!el.getAttribute('aria-label') && !words(el)) el.setAttribute('aria-label', t); }
+    if (t) {
+      el.setAttribute('data-tip', t); el.removeAttribute('title');
+      if (!el.getAttribute('aria-label')) el.setAttribute(words(el) ? 'aria-description' : 'aria-label', t);   // a screen reader still hears it
+    }
     return el.getAttribute('data-tip') || '';
   }
   function hideTip() { clearTimeout(tipTimer); tipFor = null; if (bubble) bubble.classList.remove('on'); }

@@ -1808,7 +1808,14 @@
     if (q.order) out.sort(function (a, b) { var x = (docs[a][q.order[0]] || {}).seconds || 0, y = (docs[b][q.order[0]] || {}).seconds || 0; return q.order[1] === 'desc' ? y - x : x - y; });
     if (q.after) { var at = out.map(lastId).indexOf(q.after); out = at >= 0 ? out.slice(at + 1) : out; }
     if (q.lim) out = out.slice(0, q.lim);
-    return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return JSON.parse(JSON.stringify(d)); }; })(docs[k]), metadata: { hasPendingWrites: F.unsent === k } }; }), metadata: { hasPendingWrites: out.indexOf(F.unsent) >= 0, fromCache: !from && !!(F.fromCache && F.fromCache.test(q.coll)) } };
+    return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return handed(d); }; })(docs[k]), metadata: { hasPendingWrites: F.unsent === k } }; }), metadata: { hasPendingWrites: out.indexOf(F.unsent) >= 0, fromCache: !from && !!(F.fromCache && F.fromCache.test(q.coll)) } };
+  }
+  /** A record as the database hands it back. F.sortKeys: every box inside it in the order of its name, not the order it was saved in – the
+   *  app must never count on that order (tests/app/rostering.js, "the roster page stays still"). Lists keep their order. */
+  function handed(d) {
+    var c = JSON.parse(JSON.stringify(d)); if (!F.sortKeys) return c;
+    var sorted = function (x) { if (Array.isArray(x)) return x.map(sorted); if (!x || typeof x !== 'object') return x; var o = {}; Object.keys(x).sort().forEach(function (k) { o[k] = sorted(x[k]); }); return o; };
+    return sorted(c);
   }
   function deliver(l) {
     // A test can hold some answers back (F.hold, a RegExp of collection or document names; F.release() sends them): a phone whose list

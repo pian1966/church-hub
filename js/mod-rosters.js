@@ -631,7 +631,7 @@
     svcs.forEach(function (x) {
       var have = S.get('crews', x.id), w = want[x.id];
       if (!w) { if (have) S.remove('crews', x.id); return; }
-      if (!have || JSON.stringify([have.people, have.list]) !== JSON.stringify([w.people, w.list])) S.put('crews', { id: x.id, people: w.people, list: w.list });
+      if (!have || R.crewSig(have) !== R.crewSig(w)) S.put('crews', { id: x.id, people: w.people, list: w.list });
     });
   }
   /** What each leader needs to make their own team's roster (teamPools; R.teamPool): only for teams set to "Department leaders". Kept up to
@@ -903,7 +903,7 @@
       var n = narrow() ? phoneCols() : fitCols(); if (n !== fitWas) { fitWas = n; H.render(); }
     });
   }
-  /** The slider only shows when there is more roster than fits on the screen. */
+  /** The slider only shows when there is more roster than fits on the screen: it arrives hidden. */
   function fitSlider() {
     var w = document.getElementById('ro-wrap'), r = document.querySelector('.ro-slide');
     if (w && r) r.hidden = w.scrollWidth - w.clientWidth < 4;
@@ -2394,7 +2394,7 @@
         choice('fit', fit ? T('Fits your screen') : T('Fit my screen'), fit), choice('month', T('1 month'), state.view === 'month'), choice('quarter', T('1 quarter'), state.view === 'quarter')], 'keep ro-view');
     }
     html += '</div><div class="legend ro-legend"><span><i style="background:var(--ok-soft)"></i>' + T('Accepted') + '</span><span><i style="background:var(--warn-soft)"></i>' + T('Waiting for a reply') + '</span><span><i style="background:#E6EEF7;border:1px dashed #7FA3CF"></i>' + T('Suggestion') + '</span><span><i style="border:1px dashed #D9A39A;background:#fff"></i>' + T('Gap') + '</span><span><i style="background:#F2EEEA"></i>' + T('Said no') + '</span><span><span class="over-key">' + T('May be overcommitted') + '</span></span></div>';
-    if (!narrow()) html += '<label class="ro-slide"><span class="sr">' + T('Slide across to see more services') + '</span><input type="range" id="ro-slide" min="0" max="100" value="0" data-plain aria-label="' + esc(T('Slide across to see more services')) + '"></label>';
+    if (!narrow()) html += '<label class="ro-slide" hidden><span class="sr">' + T('Slide across to see more services') + '</span><input type="range" id="ro-slide" min="0" max="100" value="0" data-plain aria-label="' + esc(T('Slide across to see more services')) + '"></label>';
     var posW = narrow() ? 110 : 180, colW = narrow() ? 140 : 180;   // the Position column and each service (a phone shows 2–3 and swipes sideways for the rest)
     var anyCx = svcs.some(function (s) { return R.isCancelled(s); });
     var newDay = {};   // the first column of each later date: a gap and a line run down it (css .day-start)
@@ -2454,7 +2454,7 @@
       }).join('') + '</tr>';
     });
     html += '</tbody></table></div>';
-    setTimeout(fitSlider, 0);
+    Promise.resolve().then(fitSlider);   // once the page is in place and before it is painted, so the slider is never seen and then taken away
     if (state.preview && state.preview.gaps.length) {
       html += '<section class="panel ro-gaps" style="margin-top:16px"><h2>' + T('Why some slots are still empty') + '</h2>' + state.preview.gaps.map(function (g) {
         var s = S.get('services', g.serviceId), at = ' data-s="' + esc(g.serviceId) + '" data-p="' + esc(g.positionId) + '"';

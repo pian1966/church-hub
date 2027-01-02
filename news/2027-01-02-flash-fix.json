@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-02",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "<b>Rosters</b> no longer flashes while you work on it.",
+    "af": "<b>Roosters</b> flikker nie meer terwyl jy daaraan werk nie.",
+    "zu": "<b>Uhlelo lokusebenza</b> alusacwayizi ngenkathi usebenza kulo.",
+    "xh": "<b>Uludwe lomsebenzi</b> aluseqhwanyaza xa usebenza kulo.",
+    "st": "<b>Manane a tshebeletso</b> ha a sa panya ha o ntse o sebetsa ho ona."
+  }
+}

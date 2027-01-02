@@ -1,0 +1,18 @@
+{
+  "date": "2027-01-02",
+  "who": [
+    "everyone"
+  ],
+  "app": "serve",
+  "btn": [
+    "Serve",
+    "Change"
+  ],
+  "text": {
+    "en": "<b>Serve</b> now shows the positions you already serve in too, marked <b>You serve here</b>, with <b>Change</b>.",
+    "af": "<b>Dien</b> wys nou ook die poste waarin jy reeds dien, gemerk <b>Jy dien hier</b>, met <b>Verander</b>.",
+    "zu": "U-<b>Khonza</b> manje ubonisa nezikhundla osuvele ukhonza kuzo, ezimakwe ngokuthi <b>Ukhonza lapha</b>, zino-<b>Shintsha</b>.",
+    "xh": "U-<b>Khonza</b> ngoku ubonisa nezikhundla osele ukhonza kuzo, eziphawulwe ngelithi <b>Ukhonza apha</b>, zino-<b>Tshintsha</b>.",
+    "st": "<b>Sebeletsa</b> jwale e bontsha le maemo ao o seng o sebeletsa ho ona, a tshwailweng <b>O sebeletsa mona</b>, a nang le <b>Fetola</b>."
+  }
+}
